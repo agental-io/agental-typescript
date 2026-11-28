@@ -2629,7 +2629,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Lists the API keys of the organization the caller acts in, oldest first. In a team, owners and admins see every key; a member sees only their own. Secrets are never returned. */
+        /** @description Lists the API keys of the organization the caller acts in, oldest first. In a team, owners and admins see every key; a member sees only their own. A key held to some sandboxes or templates, or to the ones it made, sees only itself and the keys it made. Secrets are never returned. */
         get: operations["listApiKeys"];
         put?: never;
         /** @description Creates an API key that can do only what it is granted: a preset, or a list of actions. A key used to create another can only create a weaker one: no action it lacks, no sandbox or template it cannot reach, no later expiry, and allowed addresses inside its own. The key is created in the organization the caller acts in (a team or the person's own) and acts in it permanently. The secret is returned only in this response. A person signed in to the site with two-factor sign-in on must also send code. */
@@ -3946,7 +3946,7 @@ export interface components {
             /** @description Organization share flag. Stored only. It does not publish a URL. */
             shared: boolean;
             /**
-             * @description The template the sandbox is on. Its commands get that template's variables and files as they were when it last started, or was applied to, with the sandbox's own on top. GET /v1/sandboxes/{id}/template says whether it is up to date with the template.
+             * @description The template the sandbox is on. Null for one on its account's default that names none, and to a key held to templates that does not reach it. Its commands get that template's variables and files as they were when it last started, or was applied to, with the sandbox's own on top. GET /v1/sandboxes/{id}/template says whether it is up to date with the template.
              * @example tpl_0123456789abcdef
              */
             templateId: string | null;
@@ -5485,7 +5485,7 @@ export interface components {
                     secret: boolean;
                 };
             };
-            /** @description The events that start it: another job's run ending, or mail arriving at a sandbox. */
+            /** @description The events that start it: another job's run ending, or mail arriving at a sandbox. A key held to some sandboxes is shown only those that name what it reaches. */
             events: ({
                 /** @enum {string} */
                 on: "job.run_finished";
@@ -5558,7 +5558,7 @@ export interface components {
             inputs: {
                 [key: string]: string;
             };
-            /** @description The event that started it, where startedBy is event; null otherwise. */
+            /** @description The event that started it, where startedBy is event; null otherwise, and for a key held to some sandboxes, null where it names a job or sandbox the key does not reach. */
             trigger: {
                 /** @enum {string} */
                 on: "job.run_finished";
@@ -5655,7 +5655,7 @@ export interface components {
                 };
             };
             /**
-             * @description What else starts it, at most 10: another job's run ending (job.run_finished), its command given AGENTAL_TRIGGER_JOB, AGENTAL_TRIGGER_RUN and AGENTAL_TRIGGER_OUTCOME; or mail arriving at a sandbox's address (email.received), given AGENTAL_TRIGGER_SANDBOX and AGENTAL_TRIGGER_EMAIL, the message's id. A run an event starts is given the inputs' defaults, and goes by overlap as any run; events that start 60 runs of a job within a minute pause it. A chain that comes back to the job itself is refused, and a job with after: delete takes none. A sandbox's address takes mail from anyone. Given, it replaces the events the job had; [] takes them all away.
+             * @description What else starts it, at most 10: another job's run ending (job.run_finished), its command given AGENTAL_TRIGGER_JOB, AGENTAL_TRIGGER_RUN and AGENTAL_TRIGGER_OUTCOME; or mail arriving at a sandbox's address (email.received), given AGENTAL_TRIGGER_SANDBOX and AGENTAL_TRIGGER_EMAIL, the message's id. A run an event starts is given the inputs' defaults, and goes by overlap as any run; events that start 60 runs of a job within a minute pause it. A chain that comes back to the job itself is refused, and a job with after: delete takes none. A sandbox's address takes mail from anyone. Given, it replaces the events the job had; [] takes them all away. A key held to some sandboxes replaces only those it is shown: the ones naming a job or sandbox it does not reach stay.
              * @example [
              *       {
              *         "on": "job.run_finished",
@@ -5787,7 +5787,7 @@ export interface components {
                 };
             };
             /**
-             * @description What else starts it, at most 10: another job's run ending (job.run_finished), its command given AGENTAL_TRIGGER_JOB, AGENTAL_TRIGGER_RUN and AGENTAL_TRIGGER_OUTCOME; or mail arriving at a sandbox's address (email.received), given AGENTAL_TRIGGER_SANDBOX and AGENTAL_TRIGGER_EMAIL, the message's id. A run an event starts is given the inputs' defaults, and goes by overlap as any run; events that start 60 runs of a job within a minute pause it. A chain that comes back to the job itself is refused, and a job with after: delete takes none. A sandbox's address takes mail from anyone. Given, it replaces the events the job had; [] takes them all away.
+             * @description What else starts it, at most 10: another job's run ending (job.run_finished), its command given AGENTAL_TRIGGER_JOB, AGENTAL_TRIGGER_RUN and AGENTAL_TRIGGER_OUTCOME; or mail arriving at a sandbox's address (email.received), given AGENTAL_TRIGGER_SANDBOX and AGENTAL_TRIGGER_EMAIL, the message's id. A run an event starts is given the inputs' defaults, and goes by overlap as any run; events that start 60 runs of a job within a minute pause it. A chain that comes back to the job itself is refused, and a job with after: delete takes none. A sandbox's address takes mail from anyone. Given, it replaces the events the job had; [] takes them all away. A key held to some sandboxes replaces only those it is shown: the ones naming a job or sandbox it does not reach stay.
              * @example [
              *       {
              *         "on": "job.run_finished",
@@ -5857,7 +5857,7 @@ export interface components {
             inputs: {
                 [key: string]: string;
             };
-            /** @description The event that started it, where startedBy is event; null otherwise. */
+            /** @description The event that started it, where startedBy is event; null otherwise, and for a key held to some sandboxes, null where it names a job or sandbox the key does not reach. */
             trigger: {
                 /** @enum {string} */
                 on: "job.run_finished";
@@ -5959,7 +5959,7 @@ export interface components {
                 };
             };
             /**
-             * @description What else starts it, at most 10: another job's run ending (job.run_finished), its command given AGENTAL_TRIGGER_JOB, AGENTAL_TRIGGER_RUN and AGENTAL_TRIGGER_OUTCOME; or mail arriving at a sandbox's address (email.received), given AGENTAL_TRIGGER_SANDBOX and AGENTAL_TRIGGER_EMAIL, the message's id. A run an event starts is given the inputs' defaults, and goes by overlap as any run; events that start 60 runs of a job within a minute pause it. A chain that comes back to the job itself is refused, and a job with after: delete takes none. A sandbox's address takes mail from anyone. Given, it replaces the events the job had; [] takes them all away.
+             * @description What else starts it, at most 10: another job's run ending (job.run_finished), its command given AGENTAL_TRIGGER_JOB, AGENTAL_TRIGGER_RUN and AGENTAL_TRIGGER_OUTCOME; or mail arriving at a sandbox's address (email.received), given AGENTAL_TRIGGER_SANDBOX and AGENTAL_TRIGGER_EMAIL, the message's id. A run an event starts is given the inputs' defaults, and goes by overlap as any run; events that start 60 runs of a job within a minute pause it. A chain that comes back to the job itself is refused, and a job with after: delete takes none. A sandbox's address takes mail from anyone. Given, it replaces the events the job had; [] takes them all away. A key held to some sandboxes replaces only those it is shown: the ones naming a job or sandbox it does not reach stay.
              * @example [
              *       {
              *         "on": "job.run_finished",
@@ -6601,8 +6601,10 @@ export interface components {
             allow: string[];
             /** @description Its template's rule as the sandbox has it: as it was when the sandbox last started, was put on the template, or was named by POST /v1/templates/{id}/apply. GET /v1/sandboxes/{id}/template says whether that is the template as it is now. */
             template: {
-                templateId: string;
-                name: string;
+                /** @description Null to a key held to templates that does not reach it. */
+                templateId: string | null;
+                /** @description Null to a key held to templates that does not reach it. */
+                name: string | null;
                 /** @enum {string} */
                 outbound: "open" | "blocked" | "allowlist";
                 allow: string[];
@@ -16645,6 +16647,15 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description name_taken: the key does not reach the job of that name, so it may not change it or make another. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     listJobRuns: {
@@ -18551,7 +18562,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description template_in_use: sandboxes are on it, and the message says how many. default_template: default cannot be deleted. in_use_by_jobs: jobs make their fresh sandboxes from it; the message names them, and the error's jobs lists each one's id and name. Send it again with ?pauseJobs=true to delete it and pause them. Nothing was deleted. */
+            /** @description template_in_use: sandboxes are on it, and the message says how many (to a key held to some sandboxes, only that it is in use, where one it does not reach is on it). default_template: default cannot be deleted. in_use_by_jobs: jobs make their fresh sandboxes from it; the message names them, and the error's jobs lists each one's id and name. Send it again with ?pauseJobs=true to delete it and pause them. Where a job the caller's key does not reach is among them, it is neither named nor paused, and the delete is refused even with pauseJobs. Nothing was deleted. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -19827,7 +19838,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Not found. */
+            /** @description not_found: no such sandbox, or it is on a template the caller's key does not reach. */
             404: {
                 headers: {
                     [name: string]: unknown;
