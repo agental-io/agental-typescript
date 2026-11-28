@@ -6682,10 +6682,10 @@ export interface components {
              *     ]
              */
             actions?: ("sandbox.read" | "sandbox.create" | "sandbox.fork" | "sandbox.update" | "sandbox.auto-stop" | "sandbox.stop" | "sandbox.resume" | "sandbox.delete" | "sandbox.delete-own" | "exec" | "job.read" | "job.write" | "job.run" | "file.read" | "file.write" | "agent.prompt" | "ssh" | "desktop" | "host" | "network.write" | "secret.read" | "secret.write" | "email.read" | "email.send" | "email.manage" | "snapshot.read" | "snapshot.write" | "template.read" | "template.write" | "key.manage" | "account.read" | "account.admin" | "members.read" | "members.admin" | "*")[];
-            /** @description Limits the key to these sandboxes, plus those created from templateIds. It can always reach the sandboxes it creates. Every other sandbox, snapshot and route of the account returns 404 to it. */
+            /** @description Limits the key to these sandboxes, and the ones it creates. With templateIds, the key reaches only the sandboxes on those templates, so each sandbox here must be on one of them (400 sandbox_off_templates otherwise), and one moved to another template since leaves its reach. Every other sandbox, snapshot and route of the account returns 404 to it. */
             sandboxIds?: string[];
             /**
-             * @description Limits the key to these templates and the sandboxes created from them, plus those in sandboxIds. A sandbox it creates without naming a template uses the account's default template if that is listed, otherwise the only listed template; if several are listed and the default is not one of them, the create must name a template.
+             * @description Limits the key to these templates and the sandboxes on them, and no other sandbox, not even one it created that was moved to another template since. A sandbox it creates without naming a template uses the account's default template if that is listed, otherwise the only listed template; if several are listed and the default is not one of them, the create must name a template.
              * @example [
              *       "tpl_coding_agent"
              *     ]
@@ -20643,7 +20643,7 @@ export interface operations {
                     "application/json": components["schemas"]["CreatedApiKey"];
                 };
             };
-            /** @description invalid_request: neither preset nor actions was sent, or both were; expiresAt is not in the future; or an allowFrom entry is not an address or range; the message says which. code_required: a person signed in with two-factor sign-in on sent no code. invalid_code: the code is wrong. code_used: the six digits from the app were already used. */
+            /** @description invalid_request: neither preset nor actions was sent, or both were; expiresAt is not in the future; or an allowFrom entry is not an address or range; the message says which. sandbox_off_templates: a sandbox in sandboxIds is on a template templateIds does not name. code_required: a person signed in with two-factor sign-in on sent no code. invalid_code: the code is wrong. code_used: the six digits from the app were already used. */
             400: {
                 headers: {
                     [name: string]: unknown;
