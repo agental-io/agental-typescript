@@ -5655,7 +5655,7 @@ export interface components {
                 };
             };
             /**
-             * @description What else starts it, at most 10: another job's run ending (job.run_finished), its command given AGENTAL_TRIGGER_JOB, AGENTAL_TRIGGER_RUN and AGENTAL_TRIGGER_OUTCOME; or mail arriving at a sandbox's address (email.received), given AGENTAL_TRIGGER_SANDBOX and AGENTAL_TRIGGER_EMAIL, the message's id. A run an event starts is given the inputs' defaults, and goes by overlap as any run; events that start 60 runs of a job within a minute pause it. A chain that comes back to the job itself is refused, and a job with after: delete takes none. A sandbox's address takes mail from anyone. Given, it replaces the events the job had; [] takes them all away. A key held to some sandboxes replaces only those it is shown: the ones naming a job or sandbox it does not reach stay.
+             * @description What else starts it, at most 10: another job's run ending (job.run_finished), its command given AGENTAL_TRIGGER_JOB, AGENTAL_TRIGGER_RUN and AGENTAL_TRIGGER_OUTCOME; or mail arriving at a sandbox's address (email.received), given AGENTAL_TRIGGER_SANDBOX and AGENTAL_TRIGGER_EMAIL, the message's id. They are not given where an API key of the account held to some sandboxes or templates reaches the run's sandbox but not the job or sandbox that started it. A run an event starts is given the inputs' defaults, and goes by overlap as any run; events that start 60 runs of a job within a minute pause it. A chain that comes back to the job itself is refused, and a job with after: delete takes none. A sandbox's address takes mail from anyone. Given, it replaces the events the job had; [] takes them all away. A key held to some sandboxes replaces only those it is shown: the ones naming a job or sandbox it does not reach stay.
              * @example [
              *       {
              *         "on": "job.run_finished",
@@ -5787,7 +5787,7 @@ export interface components {
                 };
             };
             /**
-             * @description What else starts it, at most 10: another job's run ending (job.run_finished), its command given AGENTAL_TRIGGER_JOB, AGENTAL_TRIGGER_RUN and AGENTAL_TRIGGER_OUTCOME; or mail arriving at a sandbox's address (email.received), given AGENTAL_TRIGGER_SANDBOX and AGENTAL_TRIGGER_EMAIL, the message's id. A run an event starts is given the inputs' defaults, and goes by overlap as any run; events that start 60 runs of a job within a minute pause it. A chain that comes back to the job itself is refused, and a job with after: delete takes none. A sandbox's address takes mail from anyone. Given, it replaces the events the job had; [] takes them all away. A key held to some sandboxes replaces only those it is shown: the ones naming a job or sandbox it does not reach stay.
+             * @description What else starts it, at most 10: another job's run ending (job.run_finished), its command given AGENTAL_TRIGGER_JOB, AGENTAL_TRIGGER_RUN and AGENTAL_TRIGGER_OUTCOME; or mail arriving at a sandbox's address (email.received), given AGENTAL_TRIGGER_SANDBOX and AGENTAL_TRIGGER_EMAIL, the message's id. They are not given where an API key of the account held to some sandboxes or templates reaches the run's sandbox but not the job or sandbox that started it. A run an event starts is given the inputs' defaults, and goes by overlap as any run; events that start 60 runs of a job within a minute pause it. A chain that comes back to the job itself is refused, and a job with after: delete takes none. A sandbox's address takes mail from anyone. Given, it replaces the events the job had; [] takes them all away. A key held to some sandboxes replaces only those it is shown: the ones naming a job or sandbox it does not reach stay.
              * @example [
              *       {
              *         "on": "job.run_finished",
@@ -5959,7 +5959,7 @@ export interface components {
                 };
             };
             /**
-             * @description What else starts it, at most 10: another job's run ending (job.run_finished), its command given AGENTAL_TRIGGER_JOB, AGENTAL_TRIGGER_RUN and AGENTAL_TRIGGER_OUTCOME; or mail arriving at a sandbox's address (email.received), given AGENTAL_TRIGGER_SANDBOX and AGENTAL_TRIGGER_EMAIL, the message's id. A run an event starts is given the inputs' defaults, and goes by overlap as any run; events that start 60 runs of a job within a minute pause it. A chain that comes back to the job itself is refused, and a job with after: delete takes none. A sandbox's address takes mail from anyone. Given, it replaces the events the job had; [] takes them all away. A key held to some sandboxes replaces only those it is shown: the ones naming a job or sandbox it does not reach stay.
+             * @description What else starts it, at most 10: another job's run ending (job.run_finished), its command given AGENTAL_TRIGGER_JOB, AGENTAL_TRIGGER_RUN and AGENTAL_TRIGGER_OUTCOME; or mail arriving at a sandbox's address (email.received), given AGENTAL_TRIGGER_SANDBOX and AGENTAL_TRIGGER_EMAIL, the message's id. They are not given where an API key of the account held to some sandboxes or templates reaches the run's sandbox but not the job or sandbox that started it. A run an event starts is given the inputs' defaults, and goes by overlap as any run; events that start 60 runs of a job within a minute pause it. A chain that comes back to the job itself is refused, and a job with after: delete takes none. A sandbox's address takes mail from anyone. Given, it replaces the events the job had; [] takes them all away. A key held to some sandboxes replaces only those it is shown: the ones naming a job or sandbox it does not reach stay.
              * @example [
              *       {
              *         "on": "job.run_finished",
@@ -18979,7 +18979,7 @@ export interface operations {
                     "application/json": components["schemas"]["SecretVariable"];
                 };
             };
-            /** @description invalid_request: the name is not letters, digits and underscores, or is one agental sets itself; or the value is over 65,536 characters, or under 8 with hosts. invalid_host: a host cannot be one, or there are none or more than 10, and the message says which and why. */
+            /** @description invalid_request: the name is not letters, digits and underscores, or is one agental sets itself; or the value is over 65,536 characters, or under 8 with hosts. claude_subscription_token: the name is CLAUDE_CODE_OAUTH_TOKEN, a Claude subscription's sign-in, which Anthropic's terms forbid agental to store; sign in with /login inside the sandbox, or use ANTHROPIC_API_KEY. invalid_host: a host cannot be one, or there are none or more than 10, and the message says which and why. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -19094,7 +19094,7 @@ export interface operations {
                     "application/json": components["schemas"]["HiddenVariable"];
                 };
             };
-            /** @description invalid_request: the name is not letters, digits and underscores, or is one agental sets itself; or the value is over 65,536 characters, or under 8 with hosts. invalid_host: a host cannot be one, or there are none or more than 10, and the message says which and why. */
+            /** @description invalid_request: the name is not letters, digits and underscores, or is one agental sets itself; or the value is over 65,536 characters, or under 8 with hosts. claude_subscription_token: the name is CLAUDE_CODE_OAUTH_TOKEN, a Claude subscription's sign-in, which Anthropic's terms forbid agental to store; sign in with /login inside the sandbox, or use ANTHROPIC_API_KEY. invalid_host: a host cannot be one, or there are none or more than 10, and the message says which and why. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -20167,7 +20167,7 @@ export interface operations {
                     "application/json": components["schemas"]["SecretVariable"];
                 };
             };
-            /** @description invalid_request: the name is not letters, digits and underscores, or is one agental sets itself; or the value is over 65,536 characters, or under 8 with hosts. invalid_host: a host cannot be one, or there are none or more than 10, and the message says which and why. */
+            /** @description invalid_request: the name is not letters, digits and underscores, or is one agental sets itself; or the value is over 65,536 characters, or under 8 with hosts. claude_subscription_token: the name is CLAUDE_CODE_OAUTH_TOKEN, a Claude subscription's sign-in, which Anthropic's terms forbid agental to store; sign in with /login inside the sandbox, or use ANTHROPIC_API_KEY. invalid_host: a host cannot be one, or there are none or more than 10, and the message says which and why. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -20282,7 +20282,7 @@ export interface operations {
                     "application/json": components["schemas"]["HiddenVariable"];
                 };
             };
-            /** @description invalid_request: the name is not letters, digits and underscores, or is one agental sets itself; or the value is over 65,536 characters, or under 8 with hosts. invalid_host: a host cannot be one, or there are none or more than 10, and the message says which and why. */
+            /** @description invalid_request: the name is not letters, digits and underscores, or is one agental sets itself; or the value is over 65,536 characters, or under 8 with hosts. claude_subscription_token: the name is CLAUDE_CODE_OAUTH_TOKEN, a Claude subscription's sign-in, which Anthropic's terms forbid agental to store; sign in with /login inside the sandbox, or use ANTHROPIC_API_KEY. invalid_host: a host cannot be one, or there are none or more than 10, and the message says which and why. */
             400: {
                 headers: {
                     [name: string]: unknown;
