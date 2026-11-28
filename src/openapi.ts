@@ -2296,7 +2296,7 @@ export interface paths {
         };
         /** @description What a sandbox made from the template starts as: its size, a snapshot or a new machine, and how long it runs after each start. */
         get: operations["getTemplateStart"];
-        /** @description Sets what a sandbox made from the template starts as, from now on: its size, a snapshot or a new machine, and how long it runs after each start. Sandboxes made before are never changed by it: their size, their disk and their time limit are their own. size, snapshotId and ttlSeconds sent with POST /v1/sandboxes win over this. size is sent each time, and a snapshotId left out is a new machine; a ttlSeconds left out stays as it was. */
+        /** @description Sets what a sandbox made from the template starts as, from now on: its size, a snapshot or a new machine, and how long it runs after each start. Sandboxes made before are never changed by it: their size, their disk and their time limit are their own. size, snapshotId and ttlSeconds sent with POST /v1/sandboxes win over this. size is sent each time, and a snapshotId left out is a new machine, except to an API key held to some sandboxes that is shown the start's snapshot as null: it keeps it. A ttlSeconds left out stays as it was. */
         put: operations["setTemplateStart"];
         post?: never;
         delete?: never;
@@ -6409,7 +6409,7 @@ export interface components {
              * @enum {string}
              */
             size: "tiny" | "small" | "medium" | "large";
-            /** @description The snapshot a sandbox made from the template starts as, when the create names none. Null starts a new machine. */
+            /** @description The snapshot a sandbox made from the template starts as, when the create names none. Null starts a new machine. To an API key held to some sandboxes, a snapshot of a sandbox it does not reach is shown as null. */
             snapshotId: string | null;
             /** @description Seconds a sandbox made from the template runs after each start before it is stopped, when the create names none. Null is the deployment's default. */
             ttlSeconds: number | null;
@@ -8414,7 +8414,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description capacity_exceeded: no server in the region has room for it now; try again later. name_taken: one of your sandboxes has that name. account_limit_reached: your account holds as many sandboxes as it may at a time; delete one first. idempotency_conflict: the Idempotency-Key was used before with a different body. box_of_another_organization: the box named, or the one the snapshot is kept on, is a server another account joined. too_many_addresses: the template's rule and network.allow come to more than 100 addresses. spot_capacity_exceeded: a spot sandbox, and no server in the region has spare room for one now; try again later. spot_needs_top_up: spot sandboxes come with the account's first top-up. spot_keeps_no_memory: onTimeout stop_with_memory on a spot sandbox, which never keeps its memory. under_way: the snapshot it is made from cannot be used for a moment, as it is being moved or discarded; try again in a minute. snapshot_in_storage_only: the snapshot is kept in storage only (its kept is storage), and its copy cannot be restored now: no server in the region restores copies yet, or the copy was found gone. */
+            /** @description capacity_exceeded: no server in the region has room for it now; try again later. name_taken: one of your sandboxes has that name. account_limit_reached: your account holds as many sandboxes as it may at a time; delete one first. idempotency_conflict: the Idempotency-Key was used before with a different body. box_of_another_organization: the box named, or the one the snapshot is kept on, is a server another account joined. too_many_addresses: the template's rule and network.allow come to more than 100 addresses. spot_capacity_exceeded: a spot sandbox, and no server in the region has spare room for one now; try again later. spot_needs_top_up: spot sandboxes come with the account's first top-up. spot_keeps_no_memory: onTimeout stop_with_memory on a spot sandbox, which never keeps its memory. under_way: the snapshot it is made from cannot be used for a moment, as it is being moved or discarded; try again in a minute. snapshot_in_storage_only: the snapshot is kept in storage only (its kept is storage), and its copy cannot be restored now: no server in the region restores copies yet, or the copy was found gone. template_start_unavailable: to an API key held to some sandboxes, the template's start is a snapshot it does not reach, and it cannot make a sandbox now; send snapshotId null for a new machine. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -18848,6 +18848,15 @@ export interface operations {
             };
             /** @description not_found: no such template, or no such snapshot in the template's account. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description template_start_unavailable: to an API key held to some sandboxes, the start's snapshot, which it does not reach and keeps when snapshotId is left out, does not fit this size. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
