@@ -192,7 +192,7 @@ await sandbox.update({ spot: { onReclaim: "delete" } });
 await sandbox.update({ spot: null }); // a standard sandbox, at the list price from now
 ```
 
-- `onReclaim` is what is done when its room is taken back: `"stop"` keeps its disk, never its memory, and it starts again as spot; `"delete"` deletes it. One run lasts at most 24 hours, and is then stopped with its disk; to run longer, turn off spot.
+- `onReclaim` is what is done when its room is taken back: `"stop"` keeps its disk, never its memory, and it starts again as spot; `"delete"` deletes it.
 - `reclaimChance`, 0 to 1, is its chance of being stopped in the next minute, worked out every minute while it runs. It is a hint, not a promise: a burst of starts can stop it within seconds. The event `sandbox.reclaim_chance` is sent when it crosses `warnAt`, up or down.
 - It is not counted in the plan's running count. Its starts count toward the free starts, and past them pay a burst fee at the spot price, half a standard start's. A create throws an `ApiError` with `spot_capacity_exceeded` when no server in the region has spare room now (try again later), and `spot_needs_top_up` before the account's first payment. It never keeps its memory: `stop({ keepMemory: true })` throws `spot_keeps_no_memory`.
 

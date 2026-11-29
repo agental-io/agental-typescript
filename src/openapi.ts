@@ -252,7 +252,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Stops a running sandbox and returns it stopped, with 200. Its disk is kept and every process ends, unless keepMemory is sent, which keeps its memory too. A stopped sandbox is free for 14 days after its stop, then $0.05 a GB a month of what it stores, until it is started or deleted. keepMemory on a spot sandbox is refused with 409 spot_keeps_no_memory, on every account. So is keepMemory on a sandbox running on an old version of the server software that is being retired (its metadata agental.memory-retires says the last day), with 409 memory_retiring: restart it instead. Until the account's first top-up, keepMemory is refused with 409 memory_needs_top_up, and a stop that would take what its stopped sandboxes store past 20 GB with 409 stopped_storage_limit; the sandbox goes on running. A stopped sandbox is returned as it is. The response header Stop-Id names the stop, for GET /v1/stops/{id}. */
+        /** @description Stops a running sandbox and returns it stopped, with 200. Its disk is kept and every process ends, unless keepMemory is sent, which keeps its memory too. A stopped sandbox is free for 14 days after its stop, then $0.05 a GB a month of what it stores, until it is started or deleted. keepMemory on a spot sandbox is refused with 409 spot_keeps_no_memory, on every account. So is keepMemory on a sandbox running on an old version of the server software that is being retired (its metadata agental.memory-retires says the last day), with 409 memory_retiring: restart it instead. Until the account's first top-up, keepMemory is refused with 409 memory_needs_top_up, and a stop that would leave the account more than 5 stopped sandboxes with 409 stopped_sandboxes_limit; the sandbox goes on running. A stopped sandbox is returned as it is. The response header Stop-Id names the stop, for GET /v1/stops/{id}. */
         post: operations["stopSandbox"];
         delete?: never;
         options?: never;
@@ -356,7 +356,7 @@ export interface paths {
         /** @description Changes when a running sandbox stops, for the current run only: to a time (at), or a number of seconds from now (inSeconds), later or sooner. Its next start runs for ttlSeconds again. The last change wins, and a PATCH that changes ttlSeconds resets it to the last start plus ttlSeconds. The new stop is at least 60 seconds and at most maxTtlSeconds of GET /v1/policy from now; a sandbox keeps running for as long as something keeps moving its stop. Every change sends the event sandbox.auto_stop_set, which says who made it. The sandbox's own token (AGENTAL_SANDBOX_TOKEN) may call this. */
         put: operations["setSandboxAutoStop"];
         post?: never;
-        /** @description Removes the sandbox's time limit, for the current run and every later start: it runs until something stops it, which for a spot sandbox is at most 24 hours a run. Its ttlSeconds is set to null, the deployment's default, and a stop moved for the current run is dropped. Works running or stopped. An API key needs sandbox.update; the sandbox's own token cannot call it, so an agent inside can move its stop but only its owner can remove the limit. */
+        /** @description Removes the sandbox's time limit, for the current run and every later start: it runs until something stops it. Its ttlSeconds is set to null, the deployment's default, and a stop moved for the current run is dropped. Works running or stopped. An API key needs sandbox.update; the sandbox's own token cannot call it, so an agent inside can move its stop but only its owner can remove the limit. */
         delete: operations["clearSandboxAutoStop"];
         options?: never;
         head?: never;
@@ -4166,7 +4166,7 @@ export interface components {
          */
         SpotInput: {
             /**
-             * @description What is done when its room is taken back. stop (the default): it is stopped, its disk kept, never its memory, and starts again as spot. delete: it is stopped and deleted. Every reclaim sends sandbox.stopped or sandbox.deleted with reason reclaimed, saying what was done and why. Whatever this says, one run lasts at most 24 hours: then it is stopped with its disk, with reason spot_limit.
+             * @description What is done when its room is taken back. stop (the default): it is stopped, its disk kept, never its memory, and starts again as spot. delete: it is stopped and deleted. Every reclaim sends sandbox.stopped or sandbox.deleted with reason reclaimed, saying what was done and why.
              * @example stop
              * @enum {string}
              */
@@ -4429,10 +4429,10 @@ export interface components {
             /** @description Seconds each start runs before it is stopped, unless the stop is moved. Null is the deployment's default. */
             ttlSeconds: number | null;
             /**
-             * @description What decided autoStopAt. ttl: its last start and ttlSeconds. account: a PUT of this with one of its account's API keys, or the console. sandbox: a PUT of this by the sandbox itself. spot_limit: it is a spot sandbox, and one run lasts at most 24 hours. Null with autoStopAt.
+             * @description What decided autoStopAt. ttl: its last start and ttlSeconds. account: a PUT of this with one of its account's API keys, or the console. sandbox: a PUT of this by the sandbox itself. Null with autoStopAt.
              * @enum {string|null}
              */
-            setBy: "ttl" | "spot_limit" | "account" | "sandbox" | null;
+            setBy: "ttl" | "account" | "sandbox" | null;
         };
         SetSandboxAutoStop: {
             /**
@@ -6991,10 +6991,10 @@ export interface components {
                  */
                 stoppedFreeDays: number;
                 /**
-                 * @description What an account that has not paid for anything yet stores at most in its stopped sandboxes, in bytes: 20 GB. Until its first top-up it keeps no memory at a stop, and its stopped sandboxes are paid from the month's free allowance past their free days; one stopped when the allowance and its credits are used is deleted instead of charged, after an email 3 days before.
-                 * @example 20000000000
+                 * @description How many stopped sandboxes an account that has not paid for anything yet keeps at most: 5. Deleted sandboxes kept for their snapshots are not counted. Until its first top-up it keeps no memory at a stop, and its stopped sandboxes are paid from the month's free allowance past their free days; one stopped when the allowance and its credits are used is deleted instead of charged, after an email 3 days before.
+                 * @example 5
                  */
-                neverPaidMaxStoredBytes: number;
+                neverPaidMaxStoppedSandboxes: number;
                 /**
                  * @description How many of an account's snapshots cost nothing: its oldest ones.
                  * @example 10
@@ -7143,8 +7143,10 @@ export interface components {
                 storedBytes: number;
                 /** @description The part of storedBytes still in its free days. */
                 freeStoredBytes: number;
-                /** @description What the account may store at most: 20 GB until its first top-up, else null, no limit. A stop that would go past it is refused. */
-                maxStoredBytes: number | null;
+                /** @description How many of the account's sandboxes are stopped now. Deleted sandboxes kept for their snapshots, and sandboxes on the organization's own servers, are not counted. */
+                stoppedSandboxes: number;
+                /** @description How many sandboxes the account may keep stopped at most: 5 until its first top-up, else null, no limit. A stop that would go past it is refused with 409 stopped_sandboxes_limit. */
+                maxStoppedSandboxes: number | null;
                 /** @description Whether a stop may keep a sandbox's memory: not until the account's first top-up. */
                 keepsMemory: boolean;
             };
@@ -7580,7 +7582,26 @@ export interface components {
             code?: string;
         };
         CoreDays: {
+            /**
+             * @description The calendar month, or for a subscription's month the calendar month its first day is in.
+             * @example 2026-11
+             */
             month: string;
+            /**
+             * @description subscription: the cores subscription's month, the days its invoice counts, each day in the month it begins in. calendar: the 1st to the month's last day.
+             * @enum {string}
+             */
+            of: "subscription" | "calendar";
+            /**
+             * @description The month's first day, UTC.
+             * @example 2026-11-10
+             */
+            fromDay: string;
+            /**
+             * @description The month's last day, UTC.
+             * @example 2026-12-09
+             */
+            throughDay: string;
             days: {
                 /** @description The day, UTC. A server counts for every day it was joined at any moment of, online or not. */
                 day: string;
@@ -8058,18 +8079,35 @@ export interface components {
                 /** @description Physical cores on the servers it has joined now, as they are billed. */
                 joined: number;
             };
-            /** @description This calendar month so far. An invoice counts by the subscription's own month, so its figures differ by the days at each end. */
+            /** @description This month so far: the subscription's own month, as its invoice counts it (BILL-CORE-1), where one runs, else the calendar month. */
             month: {
                 /**
-                 * @description The calendar month the figures are of, in UTC.
+                 * @description The calendar month the figures are of, or for a subscription's month the calendar month its first day is in, in UTC.
                  * @example 2026-11
                  */
                 name: string;
+                /**
+                 * @description subscription: the subscription's own month, the days its invoice counts. calendar: the calendar month, where no subscription runs.
+                 * @enum {string}
+                 */
+                of: "subscription" | "calendar";
+                /**
+                 * @description The month's first day, UTC.
+                 * @example 2026-11-10
+                 */
+                fromDay: string;
+                /**
+                 * @description The month's last day, UTC.
+                 * @example 2026-12-09
+                 */
+                throughDay: string;
                 /** @description Core-days in the contract's term so far this month: none in the pilot. */
                 coreDays: number;
                 /** @description What they come to, each day at the price that held on it. */
                 coresDollars: number;
-                /** @description The part of it past the minimum. */
+                /** @description The minimum the month's cores count against: the one charged for it as it began, or today's where it began before the term. */
+                minimumDollars: number;
+                /** @description The part of it past the minimum, as the month's invoice line will put it: nothing for a month that began before the contract's term, which no line is put for. */
                 pastMinimumDollars: number;
             };
             /** @description The subscription that pays for the contract, as Stripe last said it. Null until its owner starts one, and once one is cancelled. */
@@ -9046,7 +9084,7 @@ export interface operations {
                     /** @description On a spot sandbox: its onReclaim or warnAt, changed; null makes it a standard sandbox, metered at the list price from that moment, which sends sandbox.upgraded. Made standard while it runs, it needs what a standard start needs: room under the plan's running count (429 running_limit_reached), and credit or a card (402). A standard sandbox is never made spot (409 not_spot). Omitted leaves it as it is. */
                     spot?: {
                         /**
-                         * @description What is done when its room is taken back. stop (the default): it is stopped, its disk kept, never its memory, and starts again as spot. delete: it is stopped and deleted. Every reclaim sends sandbox.stopped or sandbox.deleted with reason reclaimed, saying what was done and why. Whatever this says, one run lasts at most 24 hours: then it is stopped with its disk, with reason spot_limit.
+                         * @description What is done when its room is taken back. stop (the default): it is stopped, its disk kept, never its memory, and starts again as spot. delete: it is stopped and deleted. Every reclaim sends sandbox.stopped or sandbox.deleted with reason reclaimed, saying what was done and why.
                          * @example stop
                          * @enum {string}
                          */
@@ -9806,7 +9844,7 @@ export interface operations {
                     "application/json": components["schemas"]["SandboxAutoStop"];
                 };
             };
-            /** @description auto_stop_too_soon: it is less than 60 seconds from now. auto_stop_too_far: it is more than maxTtlSeconds from now, or past the 24 hours one run of a spot sandbox may last. The stop is left as it was. */
+            /** @description auto_stop_too_soon: it is less than 60 seconds from now. auto_stop_too_far: it is more than maxTtlSeconds from now. The stop is left as it was. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -23394,7 +23432,7 @@ export interface operations {
     getCoreDays: {
         parameters: {
             query?: {
-                /** @description The month, UTC, as 2026-11. Left out: this month. */
+                /** @description A calendar month, UTC, as 2026-11. Left out: the month running now, the cores subscription's own month where one runs, as its invoice counts the days, else the calendar month. */
                 month?: string;
             };
             header?: never;
