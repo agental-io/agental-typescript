@@ -612,6 +612,7 @@ try {
 - `ApiError` is the API's own refusal, with `status`, `code` and `message`. Decide from `code`. A start refused for its burst also has `feeMicros` and `retryAfterSeconds`: see [How many you run](#how-many-you-run-and-how-fast-you-start-them).
 - `ProxyError` is a 502, a 504 or any error with no code in it: something in front of the API answered, and the request may still be running.
 - `ConnectionError` is the API not being reached. `TimeoutError` is a wait that ran out.
+- `AgentSilentError`, a `ConnectionError` with `code` `agent_silent`, is a command's output that cannot be read because the agent in the sandbox that runs its commands is not answering. The command is not ended by it.
 
 All of them are `AgentalError`.
 

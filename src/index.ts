@@ -1,5 +1,5 @@
 export { Agental, type SandboxFilter, type BulkActionType, type BulkActionOptions, type SandboxPage, type SandboxSort, type JobRunOptions, type JobRunInputs, type JobPut } from "./client.js";
-export { AgentalError, ApiError, ConnectionError, ProxyError, TimeoutError } from "./errors.js";
+export { AgentalError, AgentSilentError, ApiError, ConnectionError, ProxyError, TimeoutError } from "./errors.js";
 export type { BurstRefusalCode } from "./errors.js";
 export type { AgentalOptions } from "./http.js";
 export { Browser, Commands, Desktop, Email, Files, Sandbox, Ssh } from "./sandbox.js";

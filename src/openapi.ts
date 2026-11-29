@@ -471,12 +471,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Returns one file from a running or stopped sandbox, as text or base64, with its size and modifiedAt. Send modifiedAt back as ifModifiedAt when you write it, so a change made in the meantime is not overwritten. For a large or binary file, GET /v1/sandboxes/{id}/artifacts returns the raw bytes. */
+        /** @description Returns one file from a running sandbox, as text or base64, with its size and modifiedAt. Send modifiedAt back as ifModifiedAt when you write it, so a change made in the meantime is not overwritten. For a large or binary file, GET /v1/sandboxes/{id}/artifacts returns the raw bytes. */
         get: operations["readFile"];
-        /** @description Writes one file in a running or stopped sandbox, up to 10,000,000 bytes, replacing what is there, and returns its size and new modifiedAt. Send ifModifiedAt to refuse the write if the file changed since you read it. */
+        /** @description Writes one file in a running sandbox, up to 10,000,000 bytes, replacing what is there, and returns its size and new modifiedAt. Send ifModifiedAt to refuse the write if the file changed since you read it. */
         put: operations["writeFile"];
         post?: never;
-        /** @description Deletes one file, link or empty folder in a running or stopped sandbox. A folder with things in it needs recursive=true. */
+        /** @description Deletes one file, link or empty folder in a running sandbox. A folder with things in it needs recursive=true. */
         delete: operations["deleteFile"];
         options?: never;
         head?: never;
@@ -492,7 +492,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Moves or renames a file or folder in a running or stopped sandbox. It never replaces what is at to. */
+        /** @description Moves or renames a file or folder in a running sandbox. It never replaces what is at to. */
         post: operations["moveFile"];
         delete?: never;
         options?: never;
@@ -507,10 +507,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Lists what one folder of a running or stopped sandbox holds, sorted by name, up to 10,000 entries: each entry's kind, size and modifiedAt. It does not descend into subfolders. */
+        /** @description Lists what one folder of a running sandbox holds, sorted by name, up to 10,000 entries: each entry's kind, size and modifiedAt. It does not descend into subfolders. */
         get: operations["listFolder"];
         put?: never;
-        /** @description Makes a folder in a running or stopped sandbox, with any missing folders above it, as mkdir -p does. A folder that exists already is not an error. */
+        /** @description Makes a folder in a running sandbox, with any missing folders above it, as mkdir -p does. A folder that exists already is not an error. */
         post: operations["makeFolder"];
         delete?: never;
         options?: never;
@@ -525,7 +525,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Downloads one file from a sandbox as raw bytes (application/octet-stream), for a binary or large file such as a build output. GET /v1/sandboxes/{id}/files returns it as JSON instead. */
+        /** @description Downloads one file from a running sandbox as raw bytes (application/octet-stream), for a binary or large file such as a build output. GET /v1/sandboxes/{id}/files returns it as JSON instead. */
         get: operations["downloadArtifact"];
         put?: never;
         post?: never;
@@ -10537,7 +10537,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description invalid_state: the sandbox is neither running nor stopped. sandbox_archived: it is archived; start it first. sandbox_migrating: not returned now, since sandboxes are no longer moved between servers. */
+            /** @description sandbox_not_running: the sandbox is stopped; its files are kept, and are reached once it is started. invalid_state: the sandbox is neither running nor stopped. sandbox_archived: it is archived; start it first. sandbox_migrating: not returned now, since sandboxes are no longer moved between servers. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -10618,7 +10618,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description file_changed: the file was changed or deleted after the ifModifiedAt it was read with. invalid_state: the sandbox is neither running nor stopped. sandbox_archived: it is archived; start it first. sandbox_migrating: not returned now, since sandboxes are no longer moved between servers. */
+            /** @description file_changed: the file was changed or deleted after the ifModifiedAt it was read with. sandbox_not_running: the sandbox is stopped; its files are kept, and are reached once it is started. invalid_state: the sandbox is neither running nor stopped. sandbox_archived: it is archived; start it first. sandbox_migrating: not returned now, since sandboxes are no longer moved between servers. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -10689,7 +10689,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description folder_not_empty: a folder with things in it, without recursive=true. sandbox_agent_outdated: the sandbox was made before files could be deleted this way. invalid_state: the sandbox is neither running nor stopped. */
+            /** @description folder_not_empty: a folder with things in it, without recursive=true. sandbox_agent_outdated: the sandbox was made before files could be deleted this way. sandbox_not_running: the sandbox is stopped; its files are kept, and are reached once it is started. invalid_state: the sandbox is neither running nor stopped. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -10770,7 +10770,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description file_exists: something is at to already. Nothing is replaced. sandbox_agent_outdated: the sandbox was made before files could be moved. invalid_state: the sandbox is neither running nor stopped. */
+            /** @description file_exists: something is at to already. Nothing is replaced. sandbox_agent_outdated: the sandbox was made before files could be moved. sandbox_not_running: the sandbox is stopped; its files are kept, and are reached once it is started. invalid_state: the sandbox is neither running nor stopped. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -10850,7 +10850,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description sandbox_agent_outdated: the sandbox was made before folders could be listed. invalid_state: the sandbox is neither running nor stopped. */
+            /** @description sandbox_agent_outdated: the sandbox was made before folders could be listed. sandbox_not_running: the sandbox is stopped; its files are kept, and are reached once it is started. invalid_state: the sandbox is neither running nor stopped. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -10931,7 +10931,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description sandbox_agent_outdated: the sandbox was made before folders could be made this way. invalid_state: the sandbox is neither running nor stopped. */
+            /** @description sandbox_agent_outdated: the sandbox was made before folders could be made this way. sandbox_not_running: the sandbox is stopped; its files are kept, and are reached once it is started. invalid_state: the sandbox is neither running nor stopped. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -10995,6 +10995,15 @@ export interface operations {
             };
             /** @description not_found: there is no such sandbox. file_not_found: nothing is at path. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description sandbox_not_running: the sandbox is stopped; its files are kept, and are reached once it is started. sandbox_archived: it is archived; start it first. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -11242,7 +11251,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Server-sent events. output: {"stream":"stdout","offset":n,"data":"<base64>"}. gap: {"stream":"stderr","from":n,"to":m}. continue: {"stdout":n,"stderr":m}. end: the command, as GET …/commands/{commandId} answers it. gone: its machine no longer holds its output. */
+            /** @description Server-sent events. output: {"stream":"stdout","offset":n,"data":"<base64>"}. gap: {"stream":"stderr","from":n,"to":m}. continue: {"stdout":n,"stderr":m}. end: the command, as GET …/commands/{commandId} answers it. gone: its machine no longer holds its output. failed: {"code","message"}, the stream cut by a failure, followed by error with the message alone: agent_silent while the agent in its machine that runs commands is not answering, read_failed otherwise. Go on from the last id either way. */
             200: {
                 headers: {
                     [name: string]: unknown;

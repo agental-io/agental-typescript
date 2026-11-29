@@ -1,4 +1,4 @@
-import { AgentalError, ApiError, ConnectionError, ProxyError, TimeoutError } from "./errors.js";
+import { AgentalError, AgentSilentError, ApiError, ConnectionError, ProxyError, TimeoutError } from "./errors.js";
 import { sleep, tagSegment, type Http } from "./http.js";
 import { Secrets, type Template } from "./template.js";
 import { KEPT_TERMINAL_ID, Terminal, terminalKeep, terminalPkce, terminalSize, type TerminalOptions, type TerminalTicket } from "./terminal.js";
@@ -792,16 +792,21 @@ export class Commands {
    * until it ends. A stream that is cut, or that the API ends after 5 minutes, is read on from
    * where it got to by itself: nothing is missed or repeated, and bytes the sandbox overwrote
    * before they were read come as a gap. It gives up after 5 reads in a row cut with nothing
-   * read. Reading never affects the command.
+   * read: with AgentSilentError (code agent_silent) when the last cut was the sandbox's agent
+   * not answering, ConnectionError otherwise. Reading never affects the command.
    */
   async *output(commandId: string, options: { stdout?: number; stderr?: number; follow?: boolean; signal?: AbortSignal } = {}): AsyncGenerator<CommandOutputEvent, void, void> {
     const at = { stdout: options.stdout ?? 0, stderr: options.stderr ?? 0 };
     const follow = options.follow ?? true;
     let failed = 0;
     let waits = 0;
+    // The last cut, when the sandbox's agent not answering was why: what giving up throws.
+    let silent: AgentSilentError | null = null;
     for (;;) {
       let moved = false;
       let continued = false;
+      let failure: string | null = null;
+      silent = null;
       // Each read has its own end: the caller's, or silence for OUTPUT_SILENCE_MS.
       const read = new AbortController();
       const gone = (): void => read.abort(options.signal?.reason);
@@ -838,14 +843,22 @@ export class Commands {
             return;
           } else if (event === "gone") {
             throw new ApiError(410, "output_gone", `The output of command ${commandId} is gone with its sandbox's machine: get() has the last of it.`);
+          } else if (event === "failed") {
+            // Why the stream is cut, with a code, said before its error event.
+            failure = typeof fields["code"] === "string" ? String(fields["code"]) : null;
           } else if (event === "error") {
-            throw new ConnectionError(`Reading the output of command ${commandId} failed: ${typeof data === "string" ? data : JSON.stringify(data)}`);
+            const words = typeof data === "string" ? data : JSON.stringify(data);
+            if (failure === "agent_silent") {
+              throw new AgentSilentError(`The output of command ${commandId} cannot be read: ${words}`);
+            }
+            throw new ConnectionError(`Reading the output of command ${commandId} failed: ${words}`);
           }
         }
       } catch (error) {
         if (options.signal?.aborted || !passing(error)) {
           throw error;
         }
+        silent = error instanceof AgentSilentError ? error : null;
       } finally {
         clearTimeout(silence);
         options.signal?.removeEventListener("abort", gone);
@@ -863,6 +876,10 @@ export class Commands {
       waits = 0;
       failed = moved ? 0 : failed + 1;
       if (failed >= OUTPUT_TRIES) {
+        if (silent) {
+          // The last read was cut by the agent not answering: said as that, with its code.
+          throw silent;
+        }
         throw new ConnectionError(`The output of command ${commandId} could not be read on: ${OUTPUT_TRIES} reads in a row read nothing. It may still be running.`);
       }
       if (failed > 0) {

@@ -96,5 +96,16 @@ export class ProxyError extends AgentalError {
 /** The API could not be reached at all. Whether the request arrived is not known. */
 export class ConnectionError extends AgentalError {}
 
+/**
+ * The agent in the sandbox that runs its commands is not answering, so what goes through it
+ * (a command's output, here) cannot be read until it does. The command is not ended by this.
+ * It was stopped or killed from inside the sandbox, or the machine is hung: a restart of the
+ * sandbox starts the agent again, and ends what runs in it. A ConnectionError, so code that
+ * catches those catches this.
+ */
+export class AgentSilentError extends ConnectionError {
+  readonly code = "agent_silent";
+}
+
 /** What was waited for did not happen in the time allowed. It may still happen. */
 export class TimeoutError extends AgentalError {}

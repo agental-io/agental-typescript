@@ -8,6 +8,7 @@ import test from "node:test";
 import {
   Agental,
   AgentalError,
+  AgentSilentError,
   ApiError,
   ConnectionError,
   ProxyError,
@@ -2806,4 +2807,34 @@ test("a stdin stream with no offset starts where the command's stdin stands, so 
   const writer = box.commands.stdin("cmd_0123456789abcdef").getWriter();
   await writer.write(new TextEncoder().encode("abc"));
   assert.match(sent[2]?.path ?? "", /\/stdin\?offset=40$/);
+});
+
+test("output cut each time by the sandbox's agent not answering gives up with AgentSilentError, code agent_silent, a ConnectionError still", async () => {
+  const silent = 'event: failed\ndata: {"code":"agent_silent","message":"The agent in this sandbox that runs its commands is not answering."}\n\nevent: error\ndata: The agent in this sandbox that runs its commands is not answering.\n\n';
+  const { agental } = scripted(json(200, sandbox()), ...Array.from({ length: 5 }, () => stream(silent)));
+  const box = await agental.sandboxes.get("sbx_0123456789abcdef");
+  const reading = async (): Promise<void> => {
+    for await (const _ of box.commands.output("cmd_0123456789abcdef")) {
+      // Nothing comes.
+    }
+  };
+  await assert.rejects(reading(), (error: unknown) => {
+    assert.ok(error instanceof AgentSilentError);
+    assert.ok(error instanceof ConnectionError);
+    assert.equal(error.code, "agent_silent");
+    assert.match(error.message, /not answering/);
+    return true;
+  });
+  // Any other failure is a ConnectionError as before.
+  const other = 'event: failed\ndata: {"code":"read_failed","message":"The request failed on our side."}\n\nevent: error\ndata: The request failed on our side.\n\n';
+  const again = scripted(json(200, sandbox()), ...Array.from({ length: 5 }, () => stream(other)));
+  const box2 = await again.agental.sandboxes.get("sbx_0123456789abcdef");
+  await assert.rejects(
+    (async () => {
+      for await (const _ of box2.commands.output("cmd_0123456789abcdef")) {
+        // Nothing comes.
+      }
+    })(),
+    (error: unknown) => error instanceof ConnectionError && !(error instanceof AgentSilentError),
+  );
 });
