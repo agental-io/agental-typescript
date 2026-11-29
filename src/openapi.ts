@@ -20579,7 +20579,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description pays_already: the account has a card saved or a plan, so it pays as it is. already_sponsored: it is sponsored already. */
+            /** @description pays_already: the account has a card saved or a plan, so it pays as it is. already_sponsored: it is sponsored already. under_contract: it has an Enterprise contract that has not ended, and pays by it. */
             409: {
                 headers: {
                     [name: string]: unknown;
