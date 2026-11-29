@@ -119,6 +119,8 @@ export type {
   ClaudeSession,
   RunsOnRepository,
   RunsOnRepositories,
+  RunsOnJob,
+  RunsOnJobs,
   TemplateApplied,
   TemplateInfo,
   TemplateNetwork,

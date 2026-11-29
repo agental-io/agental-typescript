@@ -2028,6 +2028,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/runs-on/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listRunsOnJobs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/runs-on/repositories/{owner}/{name}": {
         parameters: {
             query?: never;
@@ -3804,6 +3820,40 @@ export interface paths {
         put?: never;
         /** @description Starts the subscription that pays for the organization's Enterprise contract, and returns the payment page to send the browser to. It takes a card, a billing address and a VAT number. Started in the pilot, the card is first charged on the contract's first day, and nothing before; started on that day or after, the first month's minimum is charged at the next midnight (UTC), so that its months are whole days. Asked for twice in a day, it gives the one page. */
         post: operations["startEnterpriseSubscription"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/images/{name}/contexts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Asks to upload a build's context of so many bytes: answers its ID and an address for each part, to PUT straight to agental's bucket. Complete it with POST /v1/images/{name}/contexts/{id}/complete. It waits 24 hours for a build, and is then deleted. agental never reads it: the build's own sandbox does. */
+        post: operations["createImageContext"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/images/{name}/contexts/{id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Completes a context's upload from its parts' ETags, and checks it is the size it was declared at. One at any other size is deleted and refused. An upload the bucket cannot complete stays open, to be completed again until it expires. */
+        post: operations["completeImageContext"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6126,6 +6176,52 @@ export interface components {
                 message: string;
             }[];
         };
+        RunsOnJobs: {
+            /** @description Whether GitHub Actions jobs run on sandboxes here. False: nothing is listed. */
+            available: boolean;
+            jobs: components["schemas"]["RunsOnJob"][];
+        };
+        RunsOnJob: {
+            /** @description GitHub's id of the job. */
+            jobId: number;
+            /** @description GitHub's id of its workflow run. */
+            runId: number;
+            /** @description owner/name, in lower case. */
+            repository: string;
+            /** @description Its workflow's name, as GitHub gave it. Null for a job heard of before agental kept it. */
+            workflow: string | null;
+            /** @description The job's name in its workflow. */
+            name: string | null;
+            /** @description The branch it ran for. */
+            branch: string | null;
+            /** @description The commit it ran for. */
+            commit: string | null;
+            /**
+             * @description The size of sandbox it asked for, or was given for plain agental.
+             * @enum {string}
+             */
+            size: "tiny" | "small" | "medium" | "large";
+            /**
+             * @description waiting for a runner, starting one, running, or how it ended: succeeded, failed, cancelled or skipped as GitHub says, ended where GitHub did not say, error where agental gave it up (see error).
+             * @enum {string}
+             */
+            state: "waiting" | "starting" | "running" | "succeeded" | "failed" | "cancelled" | "skipped" | "ended" | "error";
+            /**
+             * @description Why a waiting job has no runner yet. Null otherwise, and while none was refused.
+             * @enum {string|null}
+             */
+            waitReason: "pool_full" | "out_of_credit" | "payment_needed" | "burst_budget" | "running_limit" | "account_limit" | "github_unreachable" | "no_room" | "could_not_start" | null;
+            /** @description For state error: what went wrong, in words to show a person. */
+            error: string | null;
+            /** @description The sandbox it ran on. Null until its runner says, and for a job that never ran. */
+            sandboxId: string | null;
+            /** @description When agental first heard of it. */
+            createdAt: string;
+            /** @description When it started running. */
+            startedAt: string | null;
+            /** @description When it ended. */
+            endedAt: string | null;
+        };
         GitHubConnection: {
             available: boolean;
             installations: components["schemas"]["GitHubInstallation"][];
@@ -7859,6 +7955,11 @@ export interface components {
             spentMicros: number;
             /** @description The most it spends on burst fees in a month. A start that would go past it is refused with 429 burst_budget_reached. */
             budgetMicros: number;
+            /** @description The month spentMicros and the budget are counted over, in UTC: the account's own billing month, which need not start on the 1st, from the moment a sponsorship ended where one ended in it. Null where the account has no billing month. */
+            budgetMonth: {
+                start: string;
+                end: string;
+            } | null;
             /** @description Whether the account set its budget. False: it is defaultBudgetMicros. */
             budgetSet: boolean;
             defaultBudgetMicros: number;
@@ -8137,6 +8238,50 @@ export interface components {
         };
         EnterpriseCheckout: {
             url: string;
+        };
+        ImageContextUpload: {
+            context: components["schemas"]["ImageContext"];
+            /** @description The parts to send, in order: each is 67108864 bytes of the packed context, the last whatever is left. Keep the ETag each PUT answers, for the call that completes the upload. */
+            parts: {
+                /** @description The part's number, from 1. */
+                number: number;
+                /** @description The bytes this part takes, exactly: the URL refuses a body of any other length. */
+                bytes: number;
+                /** @description Where to PUT the part, with Content-Length set to bytes. It is a credential until the context expires: keep it out of logs. */
+                url: string;
+            }[];
+        };
+        ImageContext: {
+            /** @example imc_0123456789abcdef */
+            id: string;
+            /**
+             * @description The image's name.
+             * @example my-app
+             */
+            image: string;
+            /** @description The packed context's size, in bytes, as it was declared: what its upload has to complete at. */
+            bytes: number;
+            /**
+             * @description uploading: its parts are being sent. waiting: uploaded at its size, for a build. used: a build took it. expired: no build took it within its day, and it is deleted. refused: it was completed at another size than it was declared, and it is deleted.
+             * @enum {string}
+             */
+            state: "uploading" | "waiting" | "used" | "expired" | "refused";
+            createdAt: string;
+            /** @description When it is deleted unless a build has taken it: a day after it was asked for. Its part addresses last until then. */
+            expiresAt: string;
+        };
+        NewImageContext: {
+            /**
+             * @description Where the build runs and is kept: hosted, on agental's boxes, the only one taken and what is meant when it is left out. A build at home on your own servers keeps its context there, and does not upload it here.
+             * @enum {string}
+             */
+            home?: "hosted";
+            /** @description The packed context's size, in bytes: the folder the build copies from, with its Dockerfile. */
+            bytes: number;
+        };
+        CompleteImageContext: {
+            /** @description The ETag each part's PUT answered, in order from part 1. */
+            etags: string[];
         };
     };
     responses: never;
@@ -17750,6 +17895,42 @@ export interface operations {
             };
         };
     };
+    listRunsOnJobs: {
+        parameters: {
+            query?: {
+                /** @description Only this repository's, owner/name. */
+                repository?: string;
+                /** @description Only jobs heard of at this time or later. Never earlier than the history the organization keeps. */
+                since?: string;
+                /** @description At most this many, newest first. 1 to 500. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The organization's GitHub Actions jobs that asked for agental, newest first, within the history it keeps. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunsOnJobs"];
+                };
+            };
+            /** @description invalid_request: a repository that is not owner/name, or a since that is not a time. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     setRunsOnRepository: {
         parameters: {
             query?: never;
@@ -24858,6 +25039,8 @@ export interface operations {
                 to?: string;
                 /** @description The series' interval: 10m, hour or day. Default: 10m for ranges up to 2 days, hour up to 8 days, day beyond. */
                 step?: "10m" | "hour" | "day";
+                /** @description month: from the start of the account's budget month, its own billing month, as now.budgetMonth says it (the calendar month where it has none). Not given with from. */
+                range?: "month";
             };
             header?: never;
             path?: never;
@@ -24874,7 +25057,7 @@ export interface operations {
                     "application/json": components["schemas"]["Limits"];
                 };
             };
-            /** @description invalid_request: from is not before to, the range is longer than 90 days, or the key belongs to no account. */
+            /** @description invalid_request: from is not before to, from and range are both given, the range is longer than 90 days, or the key belongs to no account. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -25368,6 +25551,188 @@ export interface operations {
             };
             /** @description billing_unavailable: the payment provider did not respond. Try again in a moment. */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createImageContext: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The image's name, your organization's own. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewImageContext"];
+            };
+        };
+        responses: {
+            /** @description The upload, begun. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImageContextUpload"];
+                };
+            };
+            /** @description invalid_request: bytes is not a whole number from 1. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description billing_required: the account is on the free plan with no card saved. */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description image_not_found: your organization has no image of that name. not_found: it has no such context. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description context_too_large: the context is larger than the plan's largest: 1 GB on Free, 5 GB on Fleet, 10 GB on Platform, 20 GB on Scale and Enterprise. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description contexts_waiting: the organization's contexts uploading or waiting for a build come to twice the plan's largest with this one. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description images_not_configured: this deployment keeps no image builds. */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    completeImageContext: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The image's name, your organization's own. */
+                name: string;
+                /** @description The context's ID. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompleteImageContext"];
+            };
+        };
+        responses: {
+            /** @description Uploaded, and waiting for a build. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImageContext"];
+                };
+            };
+            /** @description invalid_request: not one ETag for each part. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description image_not_found: your organization has no image of that name. not_found: it has no such context. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description context_not_uploading: it was completed already, or refused, or has expired. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description context_expired: it waited its day, before or while it was completed; ask for a new one. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description context_size_mismatch: the upload is not the size declared, and is deleted. context_upload_incomplete: the bucket did not complete it, as when a part is missing or an ETag is wrong; it can be completed again. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description images_not_configured: this deployment keeps no image builds. */
+            501: {
                 headers: {
                     [name: string]: unknown;
                 };

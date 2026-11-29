@@ -847,6 +847,7 @@ function burst(changes: Partial<LimitsNow> = {}): LimitsNow {
     unpaid: false,
     spentMicros: 0,
     budgetMicros: 50_000_000,
+    budgetMonth: { start: "2026-11-07T14:20:00.000Z", end: "2026-12-07T14:20:00.000Z" },
     budgetSet: false,
     defaultBudgetMicros: 50_000_000,
     nextStart: [quote("tiny"), quote("small"), quote("medium")],

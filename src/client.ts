@@ -46,6 +46,7 @@ import type {
   ClaudeSession,
   RunsOnRepository,
   RunsOnRepositories,
+  RunsOnJobs,
   Usage,
   UsageDays,
   Webhook,
@@ -933,7 +934,7 @@ export class Agental {
    */
   async limits(range: LimitsRange = {}): Promise<Limits> {
     const iso = (at: Date | string | undefined): string | undefined => (at instanceof Date ? at.toISOString() : at);
-    const query = { from: iso(range.from), to: iso(range.to), step: range.step };
+    const query = { from: iso(range.from), to: iso(range.to), step: range.step, range: range.range };
     return (await this.http.json<Limits>({ method: "GET", path: "/v1/limits", query, replay: true })).body;
   }
 
@@ -1120,6 +1121,20 @@ export class Agental {
    */
   async setRunsOnRepository(repository: string, settings: { poolMax?: number | null; templateId?: string | null }): Promise<RunsOnRepository> {
     return (await this.http.json<RunsOnRepository>({ method: "PUT", path: `/v1/runs-on/repositories/${repoPath(repository)}`, body: settings, replay: true })).body;
+  }
+
+  /**
+   * The organization's GitHub Actions jobs that asked for agental, newest first: of one repository
+   * (owner/name) or all, heard of since a time, at most limit (1 to 500, 50 by default). Never older
+   * than the history the organization keeps.
+   */
+  async runsOnJobs(options: { repository?: string; since?: string; limit?: number } = {}): Promise<RunsOnJobs> {
+    const query = new URLSearchParams();
+    if (options.repository !== undefined) query.set("repository", options.repository);
+    if (options.since !== undefined) query.set("since", options.since);
+    if (options.limit !== undefined) query.set("limit", String(options.limit));
+    const search = query.size > 0 ? `?${query}` : "";
+    return (await this.http.json<RunsOnJobs>({ method: "GET", path: `/v1/runs-on/jobs${search}`, replay: true })).body;
   }
 
   /** Puts a repository's pool back to the defaults. Its sandboxes are kept. When it has no settings it throws an ApiError with the status 404. */

@@ -173,6 +173,8 @@ export interface LimitsRange {
   to?: Date | string;
   /** Left out, 10m up to two days, hour up to 8, day past that. */
   step?: LimitsStep;
+  /** month: from the start of the account's own billing month, which need not be the 1st, in place of from. */
+  range?: "month";
 }
 /** What starting so many sandboxes of one size now would cost in burst fees, and when it would cost nothing. */
 export type BurstQuote = Schemas["BurstQuote"];
@@ -207,6 +209,10 @@ export type ClaudeSession = Schemas["ClaudeSession"];
 export type RunsOnRepository = Schemas["RunsOnRepository"];
 /** Each repository's runs-on pool, and the size a pool keeps where none was set. */
 export type RunsOnRepositories = Schemas["RunsOnRepositories"];
+/** A GitHub Actions job that asked for agental: its workflow, branch and sandbox, and where it stands or how it ended. */
+export type RunsOnJob = Schemas["RunsOnJob"];
+/** The organization's GitHub Actions jobs that asked for agental, newest first. */
+export type RunsOnJobs = Schemas["RunsOnJobs"];
 export type Policy = Schemas["Policy"];
 /** What is sold: the hourly price of each size, the plans in tiers (the free one first), the top-ups and their bonus, storage and the free plan's terms. */
 export type Prices = Omit<Schemas["Prices"], "tiers" | "volumeDiscount"> & { tiers: Plan[] };
