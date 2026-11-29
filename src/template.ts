@@ -243,7 +243,8 @@ export class Template {
   /**
    * Sets what a sandbox on it may reach outside itself, in place of the rule it had:
    * { outbound: "open" }, { outbound: "blocked" }, or { outbound: "allowlist", allow: [...] }
-   * with every address it lets out to. A sandbox is held to it with its own addresses on
+   * with every address, range and name it lets out to (a name, as "github.com", over HTTPS on
+   * port 443 alone). A sandbox is held to it with its own addresses on
    * top. One made from it is held to it from its first boot, and one already on it takes it
    * when it next starts, or now when apply() names it. Only where policy() says networkPolicy.
    */

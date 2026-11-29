@@ -1256,7 +1256,8 @@ export class Sandbox {
 
   /**
    * Sets the addresses it may reach on top of its template's outbound rule, in place of the
-   * ones it had: { allow: ["192.0.2.99"] }, or { allow: [] } to take them away. They add to
+   * ones it had: { allow: ["192.0.2.99", "github.com"] }, or { allow: [] } to take them away.
+   * A name lets out HTTPS on port 443 alone. They add to
    * an allowlist, let it out to them alone on a blocked template, and change nothing while
    * the template is open. The rule itself is the template's: Template.setNetwork(). It holds
    * from when this answers, without a restart, and what is sent to the sandbox is not

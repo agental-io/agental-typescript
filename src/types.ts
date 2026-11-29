@@ -39,11 +39,11 @@ export type SandboxNetwork = Schemas["SandboxNetwork"];
  * the sandbox has it, and its own addresses on top.
  */
 export type SandboxNetworkDetail = Schemas["SandboxNetworkDetail"];
-/** The addresses a sandbox may reach on top of its template's rule: IPv4 addresses and ranges. */
+/** The addresses a sandbox may reach on top of its template's rule: IPv4 addresses and ranges, over any protocol and port, and names, as github.com, over HTTPS on port 443 alone. */
 export type SandboxOwnNetwork = Schemas["SandboxOwnNetworkInput"];
 /** What a sandbox on a template may reach outside itself, before its own addresses. */
 export type TemplateNetwork = Schemas["TemplateNetwork"];
-/** A rule to hold a template's sandboxes to: open, blocked, or allowlist with the IPv4 addresses and ranges in allow. */
+/** A rule to hold a template's sandboxes to: open, blocked, or allowlist with the IPv4 addresses and ranges, and names over HTTPS on port 443, in allow. */
 export type NetworkRule = Schemas["TemplateNetworkInput"];
 /** Where a sandbox's web traffic leaves: from its server (box), or through a residential address in a country. */
 export type Egress = Schemas["Egress"];

@@ -4164,6 +4164,11 @@ export interface components {
              */
             snapshotId?: string | null;
             /**
+             * @description Make the sandbox from one of your images: my-app for its current build, my-app@7 for build 7. It boots from the image as built, on our full image under it. Not with snapshotId. Left out, it is the image the template starts sandboxes from, if it names one; null makes it from our own image, whatever the template says. 404 image_not_found for a name none of your images has, 409 image_not_ready while no build of it is ready, 409 image_not_built_here in region own.
+             * @example my-app
+             */
+            image?: string | null;
+            /**
              * @description The template to make it from, one of your own. Left out, it is your account's default. The sandbox is on that template from then on: its commands get the template's variables and files, and the template's start says its size and what it starts from, where size and snapshotId here do not.
              * @example tpl_0123456789abcdef
              */
@@ -6507,6 +6512,11 @@ export interface components {
             size: "tiny" | "small" | "medium" | "large";
             /** @description The snapshot a sandbox made from the template starts as, when the create names none. Null starts a new machine. To an API key held to some sandboxes, a snapshot of a sandbox it does not reach is shown as null. */
             snapshotId: string | null;
+            /**
+             * @description The image of yours a sandbox made from the template starts from, when the create names neither an image nor a snapshot: my-app follows its current build, my-app@7 is build 7. A template names an image or a snapshot, never both. Null is our own image.
+             * @example my-app
+             */
+            image: string | null;
             /** @description Seconds a sandbox made from the template runs after each start before it is stopped, when the create names none. Null is the deployment's default. */
             ttlSeconds: number | null;
         };
@@ -8262,10 +8272,10 @@ export interface components {
             /** @description The packed context's size, in bytes, as it was declared: what its upload has to complete at. */
             bytes: number;
             /**
-             * @description uploading: its parts are being sent. waiting: uploaded at its size, for a build. used: a build took it. expired: no build took it within its day, and it is deleted. refused: it was completed at another size than it was declared, and it is deleted.
+             * @description uploading: its parts are being sent. waiting: uploaded at its size, for a build. used: a build took it. expired: no build took it within its day, and it is deleted. refused: it was completed at another size than it was declared, and it is deleted. removed: the build that took it ended, and it is deleted.
              * @enum {string}
              */
-            state: "uploading" | "waiting" | "used" | "expired" | "refused";
+            state: "uploading" | "waiting" | "used" | "expired" | "refused" | "removed";
             createdAt: string;
             /** @description When it is deleted unless a build has taken it: a day after it was asked for. Its part addresses last until then. */
             expiresAt: string;
@@ -8588,7 +8598,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description not_found: there is no such template or snapshot. */
+            /** @description not_found: there is no such template or snapshot. image_not_found: none of your images has that name, or that build. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -19030,6 +19040,11 @@ export interface operations {
                     /** @description One of the snapshots of the template's account, for sandboxes to start from. Left out or null, they start as a new machine. */
                     snapshotId?: string | null;
                     /**
+                     * @description One of the images of the template's organization, for sandboxes to start from: my-app follows its current build, my-app@7 pins build 7. Not with a snapshotId. Left out, it stays as it was, unless a snapshotId is sent, which takes its place; null is our own image. 404 image_not_found, 409 image_not_ready while no build of it is ready.
+                     * @example my-app
+                     */
+                    image?: string | null;
+                    /**
                      * @description Seconds a sandbox made from the template runs after each start before it is stopped. Null is the deployment's default, and left out it stays as it was. At most maxTtlSeconds of GET /v1/policy. Sandboxes made before keep their own.
                      * @example 7200
                      */
@@ -19074,7 +19089,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description not_found: no such template, or no such snapshot in the template's account. */
+            /** @description not_found: no such template, or no such snapshot in the template's account. image_not_found: no image of that name, or no such build of it, in the template's organization. */
             404: {
                 headers: {
                     [name: string]: unknown;
