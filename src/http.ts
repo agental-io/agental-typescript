@@ -311,11 +311,20 @@ export class Http {
    * The waits are the ones the API asks for: a request cut off by a move is sent again at
    * once, a move under way is waited out, and a proxy or a failing host is given ten times
    * the shortest wait. Only a request that may be sent twice is sent again, except one the
-   * API turned away as it restarted: nothing was done with that one, a command neither.
+   * API turned away as it restarted, or had no place for a large body of: nothing was done
+   * with those.
    */
   private waitBefore(failure: AgentalError, attempt: number, replay: boolean): number | null {
     if (failure instanceof ApiError && failure.code === "restarting") {
       return attempt < this.maxRetries ? this.retryDelayMs : null;
+    }
+    // A large body the API had no place for: it read none of it, so a write is safe to send again
+    // once the wait the API asks for has passed.
+    if (failure instanceof ApiError && (failure.code === "too_many_uploads" || failure.code === "uploads_busy")) {
+      if (attempt >= this.maxRetries) {
+        return null;
+      }
+      return typeof failure.retryAfterSeconds === "number" ? failure.retryAfterSeconds * 1000 : this.retryDelayMs;
     }
     if (!replay) {
       return null;

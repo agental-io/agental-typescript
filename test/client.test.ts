@@ -364,6 +364,43 @@ test("a request the API turned away as it restarted is sent again, a command too
   assert.equal(sent.length, 7);
 });
 
+test("a large body the API had no place for is sent again, a conditional write too, as none of it was read", async () => {
+  const { agental, sent } = scripted(
+    json(200, sandbox()),
+    refusal(429, "too_many_uploads"),
+    refusal(503, "uploads_busy"),
+    json(200, { path: "a.txt", bytes: 2 }),
+    refusal(429, "too_many_uploads"),
+    refusal(429, "too_many_uploads"),
+    refusal(429, "too_many_uploads"),
+    refusal(429, "too_many_uploads"),
+  );
+  const box = await agental.sandboxes.get("sbx_0123456789abcdef");
+  assert.deepEqual(await box.files.write("a.txt", "hi", { ifModifiedAt: "2026-11-30T00:00:00Z" }), { path: "a.txt", bytes: 2 });
+  assert.equal(sent.length, 4);
+  assert.deepEqual(sent[3]?.body, sent[1]?.body);
+  // It is sent again as often as any other, and no more.
+  await assert.rejects(box.files.write("a.txt", "hi"), (error: unknown) => error instanceof ApiError && error.code === "too_many_uploads");
+  assert.equal(sent.length, 8);
+});
+
+test("a large body the API had no place for waits the seconds it asks for", async () => {
+  const waits: number[] = [];
+  const realSetTimeout = globalThis.setTimeout;
+  globalThis.setTimeout = ((handler: () => void, ms?: number) => {
+    waits.push(ms ?? 0);
+    return realSetTimeout(handler, 0);
+  }) as typeof setTimeout;
+  try {
+    const { agental } = scripted(json(200, sandbox()), json(429, { error: { code: "too_many_uploads", message: "wait", retryAfterSeconds: 5 } }), json(200, { path: "a.txt", bytes: 2 }));
+    const box = await agental.sandboxes.get("sbx_0123456789abcdef");
+    await box.files.write("a.txt", "hi");
+  } finally {
+    globalThis.setTimeout = realSetTimeout;
+  }
+  assert.ok(waits.includes(5000), `the write should wait 5000 ms before it is sent again, not ${waits.join(", ")}`);
+});
+
 test("a read is sent again after a move, a proxy or a lost connection, and a file write waits a move out", async () => {
   const { agental, sent } = scripted(
     refusal(503, "sandbox_moved"),

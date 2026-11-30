@@ -10913,8 +10913,35 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description body_too_slow: the body was still arriving 120 seconds after the API began to read it. Send it again on a faster connection. */
+            408: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description file_changed: the file was changed or deleted after the ifModifiedAt it was read with. sandbox_not_running: the sandbox is stopped; its files are kept, and are reached once it is started. invalid_state: the sandbox is neither running nor stopped. sandbox_archived: it is archived; start it first. sandbox_migrating: not returned now, since sandboxes are no longer moved between servers. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description too_many_uploads: the organization (or, for a caller not signed in, its address) already has 6 bodies over 1 MiB on their way. None of this one was read: send it again after Retry-After (retryAfterSeconds), as the SDKs do. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description uploads_busy: too many large bodies are on their way to agental at once. None of this one was read: send it again after Retry-After (retryAfterSeconds), as the SDKs do. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -15561,7 +15588,7 @@ export interface operations {
                                 createdAt: string;
                                 /** @description The id of the event this delivery attempt carried. An event the endpoint does not accept is retried eight times over about a day, with the same id. */
                                 eventId: string | null;
-                                /** @description The attempt number for that event, from 1. */
+                                /** @description The attempt number for that event, from 1. Null for an event given up without a try, as the webhook was owed 10 MB of events already. */
                                 attempt: number | null;
                             }[];
                         }[];
@@ -15650,7 +15677,7 @@ export interface operations {
                             createdAt: string;
                             /** @description The id of the event this delivery attempt carried. An event the endpoint does not accept is retried eight times over about a day, with the same id. */
                             eventId: string | null;
-                            /** @description The attempt number for that event, from 1. */
+                            /** @description The attempt number for that event, from 1. Null for an event given up without a try, as the webhook was owed 10 MB of events already. */
                             attempt: number | null;
                         }[];
                     };
@@ -15737,7 +15764,7 @@ export interface operations {
                             createdAt: string;
                             /** @description The id of the event this delivery attempt carried. An event the endpoint does not accept is retried eight times over about a day, with the same id. */
                             eventId: string | null;
-                            /** @description The attempt number for that event, from 1. */
+                            /** @description The attempt number for that event, from 1. Null for an event given up without a try, as the webhook was owed 10 MB of events already. */
                             attempt: number | null;
                         }[];
                     };
@@ -15867,7 +15894,7 @@ export interface operations {
                             createdAt: string;
                             /** @description The id of the event this delivery attempt carried. An event the endpoint does not accept is retried eight times over about a day, with the same id. */
                             eventId: string | null;
-                            /** @description The attempt number for that event, from 1. */
+                            /** @description The attempt number for that event, from 1. Null for an event given up without a try, as the webhook was owed 10 MB of events already. */
                             attempt: number | null;
                         }[];
                     };
@@ -15945,7 +15972,7 @@ export interface operations {
                             createdAt: string;
                             /** @description The id of the event this delivery attempt carried. An event the endpoint does not accept is retried eight times over about a day, with the same id. */
                             eventId: string | null;
-                            /** @description The attempt number for that event, from 1. */
+                            /** @description The attempt number for that event, from 1. Null for an event given up without a try, as the webhook was owed 10 MB of events already. */
                             attempt: number | null;
                         }[];
                     };
@@ -16404,6 +16431,15 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description body_too_slow: the body was still arriving 120 seconds after the API began to read it. Send it again on a faster connection. */
+            408: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description invalid_state: the sandbox is neither running nor stopped. sandbox_archived: it is archived; start it first. */
             409: {
                 headers: {
@@ -16415,6 +16451,24 @@ export interface operations {
             };
             /** @description link_expired: the link has ended: its time ran out, its sandbox stopped or was deleted since it was made, or whoever made it may no longer reach the sandbox (its API key deleted or expired, or its account out of the sandbox's organization). Make a new one. */
             410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description too_many_uploads: the organization (or, for a caller not signed in, its address) already has 6 bodies over 1 MiB on their way. None of this one was read: send it again after Retry-After (retryAfterSeconds), as the SDKs do. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description uploads_busy: too many large bodies are on their way to agental at once. None of this one was read: send it again after Retry-After (retryAfterSeconds), as the SDKs do. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -19800,8 +19854,35 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description body_too_slow: the body was still arriving 120 seconds after the API began to read it. Send it again on a faster connection. */
+            408: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description too_many_secret_files: the template already holds 100 secret files, and this path is new. secrets_too_large: the account would keep more than 50 MB of secrets, its templates' and its sandboxes' own together. Nothing was set. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description too_many_uploads: the organization (or, for a caller not signed in, its address) already has 6 bodies over 1 MiB on their way. None of this one was read: send it again after Retry-After (retryAfterSeconds), as the SDKs do. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description uploads_busy: too many large bodies are on their way to agental at once. None of this one was read: send it again after Retry-After (retryAfterSeconds), as the SDKs do. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -21006,8 +21087,35 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description body_too_slow: the body was still arriving 120 seconds after the API began to read it. Send it again on a faster connection. */
+            408: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description too_many_secret_files: the sandbox already holds 100 secret files, and this path is new. secrets_too_large: the account would keep more than 50 MB of secrets, its templates' and its sandboxes' own together. Nothing was set. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description too_many_uploads: the organization (or, for a caller not signed in, its address) already has 6 bodies over 1 MiB on their way. None of this one was read: send it again after Retry-After (retryAfterSeconds), as the SDKs do. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description uploads_busy: too many large bodies are on their way to agental at once. None of this one was read: send it again after Retry-After (retryAfterSeconds), as the SDKs do. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -23646,6 +23754,15 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description body_too_slow: the body was still arriving 120 seconds after the API began to read it. Send it again on a faster connection. */
+            408: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description mail_off: mail is off for the sandbox. recipient_refuses_mail: the address permanently rejected a message, so nothing is sent to it for 24 hours. */
             409: {
                 headers: {
@@ -23664,7 +23781,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description mail_limit_reached: the account has reached its hourly or daily sending limit, or its stored-mail allowance is full. GET /v1/email shows the limits and today's use. */
+            /** @description mail_limit_reached: the account has reached its hourly or daily sending limit, or its stored-mail allowance is full. GET /v1/email shows the limits and today's use. too_many_uploads: the organization (or, for a caller not signed in, its address) already has 6 bodies over 1 MiB on their way. None of this one was read: send it again after Retry-After (retryAfterSeconds), as the SDKs do. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -23675,6 +23792,15 @@ export interface operations {
             };
             /** @description mail_not_configured: this deployment offers no mail. mail_sending_not_configured: this deployment receives mail but does not send it. GET /v1/policy reports it as email. */
             501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description uploads_busy: too many large bodies are on their way to agental at once. None of this one was read: send it again after Retry-After (retryAfterSeconds), as the SDKs do. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
