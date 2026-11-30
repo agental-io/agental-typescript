@@ -18993,7 +18993,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description name_taken: the account has a template of that name, or the name is default. */
+            /** @description name_taken: the account has a template of that name, or the name is default. too_many_templates: the account has 100 templates, its default among them. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -19543,6 +19543,15 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description too_many_variables: the template already holds 100 variables, and this one is new. secrets_too_large: the account would keep more than 50 MB of secrets, its templates' and its sandboxes' own together. Nothing was set. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description hidden_variables_unavailable: hosts were sent where GET /v1/policy says hiddenVariables is false. Nothing was changed. */
             501: {
                 headers: {
@@ -19784,6 +19793,15 @@ export interface operations {
             };
             /** @description Not found. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description too_many_secret_files: the template already holds 100 secret files, and this path is new. secrets_too_large: the account would keep more than 50 MB of secrets, its templates' and its sandboxes' own together. Nothing was set. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -20731,6 +20749,15 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description too_many_variables: the sandbox already holds 100 variables, and this one is new. secrets_too_large: the account would keep more than 50 MB of secrets, its templates' and its sandboxes' own together. Nothing was set. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description hidden_variables_unavailable: hosts were sent where GET /v1/policy says hiddenVariables is false. Nothing was changed. */
             501: {
                 headers: {
@@ -20972,6 +20999,15 @@ export interface operations {
             };
             /** @description Not found. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description too_many_secret_files: the sandbox already holds 100 secret files, and this path is new. secrets_too_large: the account would keep more than 50 MB of secrets, its templates' and its sandboxes' own together. Nothing was set. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
