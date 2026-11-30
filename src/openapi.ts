@@ -2606,6 +2606,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/secrets/key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The public keys a secret is sealed to before it is sent, so that only the servers that run its sandboxes can open it: agental's, and the organization's own where it has servers of its own. The CLI and the SDKs fetch them, check agental's root key signed them, and seal. None is made yet, so the list is empty and nothing can be sealed. */
+        get: operations["getSealingKey"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sponsor-invites/{id}/public": {
         parameters: {
             query?: never;
@@ -6846,6 +6863,30 @@ export interface components {
             own: {
                 allow: string[];
             };
+        };
+        SealingKeys: {
+            keys: components["schemas"]["SealingKey"][];
+        };
+        SealingKey: {
+            /**
+             * @description The key's id: sk_ and the first 24 hex digits of the SHA-256 of its public key.
+             * @example sk_aaa8fff703b50b2297f4f6e1
+             */
+            kid: string;
+            /**
+             * @description What a value is sealed with: HPKE base mode, DHKEM(X25519, HKDF-SHA256), HKDF-SHA256, AES-256-GCM.
+             * @example x25519-hkdf-sha256-aes256gcm
+             */
+            suite: string;
+            /**
+             * @description agental for the key agental's servers hold, or the id of the organization whose own servers hold it.
+             * @example agental
+             */
+            owner: string;
+            /** @description The raw X25519 public key, base64url. */
+            publicKey: string;
+            /** @description agental's root key's Ed25519 signature over the key's id, suite, owner and public key, base64url. Check it before sealing. */
+            signature: string;
         };
         CreatedApiKey: components["schemas"]["ApiKey"] & {
             /** @description The key itself. It is returned only this once; agental stores only its hash. */
@@ -21166,6 +21207,44 @@ export interface operations {
                 };
             };
             /** @description not_found: there is no such sandbox, or it has no file at path. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getSealingKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The keys to seal to: agental's, and the organization's own where it has one. Empty until the first is made. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SealingKeys"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
             404: {
                 headers: {
                     [name: string]: unknown;
