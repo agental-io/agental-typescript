@@ -3860,6 +3860,95 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Your organization's images, by name, each with its current build in each home. */
+        get: operations["listImages"];
+        put?: never;
+        /** @description Makes an image, with no build yet: build it with POST /v1/images/{name}/builds. Its name is your organization's own, and a sandbox or a template names it as my-app. */
+        post: operations["createImage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/images/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description One image: its current builds, what they are built on and what their Dockerfile set (WORKDIR, USER, the ports, and the names of its ENV variables, never their values or a command's text), the bytes it is kept in, every build's number and state, and what uses it. */
+        get: operations["getImage"];
+        put?: never;
+        post?: never;
+        /** @description Deletes the image and every build of it: their files go from agental's bucket, and every server that holds a copy is told to let it go. Refused while anything uses it: a template that names it, or a sandbox, a snapshot, a snapshot's copy or an archive made from any of its builds, each of which is a difference from its build and opens on nothing else. The name is free again at once. */
+        delete: operations["deleteImage"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/images/{name}/builds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Every build of the image, newest first, in every home. */
+        get: operations["listImageBuilds"];
+        put?: never;
+        /** @description Starts a build of the image from a context uploaded for it, and answers at once with the build, building. Its steps run in a sandbox of your own, of medium size (small on Free), counted and charged as a sandbox you start of that size, and deleted when the build ends. It runs 6 hours at most. Read it with GET /v1/images/{name}/builds/{number}, and what it prints with …/log. A Dockerfile line agental does not build is refused before anything starts. */
+        post: operations["createImageBuild"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/images/{name}/builds/{number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The image's builds of that number, one for each home it was built in, with their state and steps. */
+        get: operations["getImageBuild"];
+        put?: never;
+        post?: never;
+        /** @description Cancels the build while it is building: its sandbox is deleted, and it ends failed, cancelled, within a minute. Otherwise removes it, its files gone from agental's bucket and from every server that holds a copy, when nothing uses it: a sandbox, a snapshot, a snapshot's copy or an archive made from it, a template that pins it, or, while it is the image's current build, a template that names the image. Answers the build as it is then: one that ended ready as it was cancelled is answered ready, to be removed by a second delete. */
+        delete: operations["deleteImageBuild"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/images/{name}/builds/{number}/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description What the build's steps printed, kept as a command's output is: the last 65536 characters, deleted with your organization's history. agental adds a line naming each step, never its text or what ENV and ARG gave it. While the build is building, read it again with from set to the last answer's next. */
+        get: operations["getImageBuildLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3907,12 +3996,50 @@ export interface components {
                  * @example 32000
                  */
                 feeMicros?: number;
+                usedBy?: components["schemas"]["ImageUsers"];
+                /**
+                 * @description Only on 422 dockerfile_unsupported: the Dockerfile's line refused, from 1, or null for the whole file.
+                 * @example 4
+                 */
+                line?: number | null;
+                /**
+                 * @description Only on 422 dockerfile_unsupported: the instruction refused, upper case, or null for the whole file.
+                 * @example VOLUME
+                 */
+                instruction?: string | null;
                 /**
                  * @description On a 429 burst refusal: seconds until the same start costs no burst fee, as earlier starts leave the 15-minute window. Null where waiting would not do: on running_limit_reached, or for a start larger than the plan's whole free starts. On a 503 admission_unavailable: 1. Also sent as Retry-After.
                  * @example 240
                  */
                 retryAfterSeconds?: number | null;
             };
+        };
+        /** @description Only on 409 image_in_use: what holds the image or build, which has to go, or name another image, before it is deleted. */
+        ImageUsers: {
+            /** @description Templates that name the image, following its current build or pinning one. */
+            templates: {
+                id: string;
+                name: string;
+            }[];
+            /** @description Sandboxes made from it: not deleted, or deleted and kept for their snapshots. */
+            sandboxes: {
+                id: string;
+                name: string;
+                status: string;
+            }[];
+            /** @description Snapshots of sandboxes made from it. */
+            snapshots: {
+                id: string;
+                sandboxId: string;
+            }[];
+            /** @description Snapshots whose copy in agental's bucket was made from it. */
+            snapshotCopies: {
+                snapshotId: string;
+            }[];
+            /** @description Stopped sandboxes whose archive in agental's bucket was made from it. */
+            archives: {
+                sandboxId: string;
+            }[];
         };
         RegionList: {
             regions: components["schemas"]["Region"][];
@@ -8292,6 +8419,164 @@ export interface components {
         CompleteImageContext: {
             /** @description The ETag each part's PUT answered, in order from part 1. */
             etags: string[];
+        };
+        Image: {
+            /** @example my-app */
+            name: string;
+            createdAt: string;
+            /** @description Its current build in each home: its newest there that ended ready, which image: "my-app" makes sandboxes of. Null where none has. */
+            current: {
+                hosted: components["schemas"]["ImageCurrentBuild"];
+                own: components["schemas"]["ImageCurrentBuild"];
+            };
+            /** @description The number of its build under way, null when none is. */
+            building: number | null;
+            /** @description What its ready builds take in agental's bucket. */
+            storedBytes: number;
+        };
+        ImageCurrentBuild: {
+            number: number;
+            baseLine: string;
+            baseVersion: string;
+            workdir: string | null;
+            user: string | null;
+            ports: number[];
+            /** @description The names its ENV set, never their values. */
+            envNames: string[];
+            storedBytes: number | null;
+            endedAt: string | null;
+        } | null;
+        NewImage: {
+            /**
+             * @description Lower-case letters, digits and hyphens, 1 to 63, starting and ending with a letter or digit: your organization's own.
+             * @example my-app
+             */
+            name: string;
+        };
+        ImageList: {
+            images: components["schemas"]["Image"][];
+        };
+        ImageDetail: components["schemas"]["Image"] & {
+            /** @description Every build of it, newest first. */
+            builds: {
+                number: number;
+                /** @enum {string} */
+                home: "hosted" | "own";
+                /** @enum {string} */
+                state: "building" | "ready" | "failed" | "removed";
+                createdAt: string;
+                endedAt: string | null;
+            }[];
+            usedBy: components["schemas"]["ImageUsers"] & unknown;
+        };
+        ImageBuild: {
+            /** @example imb_0123456789abcdef */
+            id: string;
+            /**
+             * @description The image's name.
+             * @example my-app
+             */
+            image: string;
+            /** @description From 1 for its image: a sandbox pins it as my-app@3. */
+            number: number;
+            /**
+             * @description Where it is built and kept: hosted, on agental's servers.
+             * @enum {string}
+             */
+            home: "hosted" | "own";
+            /**
+             * @description building until it ends ready or failed; removed once it is deleted, its files gone.
+             * @enum {string}
+             */
+            state: "building" | "ready" | "failed" | "removed";
+            /**
+             * @description The line of agental's base it is built on, as FROM named it: full for FROM agental:full.
+             * @example full
+             */
+            baseLine: string;
+            /** @description The version of that line it is built on. */
+            baseVersion: string;
+            /** @description SHA-256 of the Dockerfile it was built from, in hex. */
+            dockerfileHash: string;
+            /** @description SHA-256 of the packed context it was built from, in hex. */
+            contextHash: string;
+            steps: {
+                /** @enum {string} */
+                instruction: "FROM" | "RUN" | "COPY" | "ADD" | "ENV" | "WORKDIR" | "USER" | "ARG" | "CMD" | "ENTRYPOINT" | "EXPOSE";
+                /** @description Its first line in the Dockerfile, from 1. */
+                line: number;
+                /** @description SHA-256 of its text, in hex. The text itself is not kept: it can hold what ENV and RUN were given. */
+                hash: string;
+            }[];
+            /** @description What its Dockerfile's last WORKDIR set: where every command of its sandboxes starts. Null where none. */
+            workdir: string | null;
+            /** @description What its Dockerfile's last USER set: who every command of its sandboxes runs as. Null for root. */
+            user: string | null;
+            /** @description The ports its Dockerfile's EXPOSE listed. Nothing is opened by them. */
+            ports: number[];
+            /** @description The names of the variables its Dockerfile's ENV set, in order. Their values are on the image's own disk, and never in agental's records. */
+            envNames: string[];
+            /** @description The bytes it is kept in, once ready. */
+            storedBytes: number | null;
+            /**
+             * @description account for a build you asked for, agental for one it made again on a new base.
+             * @enum {string}
+             */
+            askedBy: "account" | "agental";
+            createdAt: string;
+            endedAt: string | null;
+            /** @description Why it failed, in agental's words: what a step printed is in its log. Null unless it failed. */
+            failure: {
+                /** @example step_failed */
+                code: string;
+                message: string;
+                /** @description The Dockerfile's line of the step it stopped at, where one did. */
+                line: number | null;
+            } | null;
+        };
+        NewImageBuild: {
+            /**
+             * @description The context uploaded for this image and waiting (POST /v1/images/{name}/contexts): the folder its steps copy from.
+             * @example imc_0123456789abcdef
+             */
+            contextId: string;
+            /** @description SHA-256 of the packed context's bytes, in lower-case hex: the build checks that the context it fetches is this one. */
+            contextHash: string;
+            /** @description The Dockerfile's text, exactly as the context holds it: refused before anything starts when a line is not one agental builds, and checked against the context's copy. Its text is not kept. */
+            dockerfile: string;
+            /** @description Where the Dockerfile is in the context, relative to its top. Dockerfile when left out. */
+            dockerfilePath?: string;
+            /** @description The ARG values, as docker build --build-arg: given to the steps, and written nowhere of agental's. What a step prints of them is its own output, in the build's log. */
+            args?: {
+                [key: string]: string;
+            };
+            /**
+             * @description Where it is built: hosted, the only one offered yet, and what is meant when it is left out.
+             * @enum {string}
+             */
+            home?: "hosted" | "own";
+        };
+        ImageBuildList: {
+            builds: components["schemas"]["ImageBuild"][];
+        };
+        ImageBuildNumber: {
+            number: number;
+            builds: components["schemas"]["ImageBuild"][];
+        };
+        ImageBuildLog: {
+            /** @description What the build's steps printed, both streams as they came, with agental's own line naming each step, from `from` on. */
+            output: string;
+            /** @description Where output begins, in characters from the log's start. */
+            from: number;
+            /** @description Where the log ends now: send it as from to read only what is printed after. */
+            next: number;
+            /** @description How many characters from its start are no longer kept: the last 65536 are. */
+            dropped: number;
+            /**
+             * @description The build's state: its log grows while it is building.
+             * @enum {string}
+             */
+            state: "building" | "ready" | "failed" | "removed";
         };
     };
     responses: never;
@@ -25757,6 +26042,470 @@ export interface operations {
             };
             /** @description images_not_configured: this deployment keeps no image builds. */
             501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listImages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The images. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImageList"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewImage"];
+            };
+        };
+        responses: {
+            /** @description The image. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Image"];
+                };
+            };
+            /** @description invalid_image_name: the name does not read as one. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description image_name_taken: your organization has an image of that name. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The image's name, your organization's own. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The image. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImageDetail"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description image_not_found: your organization has no image of that name. not_found: the image has no build of that number. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The image's name, your organization's own. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description image_not_found: your organization has no image of that name. not_found: the image has no build of that number. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description image_in_use: something uses it, listed in usedBy; nothing was deleted. build_under_way: a build of it is running: cancel it first. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listImageBuilds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The image's name, your organization's own. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The builds. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImageBuildList"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description image_not_found: your organization has no image of that name. not_found: the image has no build of that number. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createImageBuild: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The image's name, your organization's own. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewImageBuild"];
+            };
+        };
+        responses: {
+            /** @description The build, building. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImageBuild"];
+                };
+            };
+            /** @description invalid_request: contextHash is not a SHA-256 in hex, or dockerfilePath leaves the context. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Refused as a create of the build's sandbox is: the plan, or no credit. */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description image_not_found: your organization has no image of that name. not_found: it has no such context. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description build_under_way: a build of the image is running. context_not_waiting: the context is not uploaded and waiting, or a build took it. Also as a create of the build's sandbox is refused, as capacity_exceeded. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description dockerfile_unsupported: a line is not one agental builds, named by line and instruction. base_not_available: FROM names a base not offered yet. home_not_available: a build on your own servers is not offered yet. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Refused as a create of the build's sandbox is, by the running count or the burst budget. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description images_not_configured: this deployment builds no images. */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getImageBuild: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The image's name, your organization's own. */
+                name: string;
+                /** @description The build's number, from 1. */
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The builds of that number. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImageBuildNumber"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description image_not_found: your organization has no image of that name. not_found: the image has no build of that number. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteImageBuild: {
+        parameters: {
+            query?: {
+                /** @description Which home's build of that number: hosted, on agental's servers, when left out. own, your organization's own servers, has no builds yet. */
+                home?: "hosted" | "own";
+            };
+            header?: never;
+            path: {
+                /** @description The image's name, your organization's own. */
+                name: string;
+                /** @description The build's number, from 1. */
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The build, cancelled or removed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImageBuild"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description image_not_found: your organization has no image of that name. not_found: the image has no build of that number. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description image_in_use: something uses the build, listed in usedBy; nothing was removed. image_not_built_here: the image has no builds on your own servers. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getImageBuildLog: {
+        parameters: {
+            query?: {
+                /** @description Which home's build of that number: hosted, on agental's servers, when left out. own, your organization's own servers, has no builds yet. */
+                home?: "hosted" | "own";
+                /** @description Where to begin, in characters from the log's start, as the last answer's next. 0 when left out: all that is kept. */
+                from?: number | null;
+            };
+            header?: never;
+            path: {
+                /** @description The image's name, your organization's own. */
+                name: string;
+                /** @description The build's number, from 1. */
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The log. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImageBuildLog"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description image_not_found: your organization has no image of that name. not_found: the image has no build of that number. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description image_not_built_here: the image has no builds on your own servers. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
