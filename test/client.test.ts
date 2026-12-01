@@ -30,6 +30,7 @@ import {
   type SandboxInfo,
   type SandboxMetrics,
   type SandboxNetworkDetail,
+  type Server,
   type SnapshotKept,
   type DataRetention,
   type Telemetry,
@@ -2874,4 +2875,111 @@ test("output cut each time by the sandbox's agent not answering gives up with Ag
     })(),
     (error: unknown) => error instanceof ConnectionError && !(error instanceof AgentSilentError),
   );
+});
+
+function server(changes: Partial<Server> = {}): Server {
+  return {
+    id: "box_7c1e9a40b2d35f86",
+    label: "rack-2 server-01",
+    state: "open",
+    agent: { state: "waiting", version: null, lastSeenAt: null, joinTokenExpiresAt: "2026-12-02T09:00:00.000Z" },
+    publicAddress: null,
+    cores: null,
+    holds: { creating: 0, running: 0, stopped: 0, failed: 0, withSnapshots: 0 },
+    addedAt: "2026-12-01T09:00:00.000Z",
+    ...changes,
+  };
+}
+
+test("an organization's own servers are listed, added, read, drained, declared gone and removed by calls of their own", async () => {
+  const join = { token: "join_one", expiresAt: "2026-12-02T09:00:00.000Z", installCommand: "curl -fsSL https://agental.io/agent | sudo sh -s -- join_one /dev/DISK" };
+  const readings = {
+    since: "2026-11-30T09:00:00.000Z",
+    until: "2026-12-01T09:00:00.000Z",
+    everyMinutes: 5,
+    readings: [{ from: "2026-11-30T09:00:00.000Z", minutesRead: 0, memoryUsedPercent: null, cpuBusyPercent: null, diskUsedPercent: null }],
+  };
+  const { agental, sent } = scripted(
+    json(200, { servers: [server()] }),
+    json(201, { server: server(), join }),
+    json(200, server({ cores: 32 })),
+    json(200, readings),
+    json(200, { server: server(), join: { ...join, token: "join_two" } }),
+    json(200, server({ state: "draining" })),
+    json(200, { gone: true, sandboxesWaiting: 3 }),
+    json(200, { removed: true, uninstallCommand: "sudo agental-agent uninstall" }),
+  );
+
+  assert.deepEqual(await agental.servers.list(), [server()]);
+  assert.deepEqual([sent[0]?.method, sent[0]?.path], ["GET", "/v1/servers"]);
+
+  // The join token is in the answer to the add, the one time it is given.
+  const added = await agental.servers.add("rack-2 server-01");
+  assert.equal(added.join.token, "join_one");
+  assert.deepEqual([sent[1]?.method, sent[1]?.path, sent[1]?.body], ["POST", "/v1/servers", { label: "rack-2 server-01" }]);
+
+  assert.equal((await agental.servers.get("box_7c1e9a40b2d35f86")).cores, 32);
+  assert.deepEqual([sent[2]?.method, sent[2]?.path], ["GET", "/v1/servers/box_7c1e9a40b2d35f86"]);
+
+  // A Date is sent as its ISO time, and what is left out is not sent.
+  assert.deepEqual(await agental.servers.readings("box_7c1e9a40b2d35f86", { since: new Date("2026-11-30T09:00:00.000Z"), everyMinutes: 5 }), readings);
+  assert.deepEqual([sent[3]?.method, sent[3]?.path], ["GET", "/v1/servers/box_7c1e9a40b2d35f86/readings?since=2026-11-30T09%3A00%3A00.000Z&everyMinutes=5"]);
+
+  assert.equal((await agental.servers.newJoinToken("box_7c1e9a40b2d35f86")).join.token, "join_two");
+  assert.deepEqual([sent[4]?.method, sent[4]?.path, sent[4]?.body], ["POST", "/v1/servers/box_7c1e9a40b2d35f86/join-token", undefined]);
+
+  assert.equal((await agental.servers.drain("box_7c1e9a40b2d35f86")).state, "draining");
+  assert.deepEqual([sent[5]?.method, sent[5]?.path], ["POST", "/v1/servers/box_7c1e9a40b2d35f86/drain"]);
+
+  const gone = await agental.servers.declareGone("box_7c1e9a40b2d35f86", { label: "rack-2 server-01", reason: "The machine's motherboard failed." });
+  assert.deepEqual(gone, { gone: true, sandboxesWaiting: 3 });
+  assert.deepEqual(
+    [sent[6]?.method, sent[6]?.path, sent[6]?.body],
+    ["POST", "/v1/servers/box_7c1e9a40b2d35f86/declare-gone", { label: "rack-2 server-01", reason: "The machine's motherboard failed." }],
+  );
+
+  assert.equal((await agental.servers.remove("box_7c1e9a40b2d35f86")).uninstallCommand, "sudo agental-agent uninstall");
+  assert.deepEqual([sent[7]?.method, sent[7]?.path, sent[7]?.body], ["DELETE", "/v1/servers/box_7c1e9a40b2d35f86", undefined]);
+  assert.equal(sent.length, 8);
+});
+
+test("a month's core-days are read for the month running now, or for the month named", async () => {
+  const month = { month: "2026-11", of: "calendar", fromDay: "2026-11-01", throughDay: "2026-11-30", days: [], coreDays: 0, extraCoreDays: 0 };
+  const { agental, sent } = scripted(json(200, month), json(200, month));
+  assert.deepEqual(await agental.servers.coreDays(), month);
+  assert.deepEqual([sent[0]?.method, sent[0]?.path], ["GET", "/v1/core-days"]);
+  await agental.servers.coreDays("2026-11");
+  assert.equal(sent[1]?.path, "/v1/core-days?month=2026-11");
+});
+
+test("adding a server, a new join token and declaring one gone are not sent again after a lost answer", async () => {
+  const lost = () => new TypeError("fetch failed");
+  const { agental, sent } = scripted(lost(), lost(), lost());
+  const isLost = (error: unknown) => error instanceof ConnectionError;
+  await assert.rejects(agental.servers.add("rack-2 server-01"), isLost);
+  assert.equal(sent.length, 1);
+  // A second token would end the first, which the lost answer may have carried.
+  await assert.rejects(agental.servers.newJoinToken("box_7c1e9a40b2d35f86"), isLost);
+  assert.equal(sent.length, 2);
+  await assert.rejects(agental.servers.declareGone("box_7c1e9a40b2d35f86", { label: "rack-2 server-01", reason: "Gone." }), isLost);
+  assert.equal(sent.length, 3);
+});
+
+test("a server's refusals come back as the API's", async () => {
+  const { agental } = scripted(refusal(403, "enterprise_required"), refusal(409, "box_not_lost"), refusal(409, "box_not_empty"));
+  const refused = (status: number, code: string) => (error: unknown) => error instanceof ApiError && error.status === status && error.code === code;
+  await assert.rejects(agental.servers.add("rack-2 server-01"), refused(403, "enterprise_required"));
+  await assert.rejects(agental.servers.declareGone("box_7c1e9a40b2d35f86", { label: "rack-2 server-01", reason: "Gone." }), refused(409, "box_not_lost"));
+  await assert.rejects(agental.servers.remove("box_7c1e9a40b2d35f86"), refused(409, "box_not_empty"));
+});
+
+test("offload is read, and turned on with how busy the organization's own servers may be first", async () => {
+  const { agental, sent } = scripted(json(200, { enabled: false, overPercent: 80 }), json(200, { enabled: true, overPercent: 70 }), json(200, { enabled: false, overPercent: 70 }));
+  assert.deepEqual(await agental.offload.get(), { enabled: false, overPercent: 80 });
+  assert.deepEqual([sent[0]?.method, sent[0]?.path], ["GET", "/v1/offload"]);
+  assert.deepEqual(await agental.offload.set({ enabled: true, overPercent: 70 }), { enabled: true, overPercent: 70 });
+  assert.deepEqual([sent[1]?.method, sent[1]?.path, sent[1]?.body], ["PUT", "/v1/offload", { enabled: true, overPercent: 70 }]);
+  // overPercent left out is not sent, and stays as it was.
+  await agental.offload.set({ enabled: false });
+  assert.deepEqual(sent[2]?.body, { enabled: false });
 });

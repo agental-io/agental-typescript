@@ -2310,9 +2310,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description What a sandbox made from the template starts as: its size, a snapshot or a new machine, and how long it runs after each start. */
+        /** @description What a sandbox made from the template starts as: its size, a snapshot or a new machine, how long it runs after each start, its region, and whether it is spot. */
         get: operations["getTemplateStart"];
-        /** @description Sets what a sandbox made from the template starts as, from now on: its size, a snapshot or a new machine, and how long it runs after each start. Sandboxes made before are never changed by it: their size, their disk and their time limit are their own. size, snapshotId and ttlSeconds sent with POST /v1/sandboxes win over this. size is sent each time, and a snapshotId left out is a new machine, except to an API key held to some sandboxes that is shown the start's snapshot as null: it keeps it. A ttlSeconds left out stays as it was. */
+        /** @description Sets what a sandbox made from the template starts as, from now on: its size, a snapshot or a new machine, how long it runs after each start, its region, and whether it is spot. Sandboxes made before are never changed by it: their size, their disk, their time limit, their region and spot are their own. size, snapshotId, ttlSeconds, region and spot sent with POST /v1/sandboxes win over this. size is sent each time, and a snapshotId left out is a new machine, except to an API key held to some sandboxes that is shown the start's snapshot as null: it keeps it. A ttlSeconds, region or spot left out stays as it was. */
         put: operations["setTemplateStart"];
         post?: never;
         delete?: never;
@@ -4290,7 +4290,7 @@ export interface components {
              */
             size?: "tiny" | "small" | "medium" | "large";
             /**
-             * @description The region to make it in: eu (Europe: servers in the European Economic Area or the United Kingdom), us or apac, of those that have servers now. Left out, or main, it is eu, or the region of the snapshot it is made from. A region with no servers answers 400 unsupported_region, and one asked for that is not the snapshot's answers 400 region_mismatch. When the region is full the create answers 409 capacity_exceeded, and the sandbox is not made in another.
+             * @description The region to make it in: eu (Europe: servers in the European Economic Area or the United Kingdom), us or apac, of those that have servers now. Left out, it is the region the template's start names, and where it names none, eu; main is eu. Made from a snapshot, it is the snapshot's region. A region with no servers answers 400 unsupported_region, and one asked for that is not the snapshot's answers 400 region_mismatch. When the region is full the create answers 409 capacity_exceeded, and the sandbox is not made in another.
              * @example eu
              */
             region?: string;
@@ -4323,7 +4323,13 @@ export interface components {
              * @enum {string}
              */
             onTimeout?: "delete" | "stop" | "stop_with_memory";
-            spot?: components["schemas"]["SpotInput"];
+            /**
+             * @description Make it a spot sandbox: half the list price, in room nobody else is paying for, taken back when a standard sandbox needs it. It is placed only on a server with spare room now (409 spot_capacity_exceeded when none in its region has), and is not counted in the plan's running count. It never keeps its memory at a stop. Comes with the account's first top-up (before it, 409 spot_needs_top_up). Left out, it is what the template's start says; null makes a standard sandbox, whatever the template says.
+             * @example {
+             *       "onReclaim": "stop"
+             *     }
+             */
+            spot?: components["schemas"]["SpotInput"] | null;
             /**
              * @description Seconds the sandbox runs after each start before it is stopped. Left out, it is what the template's start says, and where that says none, the deployment's default. Null is the deployment's default, whatever the template says. At most maxTtlSeconds of GET /v1/policy. PATCH /v1/sandboxes/{id} changes it later, and PUT /v1/sandboxes/{id}/auto-stop moves the stop of the run under way.
              * @example 7200
@@ -4357,12 +4363,6 @@ export interface components {
             };
             egress?: components["schemas"]["EgressInput"];
         };
-        /**
-         * @description Make it a spot sandbox: half the list price, in room nobody else is paying for, taken back when a standard sandbox needs it. It is placed only on a server with spare room now (409 spot_capacity_exceeded when none in its region has), and is not counted in the plan's running count. It never keeps its memory at a stop. Comes with the account's first top-up (before it, 409 spot_needs_top_up).
-         * @example {
-         *       "onReclaim": "stop"
-         *     }
-         */
         SpotInput: {
             /**
              * @description What is done when its room is taken back. stop (the default): it is stopped, its disk kept, never its memory, and starts again as spot. delete: it is stopped and deleted. Every reclaim sends sandbox.stopped or sandbox.deleted with reason reclaimed, saying what was done and why.
@@ -6663,6 +6663,21 @@ export interface components {
             image: string | null;
             /** @description Seconds a sandbox made from the template runs after each start before it is stopped, when the create names none. Null is the deployment's default. */
             ttlSeconds: number | null;
+            /**
+             * @description The region a sandbox made from the template is made in, when the create names no region and no snapshot of its own. Null is the account's default region.
+             * @example eu
+             */
+            region: string | null;
+            /** @description Set when a sandbox made from the template is a spot sandbox, with these settings, unless the create sends spot itself. Null makes standard sandboxes. */
+            spot: {
+                /**
+                 * @description What is done when its room is taken back: delete, or stop (its disk kept, never its memory).
+                 * @enum {string}
+                 */
+                onReclaim: "delete" | "stop";
+                /** @description The chance of being stopped, 0 to 1, at which sandbox.reclaim_chance is to be sent. */
+                warnAt: number;
+            } | null;
         };
         TemplateNetwork: {
             /**
@@ -7575,6 +7590,8 @@ export interface components {
             cancelUrl: string;
             /** @description The organization the command asked its key to be made in, which the page offers first. Null for the one the person acts in on the site. */
             organizationId: string | null;
+            /** @description Whether it asks for an operator's admin key. The page then says so, and only an operator signed in with two-factor allows it. */
+            admin: boolean;
         };
         TwoFactor: {
             /** @description Whether every sign-in asks for a second step: an authenticator app is set up. */
@@ -19429,6 +19446,18 @@ export interface operations {
                      * @example 7200
                      */
                     ttlSeconds?: number | null;
+                    /**
+                     * @description The region sandboxes made from it are made in, when the create names no region and no snapshot of its own: one GET /v1/regions lists. Null is the account's default region, and left out it stays as it was. With a snapshotId, it has to be the snapshot's region. 400 unsupported_region, 400 region_mismatch.
+                     * @example eu
+                     */
+                    region?: string | null;
+                    /**
+                     * @description Make sandboxes made from it spot sandboxes, with these settings, unless the create sends spot itself: half the list price, taken back when a standard sandbox needs the room. Null makes standard sandboxes, and left out it stays as it was. Sandboxes made before keep what they are. Comes with the account's first top-up (409 spot_needs_top_up).
+                     * @example {
+                     *       "onReclaim": "stop"
+                     *     }
+                     */
+                    spot?: components["schemas"]["SpotInput"] | null;
                 };
             };
         };
@@ -19442,7 +19471,7 @@ export interface operations {
                     "application/json": components["schemas"]["TemplateStart"];
                 };
             };
-            /** @description size_too_small: the snapshot was taken on a size with more disk than this one. ttl_too_long: ttlSeconds is over maxTtlSeconds of GET /v1/policy. */
+            /** @description size_too_small: the snapshot was taken on a size with more disk than this one. ttl_too_long: ttlSeconds is over maxTtlSeconds of GET /v1/policy. unsupported_region: there are no servers in the region sent. region_mismatch: the region sent is not the snapshot's. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -19478,7 +19507,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description template_start_unavailable: to an API key held to some sandboxes, the start's snapshot, which it does not reach and keeps when snapshotId is left out, does not fit this size. */
+            /** @description template_start_unavailable: to an API key held to some sandboxes, the start's snapshot, which it does not reach and keeps when snapshotId is left out, does not fit this size, or is in another region than the one sent. spot_needs_top_up: spot was sent before the account's first top-up. spot_not_on_own_servers: spot with the region own. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -22590,6 +22619,11 @@ export interface operations {
                     inviteCode?: string;
                     /** @description The organization to make the command's key in, as agental org use asks: the page offers it first. Left out, the one the person acts in on the site. A key acts in its organization for good. */
                     organizationId?: string;
+                    /**
+                     * @description For an operator's own scripts: the key made reaches only the operator routes, and stops working within a day. Only an operator signed in with two-factor sign-in allows it, with a code.
+                     * @enum {boolean}
+                     */
+                    admin?: true;
                 };
             };
         };

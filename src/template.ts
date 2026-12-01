@@ -6,6 +6,7 @@ import type {
   PlainVariable,
   SecretVariable,
   Size,
+  SpotOptions,
   SshKey,
   TemplateApplied,
   TemplateInfo,
@@ -226,10 +227,13 @@ export class Template {
    * from, and how many seconds it runs after each start before it is stopped, 60 at the
    * least. snapshotId left out or null is a new machine. ttlSeconds left out stays as it was,
    * and null is the deployment's default. One over maxTtlSeconds of policy() is refused with
-   * ttl_too_long. Sandboxes made before keep their size, their disk
-   * and their time limit.
+   * ttl_too_long. region is where a sandbox made from it is made when its create names no
+   * region: null is the account's default, and left out it stays as it was. spot, as
+   * { onReclaim: "delete" }, makes sandboxes made from it spot unless their create says
+   * otherwise: null makes standard ones, and left out it stays as it was. Sandboxes made before
+   * keep their size, their disk, their time limit, their region and spot.
    */
-  async setStart(start: { size: Size; snapshotId?: string | null; ttlSeconds?: number | null }): Promise<TemplateStart> {
+  async setStart(start: { size: Size; snapshotId?: string | null; ttlSeconds?: number | null; region?: string | null; spot?: SpotOptions | null }): Promise<TemplateStart> {
     const set = (await this.http.json<TemplateStart>({ method: "PUT", path: `${this.path}/start`, body: start, replay: true })).body;
     this.info = { ...this.info, start: set };
     return set;

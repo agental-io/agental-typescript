@@ -669,6 +669,32 @@ await agental.apiKeys.delete(key.id);
 
 `allowFrom` is for keys used outside agental, such as from CI or your own servers. A sandbox reaches the API from its server's shared IPv4 address, which changes when the sandbox moves, so limit a key used inside a sandbox with `sandboxIds` instead. On a network with IPv6 the API sees your IPv6 address, so a list of IPv4 addresses alone refuses you there.
 
+## Your own servers
+
+On the Enterprise plan, sandboxes can run on servers of your own. An owner or an admin adds one, runs the line it is given as root on it, and it takes sandboxes once its agent joins.
+
+```ts
+const { server, join } = await agental.servers.add("rack-2 server-01");
+join.installCommand; // run as root on the server, with the disk for sandboxes in place of /dev/DISK; given this once
+
+await agental.servers.list();
+await agental.servers.get(server.id); // its state, its agent, its cores, what it holds
+await agental.servers.readings(server.id, { since: new Date(Date.now() - 86_400_000), everyMinutes: 5 }); // memory, CPU and disk, kept 15 days
+await agental.servers.newJoinToken(server.id); // before it joins: the old token stops working
+await agental.servers.drain(server.id); // no new sandbox; nothing on it is stopped or moved
+await agental.servers.remove(server.id); // once it holds nothing; then run uninstallCommand on it
+await agental.servers.coreDays("2026-11"); // each day's cores, committed and past the commitment
+
+// Away 24 hours and drained: its sandboxes are said lost. This cannot be undone.
+await agental.servers.declareGone(server.id, { label: "rack-2 server-01", reason: "The machine's motherboard failed." });
+
+// New sandboxes go to agental's servers when none of yours is under 70% used.
+await agental.offload.set({ enabled: true, overPercent: 70 });
+await agental.offload.get();
+```
+
+A member who is not an owner or an admin is refused with `role_required`. Adding a server and giving it a new join token also take an Enterprise contract in its pilot or active, or are refused with `enterprise_required`; the rest do not, so an organization whose contract has ended can still read, drain and remove its servers.
+
 ## Options
 
 ```ts

@@ -137,9 +137,10 @@ export interface CreateOptions extends BurstOptions {
    * which sandbox.reclaim_chance is sent (0.5 left out). { } takes both defaults. It is not
    * counted in the plan's running count, and it never keeps its memory at a stop. Throws
    * ApiError spot_capacity_exceeded when no server in the region has spare room now, and
-   * spot_needs_top_up before the account's first top-up.
+   * spot_needs_top_up before the account's first top-up. Left out, it is what its template's
+   * start says; null makes a standard sandbox whatever the template says.
    */
-  spot?: SpotOptions;
+  spot?: SpotOptions | null;
   /**
    * Where its web traffic leaves, from its first boot: { via: "residential", country: "de" }
    * sends its TCP to ports 80 and 443 out through a residential address in Germany, charged

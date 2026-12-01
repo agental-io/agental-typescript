@@ -12,6 +12,7 @@ import type {
   PlanReplay,
   LimitsRange,
   Catalog,
+  CoreDays,
   HostRoute,
   OrganizationSiteAnalytics,
   Invite,
@@ -37,7 +38,11 @@ import type {
   BulkAction,
   BulkActionItem,
   BulkActionPreview,
+  Server,
+  ServerReadings,
+  ServerToJoin,
   Snapshot,
+  Offload,
   Team,
   TeamRole,
   Telemetry,
@@ -748,6 +753,117 @@ class Organizations {
 }
 
 /**
+ * An Enterprise organization's own servers: added here, joined by running on the server the
+ * line add gives, and placed on like agental's. Only an owner or an admin uses these, or is
+ * refused with role_required. Adding a server and giving it a new join token also take an
+ * Enterprise contract in its pilot or active (enterprise_required); the rest do not, so an
+ * organization whose contract has ended can still read, drain and remove its servers.
+ */
+class Servers {
+  constructor(private readonly http: Http) {}
+
+  /** The organization's own servers. */
+  async list(): Promise<Server[]> {
+    return (await this.http.json<{ servers: Server[] }>({ method: "GET", path: "/v1/servers", replay: true })).body.servers;
+  }
+
+  /**
+   * Adds a server by a label of your own, which no other server of the organization may have
+   * (server_label_taken). It takes no sandbox until its agent joins: run join.installCommand as
+   * root on it, with the disk for sandboxes in place of /dev/DISK. The token is given this once,
+   * and the request is sent once, so a lost answer is not sent again: find the server by its
+   * label in list(), and give it another token with newJoinToken.
+   */
+  async add(label: string): Promise<ServerToJoin> {
+    return (await this.http.json<ServerToJoin>({ method: "POST", path: "/v1/servers", body: { label } })).body;
+  }
+
+  async get(id: string): Promise<Server> {
+    return (await this.http.json<Server>({ method: "GET", path: this.path(id), replay: true })).body;
+  }
+
+  /**
+   * How used a server was: its memory, CPU and disk, read every minute and kept 15 days, which
+   * placement and offload go by. since and until are Dates, or ISO times in UTC ending in Z.
+   * Without since, the 24 hours before until; without until, now.
+   * everyMinutes is how many minutes a point covers; left out, 1 for a day or less, 5 for up to
+   * 5 days, 15 past that. A window of too many points is refused with invalid_request.
+   */
+  async readings(id: string, window: { since?: string | Date; until?: string | Date; everyMinutes?: 1 | 5 | 15 | 60 } = {}): Promise<ServerReadings> {
+    const query = { since: iso(window.since), until: iso(window.until), everyMinutes: window.everyMinutes?.toString() };
+    return (await this.http.json<ServerReadings>({ method: "GET", path: `${this.path(id)}/readings`, query, replay: true })).body;
+  }
+
+  /**
+   * A new join token for a server that has not joined; one that has is refused with
+   * box_already_joined. The token it had stops working at once, so this is sent once.
+   */
+  async newJoinToken(id: string): Promise<ServerToJoin> {
+    return (await this.http.json<ServerToJoin>({ method: "POST", path: `${this.path(id)}/join-token` })).body;
+  }
+
+  /** Takes a server out of placement: it takes no new sandbox. Nothing on it is stopped or moved. */
+  async drain(id: string): Promise<Server> {
+    return (await this.http.json<Server>({ method: "POST", path: `${this.path(id)}/drain`, replay: true })).body;
+  }
+
+  /**
+   * Says a server is gone for good, once its agent has been away for 24 hours and it takes no
+   * new sandbox (drain it first); before then it is refused with box_not_lost. This cannot be
+   * undone: its sandboxes are said lost and are made again nowhere, and its agent's key stops
+   * working. What is on its disks stays there. label is the server's, to confirm which one;
+   * reason is kept, to be read back later. sandboxesWaiting are still being seen to, within a
+   * few minutes. It is sent once: a second is refused with box_declared_lost.
+   */
+  async declareGone(id: string, confirm: { label: string; reason: string }): Promise<{ gone: true; sandboxesWaiting: number }> {
+    const body = { label: confirm.label, reason: confirm.reason };
+    return (await this.http.json<{ gone: true; sandboxesWaiting: number }>({ method: "POST", path: `${this.path(id)}/declare-gone`, body })).body;
+  }
+
+  /**
+   * Removes a server that holds nothing: one with a sandbox, or a machine kept for a snapshot,
+   * is refused with box_not_empty, and one that joined and does not answer with
+   * box_unreachable. Then run uninstallCommand on it: your disks are left as they are.
+   */
+  async remove(id: string): Promise<{ removed: true; uninstallCommand: string }> {
+    return (await this.http.json<{ removed: true; uninstallCommand: string }>({ method: "DELETE", path: this.path(id) })).body;
+  }
+
+  /**
+   * The cores of the organization's servers, day by day for a month, as they are billed: each
+   * day's joined cores by server, what the contract commits to, and the cores past it. month is
+   * a calendar month, UTC, as "2026-11". Without it, the month running now: the cores
+   * subscription's own month where one runs, as its invoice counts the days, else the calendar
+   * month. A day with no server joined is left out.
+   */
+  async coreDays(month?: string): Promise<CoreDays> {
+    return (await this.http.json<CoreDays>({ method: "GET", path: "/v1/core-days", query: { month }, replay: true })).body;
+  }
+
+  private path(id: string): string {
+    return `/v1/servers/${encodeURIComponent(id)}`;
+  }
+}
+
+/**
+ * Whether a new sandbox that names no region is made on agental's servers when none of the
+ * organization's own has room under overPercent: how used, in memory, CPU or disk, a server of
+ * its own may be and still take one. For an owner or an admin of an Enterprise organization.
+ */
+class OffloadSetting {
+  constructor(private readonly http: Http) {}
+
+  async get(): Promise<Offload> {
+    return (await this.http.json<Offload>({ method: "GET", path: "/v1/offload", replay: true })).body;
+  }
+
+  /** Turns offload on or off. overPercent left out stays as it was: 80 to begin with. */
+  async set(setting: { enabled: boolean; overPercent?: number }): Promise<Offload> {
+    return (await this.http.json<Offload>({ method: "PUT", path: "/v1/offload", body: setting, replay: true })).body;
+  }
+}
+
+/**
  * The agental API.
  *
  * ```ts
@@ -770,6 +886,10 @@ export class Agental {
   readonly bulkActions: BulkActions;
   /** Commands that run in a sandbox on a timer, or when asked. */
   readonly jobs: Jobs;
+  /** An Enterprise organization's own servers: added, joined, read, drained and removed, and the cores they are billed by. */
+  readonly servers: Servers;
+  /** Whether new sandboxes go to agental's servers when the organization's own are busy, and how busy that is. */
+  readonly offload: OffloadSetting;
   private readonly http: Http;
 
   constructor(options: AgentalOptions = {}) {
@@ -781,6 +901,8 @@ export class Agental {
     this.organizations = new Organizations(this.http);
     this.bulkActions = new BulkActions(this.http);
     this.jobs = new Jobs(this.http);
+    this.servers = new Servers(this.http);
+    this.offload = new OffloadSetting(this.http);
   }
 
   /** Every job's runs in the organization, the latest first: 100 unless limit says, at most 500; job (its id or name) and outcome narrow them. */

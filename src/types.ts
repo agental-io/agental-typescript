@@ -300,3 +300,22 @@ export type Invite = Schemas["Invite"];
 export type TeamRole = Member["role"];
 /** Running time of the sandboxes one key made, and what it comes to at the list price. */
 export type ApiKeyUsage = Schemas["ApiKeyUsage"];
+/**
+ * One of an Enterprise organization's own servers: its state in placement (open, held, draining
+ * or evacuating), whether its agent has joined and is online, the cores it is billed by, and
+ * what it holds. cores is the count agreed for it where there is one, else its physical cores
+ * once it has joined; null while neither is known.
+ */
+export type Server = Schemas["Server"];
+/** A server and how it joins: the one-time token its agent joins with, until when, and the line to run as root on it. Shown this once. */
+export type ServerToJoin = Schemas["ServerToJoin"];
+/** How used a server was over a time: memory, CPU and disk, a point every everyMinutes, oldest first. */
+export type ServerReadings = Schemas["ServerReadings"];
+/** One point of a server's readings. minutesRead 0 is a time the server did not answer in. */
+export type ServerReading = ServerReadings["readings"][number];
+/** The cores of the organization's own servers, day by day for a month, as they are billed: joined, committed, and past the commitment. */
+export type CoreDays = Schemas["CoreDays"];
+/** One day of a month's cores: where the contract stood, the cores joined by server, and those past the commitment. */
+export type CoreDay = CoreDays["days"][number];
+/** Whether a new sandbox goes to agental's servers when none of the organization's own has room under overPercent. */
+export type Offload = Schemas["Offload"];
