@@ -875,6 +875,7 @@ function burst(changes: Partial<LimitsNow> = {}): LimitsNow {
     runningUnits: 100,
     freeBurstUnits: 40,
     runningMb: 8192,
+    runningBySize: [{ size: "medium", runningMb: 8192 }],
     capMb: 409_600,
     freeMb: 163_840,
     meterMb: 8192,
@@ -1466,6 +1467,7 @@ test("billing is read, and a top-up or a plan is bought by the checkout call, wh
     stoppedMicros: 0,
     stoppedStorage: { microsPerGbMonth: 50_000, freeDays: 14, storedBytes: 0, freeStoredBytes: 0, stoppedSandboxes: 0, maxStoppedSandboxes: null, keepsMemory: true },
     snapshotMicros: 0,
+    bucketMicros: 0,
     burstMicros: 0,
     carriedMicros: 0,
   };
@@ -1530,6 +1532,7 @@ test("on the free plan, billing says whether a card is saved, and the checkout c
     stoppedMicros: 0,
     stoppedStorage: { microsPerGbMonth: 50_000, freeDays: 14, storedBytes: 0, freeStoredBytes: 0, stoppedSandboxes: 0, maxStoppedSandboxes: 5, keepsMemory: false },
     snapshotMicros: 0,
+    bucketMicros: 0,
     burstMicros: 0,
     carriedMicros: 0,
   };

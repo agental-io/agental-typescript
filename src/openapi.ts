@@ -3966,6 +3966,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/buckets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Your organization's buckets, by name. A bucket being deleted is not listed. */
+        get: operations["listBuckets"];
+        put?: never;
+        /** @description Makes an empty bucket: a place for files your organization keeps until it deletes them. It stays in the region it was made in. */
+        post: operations["createBucket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/buckets/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description One of your organization's buckets, by its name. */
+        get: operations["getBucket"];
+        put?: never;
+        post?: never;
+        /** @description Deletes a bucket and every file in it, for good: there is no undelete. Its name is free at once, and nothing reaches its files from then. Its files are then removed from storage, which is tried until it is done; the bucket shows as deleting until then. */
+        delete: operations["deleteBucket"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -6469,7 +6505,7 @@ export interface components {
                  *       "exec"
                  *     ]
                  */
-                actions: ("sandbox.read" | "sandbox.create" | "sandbox.fork" | "sandbox.update" | "sandbox.auto-stop" | "sandbox.stop" | "sandbox.resume" | "sandbox.delete" | "sandbox.delete-own" | "exec" | "job.read" | "job.write" | "job.run" | "file.read" | "file.write" | "agent.prompt" | "ssh" | "desktop" | "host" | "network.write" | "secret.read" | "secret.write" | "email.read" | "email.send" | "email.manage" | "snapshot.read" | "snapshot.write" | "template.read" | "template.write" | "key.manage" | "account.read" | "account.admin" | "members.read" | "members.admin" | "*")[];
+                actions: ("sandbox.read" | "sandbox.create" | "sandbox.fork" | "sandbox.update" | "sandbox.auto-stop" | "sandbox.stop" | "sandbox.resume" | "sandbox.delete" | "sandbox.delete-own" | "exec" | "job.read" | "job.write" | "job.run" | "file.read" | "file.write" | "agent.prompt" | "ssh" | "desktop" | "host" | "network.write" | "secret.read" | "secret.write" | "email.read" | "email.send" | "email.manage" | "snapshot.read" | "snapshot.write" | "template.read" | "template.write" | "bucket.read" | "bucket.write" | "key.manage" | "account.read" | "account.admin" | "members.read" | "members.admin" | "*")[];
                 /** @description The sandboxes the key is limited to, together with templateIds. Empty, with templateIds also empty and madeOnly false, means every sandbox of the account. */
                 sandboxIds: string[];
                 /** @description True for a key that can reach only the sandboxes it created and their snapshots. */
@@ -6933,7 +6969,7 @@ export interface components {
              *       "exec"
              *     ]
              */
-            actions: ("sandbox.read" | "sandbox.create" | "sandbox.fork" | "sandbox.update" | "sandbox.auto-stop" | "sandbox.stop" | "sandbox.resume" | "sandbox.delete" | "sandbox.delete-own" | "exec" | "job.read" | "job.write" | "job.run" | "file.read" | "file.write" | "agent.prompt" | "ssh" | "desktop" | "host" | "network.write" | "secret.read" | "secret.write" | "email.read" | "email.send" | "email.manage" | "snapshot.read" | "snapshot.write" | "template.read" | "template.write" | "key.manage" | "account.read" | "account.admin" | "members.read" | "members.admin" | "*")[];
+            actions: ("sandbox.read" | "sandbox.create" | "sandbox.fork" | "sandbox.update" | "sandbox.auto-stop" | "sandbox.stop" | "sandbox.resume" | "sandbox.delete" | "sandbox.delete-own" | "exec" | "job.read" | "job.write" | "job.run" | "file.read" | "file.write" | "agent.prompt" | "ssh" | "desktop" | "host" | "network.write" | "secret.read" | "secret.write" | "email.read" | "email.send" | "email.manage" | "snapshot.read" | "snapshot.write" | "template.read" | "template.write" | "bucket.read" | "bucket.write" | "key.manage" | "account.read" | "account.admin" | "members.read" | "members.admin" | "*")[];
             /** @description The sandboxes the key is limited to, together with templateIds. Empty, with templateIds also empty and madeOnly false, means every sandbox of the account. */
             sandboxIds: string[];
             /** @description True for a key that can reach only the sandboxes it created and their snapshots. */
@@ -6975,7 +7011,7 @@ export interface components {
              *       "email.send"
              *     ]
              */
-            actions?: ("sandbox.read" | "sandbox.create" | "sandbox.fork" | "sandbox.update" | "sandbox.auto-stop" | "sandbox.stop" | "sandbox.resume" | "sandbox.delete" | "sandbox.delete-own" | "exec" | "job.read" | "job.write" | "job.run" | "file.read" | "file.write" | "agent.prompt" | "ssh" | "desktop" | "host" | "network.write" | "secret.read" | "secret.write" | "email.read" | "email.send" | "email.manage" | "snapshot.read" | "snapshot.write" | "template.read" | "template.write" | "key.manage" | "account.read" | "account.admin" | "members.read" | "members.admin" | "*")[];
+            actions?: ("sandbox.read" | "sandbox.create" | "sandbox.fork" | "sandbox.update" | "sandbox.auto-stop" | "sandbox.stop" | "sandbox.resume" | "sandbox.delete" | "sandbox.delete-own" | "exec" | "job.read" | "job.write" | "job.run" | "file.read" | "file.write" | "agent.prompt" | "ssh" | "desktop" | "host" | "network.write" | "secret.read" | "secret.write" | "email.read" | "email.send" | "email.manage" | "snapshot.read" | "snapshot.write" | "template.read" | "template.write" | "bucket.read" | "bucket.write" | "key.manage" | "account.read" | "account.admin" | "members.read" | "members.admin" | "*")[];
             /** @description Limits the key to these sandboxes, and the ones it creates. With templateIds, the key reaches only the sandboxes on those templates, so each sandbox here must be on one of them (400 sandbox_off_templates otherwise), and one moved to another template since leaves its reach. Every other sandbox, snapshot and route of the account returns 404 to it. */
             sandboxIds?: string[];
             /**
@@ -7446,6 +7482,8 @@ export interface components {
             };
             /** @description The part of usedMicros that is snapshots past the free ones. */
             snapshotMicros: number;
+            /** @description The part of usedMicros that is buckets: $0.05 a GB a month of what each stores, from its make until its delete is asked. */
+            bucketMicros: number;
             /** @description The part of usedMicros that is burst fees: what starts past the plan's free starts cost. GET /v1/burst says where the account stands. */
             burstMicros: number;
             /** @description What an earlier month ran past its plan and its top-ups. This month's credits pay it first, then the top-ups. On the free plan, what the account owes now: what it has run past its allowance and its credits. */
@@ -8133,6 +8171,12 @@ export interface components {
             freeBurstUnits: number;
             /** @description The memory of its sandboxes running, being made or being started. */
             runningMb: number;
+            /** @description runningMb by size, the sizes with none left out, in the order of the sizes: the same sandboxes counted the same way as runningMb. */
+            runningBySize: {
+                /** @enum {string} */
+                size: "tiny" | "small" | "medium" | "large";
+                runningMb: number;
+            }[];
             /** @description runningUnits in megabytes: 2048 each. */
             capMb: number;
             /** @description freeBurstUnits in megabytes. */
@@ -8640,6 +8684,38 @@ export interface components {
              * @enum {string}
              */
             state: "building" | "ready" | "failed" | "removed";
+        };
+        Bucket: {
+            /** @example bkt_0123456789abcdef */
+            id: string;
+            /**
+             * @description Its name: lower-case letters, digits and hyphens, used once in its organization.
+             * @example datasets
+             */
+            name: string;
+            /**
+             * @description The region it was made in, and stays in: a sandbox will mount only buckets of its own region.
+             * @example eu
+             */
+            region: string;
+            /**
+             * @description ready: in use. deleting: its delete was asked, its name is free, nothing reaches its files, and they are being removed from storage. A bucket being deleted is no longer listed or found by its name.
+             * @enum {string}
+             */
+            state: "ready" | "deleting";
+            createdAt: string;
+        };
+        NewBucket: {
+            /**
+             * @description Lower-case letters, digits and hyphens, 1 to 63, starting and ending with a letter or digit. Unique in your organization, whatever the region.
+             * @example datasets
+             */
+            name: string;
+            /**
+             * @description Where its files are kept, for its whole life: eu today. Left out, the default region.
+             * @enum {string}
+             */
+            region?: "eu" | "us" | "apac" | "main";
         };
     };
     responses: never;
@@ -26786,6 +26862,188 @@ export interface operations {
             };
             /** @description image_not_built_here: the image has no builds on your own servers. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listBuckets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The buckets. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        buckets: components["schemas"]["Bucket"][];
+                    };
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createBucket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewBucket"];
+            };
+        };
+        responses: {
+            /** @description The bucket, made. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Bucket"];
+                };
+            };
+            /** @description invalid_bucket_name: the name does not read as one. unsupported_region: buckets cannot be made in that region. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description billing_required: the account has no card saved. out_of_credit, or another reason an account may not run a sandbox now. */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description key_limited: the key is held to some sandboxes or templates, and cannot make buckets. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description bucket_name_taken: the organization already has a bucket of that name. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getBucket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The bucket's name, your organization's own. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The bucket. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Bucket"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description bucket_not_found: your organization has no bucket of that name. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteBucket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The bucket's name, your organization's own. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The bucket, now deleting. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Bucket"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description bucket_not_found: your organization has no bucket of that name. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
