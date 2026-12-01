@@ -6,6 +6,7 @@ import path from "node:path";
 import test from "node:test";
 
 import {
+  AccountSecrets,
   Agental,
   AgentalError,
   AgentSilentError,
@@ -2986,4 +2987,81 @@ test("offload is read, and turned on with how busy the organization's own server
   // overPercent left out is not sent, and stays as it was.
   await agental.offload.set({ enabled: false });
   assert.deepEqual(sent[2]?.body, { enabled: false });
+});
+
+// Keys signed by the root key of the shared test vectors, not agental's, which the client trusts by default.
+const sealedVectors = JSON.parse(readFileSync(new URL("./sealed-vectors.json", import.meta.url), "utf8")) as {
+  root: { publicKey: string };
+  keys: Record<string, { kid: string; owner: string } & Record<string, unknown>>;
+};
+
+/** The account's secrets of a scripted client, trusting the vectors' root key. */
+function accountSecretsOf(agental: Agental): AccountSecrets {
+  return new AccountSecrets((agental as unknown as { http: ConstructorParameters<typeof AccountSecrets>[0] }).http, [sealedVectors.root.publicKey]);
+}
+
+test("an account secret is sealed here to each of agental's keys for the organization, then made, or set again where it exists", async () => {
+  const key = sealedVectors.keys.key!;
+  const kept = { name: "GITHUB_TOKEN", hosts: ["api.github.com"], sealedTo: [key.kid], usedBy: { templates: [], sandboxes: [] }, refused: [], createdAt: "", updatedAt: "" };
+  const { agental, sent } = scripted(
+    json(200, { keys: [key, { ...key, kid: "sk_theirs", owner: "organization" }] }),
+    json(200, { activeOrganizationId: "org_1" }),
+    json(201, kept),
+    json(200, { keys: [key] }),
+    json(200, { activeOrganizationId: "org_1" }),
+    refusal(409, "secret_exists"),
+    json(200, kept),
+  );
+  const secrets = accountSecretsOf(agental);
+  assert.deepEqual(await secrets.set("GITHUB_TOKEN", "ghp_0123456789", { hosts: [" API.github.com", "api.github.com"] }), kept);
+  assert.deepEqual([sent[0]?.path, sent[1]?.path], ["/v1/secrets/key", "/v1/me"]);
+  const made = sent[2]!;
+  assert.deepEqual([made.method, made.path], ["POST", "/v1/secrets"]);
+  const body = made.body as { name: string; hosts: string[]; sealed: Array<{ kid: string }> };
+  assert.deepEqual([body.name, body.hosts, body.sealed.map((e) => e.kid)], ["GITHUB_TOKEN", ["api.github.com"], [key.kid]]);
+  assert.ok(!JSON.stringify(body).includes("ghp_0123456789"));
+
+  await secrets.set("GITHUB_TOKEN", "ghp_9876543210", { hosts: ["api.github.com"] });
+  assert.deepEqual([sent[6]?.method, sent[6]?.path], ["PUT", "/v1/secrets/GITHUB_TOKEN"]);
+  assert.deepEqual((sent[6]?.body as { sealed: unknown[] }).sealed, (sent[5]?.body as { sealed: unknown[] }).sealed);
+  assert.ok(!JSON.stringify(sent[6]?.body).includes("ghp_9876543210"));
+});
+
+test("an account secret is not sent when its value is short, no key of agental's is published, or the key is not signed by a known root", async () => {
+  const key = sealedVectors.keys.key!;
+  const { agental, sent } = scripted(
+    json(200, { keys: [{ ...key, owner: "organization" }] }),
+    json(200, { keys: [key] }),
+    json(200, { activeOrganizationId: "org_1" }),
+  );
+  const secrets = accountSecretsOf(agental);
+  await assert.rejects(secrets.set("TOKEN", "short", { hosts: ["a.test"] }), /at least 8/);
+  await assert.rejects(secrets.set("TOKEN", "long enough", { hosts: ["a.test"] }), /no key of agental's servers/);
+  await assert.rejects(agental.secrets.set("TOKEN", "long enough", { hosts: ["a.test"] }), (error) => error instanceof AgentalError && /not signed/.test(String(error)));
+  assert.ok(sent.every((request) => request.method === "GET"));
+});
+
+test("an account secret is listed, read, narrowed and deleted, and a template or sandbox uses one by name", async () => {
+  const kept = { name: "GITHUB_TOKEN", hosts: ["api.github.com"], sealedTo: ["sk_1"], usedBy: { templates: [], sandboxes: [] }, refused: [], createdAt: "", updatedAt: "" };
+  const { agental, sent } = scripted(
+    json(200, { secrets: [kept] }),
+    json(200, kept),
+    json(200, kept),
+    json(200, { usedBy: { templates: ["tpl_0000000000000002"], sandboxes: [] } }),
+    json(200, template()),
+    json(200, { ...kept, usedBy: { templates: ["tpl_0000000000000002"], sandboxes: [] } }),
+    new Response(null, { status: 204 }),
+  );
+  assert.deepEqual(await agental.secrets.list(), [kept]);
+  assert.deepEqual(await agental.secrets.get("GITHUB_TOKEN"), kept);
+  await agental.secrets.narrowHosts("GITHUB_TOKEN", ["api.github.com"]);
+  assert.deepEqual([sent[2]?.method, sent[2]?.path, sent[2]?.body], ["PUT", "/v1/secrets/GITHUB_TOKEN", { hosts: ["api.github.com"] }]);
+  assert.deepEqual(await agental.secrets.delete("GITHUB_TOKEN"), { templates: ["tpl_0000000000000002"], sandboxes: [] });
+  assert.deepEqual([sent[3]?.method, sent[3]?.path], ["DELETE", "/v1/secrets/GITHUB_TOKEN"]);
+
+  const made = await agental.templates.get("tpl_0000000000000002");
+  assert.deepEqual((await made.secrets.use("GITHUB_TOKEN")).usedBy.templates, ["tpl_0000000000000002"]);
+  assert.deepEqual([sent[5]?.method, sent[5]?.path], ["PUT", "/v1/templates/tpl_0000000000000002/secrets/GITHUB_TOKEN"]);
+  await made.secrets.unuse("GITHUB_TOKEN");
+  assert.deepEqual([sent[6]?.method, sent[6]?.path], ["DELETE", "/v1/templates/tpl_0000000000000002/secrets/GITHUB_TOKEN"]);
 });

@@ -1348,8 +1348,42 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Returns the running time of the caller's sandboxes and its cost at list price: in total, per sandbox, per API key that created them, per day and per hour, with stopped time, snapshots beyond the free ones and mail listed separately. Sandboxes deleted since are included. Without since, the window is the current UTC month to date. With apiKeyId, only sandboxes those keys created are counted. List-price figures are not charges: GET /v1/billing shows what is charged. */
+        /** @description Returns the running time of the caller's sandboxes and its cost at list price: in total, per sandbox, per API key that created them, per day and per hour, with stopped time, snapshots beyond the free ones and mail listed separately. Sandboxes deleted since are included. Without since, the window is the current UTC month to date. With apiKeyId, only sandboxes those keys created are counted; with sandboxId, only those sandboxes. On a busy account the answer has a line for every sandbox that ran: GET /v1/usage/total gives the totals alone. List-price figures are not charges: GET /v1/billing shows what is charged. */
         get: operations["getUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/usage/total": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Returns the totals of GET /v1/usage and nothing else: the running time of the caller's sandboxes and its cost at list price, with stopped time, snapshots beyond the free ones and mail. Its answer is the same size however many sandboxes ran. Without since, the window is the current UTC month to date. With apiKeyId, only sandboxes those keys created are counted. List-price figures are not charges: GET /v1/billing shows what is charged. */
+        get: operations["getUsageTotal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/runs-on/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Returns what the sandboxes GitHub Actions jobs ran on came to, by repository, the costliest first: running time and its cost at list price, and stopped time beside it. A sandbox counts for the repository whose jobs it ran. Its answer grows with the repositories, not with the sandboxes. Without since, the window is the current UTC month to date. List-price figures are not charges: GET /v1/billing shows what is charged. */
+        get: operations["getRunsOnUsage"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3699,11 +3733,49 @@ export interface paths {
         };
         /** @description Whether the account's Tailscale OAuth client is connected, and which: never its secret. */
         get: operations["getTailscaleIntegration"];
-        /** @description Connects the account's Tailscale OAuth client, or replaces it: its id, and its secret sealed with the purpose "tailscale-oauth". The client needs the scope to write auth keys, and owns the tags its sandboxes' nodes are to have. agental's servers mint each node a single-use key with it; nothing in a sandbox ever sees it. */
+        /** @description Connects the account's Tailscale OAuth client, or replaces it: its id, and its secret sealed with the purpose "tailscale-oauth". The client needs the scopes auth_keys and devices:core (the second so a node is deleted with its sandbox), and owns the tags its sandboxes' nodes are to have. agental's servers mint each node a single-use key with it; nothing in a sandbox ever sees it. */
         put: operations["connectTailscale"];
         post?: never;
-        /** @description Disconnects the account's Tailscale OAuth client: its id and sealed secret are forgotten, and no sandbox joins the tailnet from then on. */
+        /** @description Disconnects the account's Tailscale OAuth client: every sandbox is taken off the tailnet first, its node deleted from it, then the client's id and sealed secret are forgotten, and no sandbox joins the tailnet from then on. */
         delete: operations["disconnectTailscale"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sandboxes/{id}/tailnet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Whether the sandbox has a node on the account's tailnet, and how it joined. */
+        get: operations["getSandboxTailnet"];
+        /** @description Joins the sandbox to the account's tailnet as a node, or changes how it joined, running or stopped: a stopped one joins at its next start. Takes a key that reaches the whole account, as a node reaches the whole tailnet. agental's server mints the node a single-use key with the connected OAuth client; nothing in the sandbox sees the client or the key. The sandbox reaches the tailnet's addresses and the routes it takes, and the tailnet reaches the sandbox. Takes the action network.write. */
+        put: operations["setSandboxTailnet"];
+        post?: never;
+        /** @description Takes the sandbox's node off the account's tailnet, running or stopped. Joining again later joins as a new node. Taking off a sandbox that has no node changes nothing. Takes the action network.write. */
+        delete: operations["removeSandboxTailnet"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/templates/{id}/tailnet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description How a sandbox made on the template joins the account's tailnet, unless its create says otherwise. */
+        get: operations["getTemplateTailnet"];
+        /** @description Sets how each sandbox made on the template from now on joins the account's tailnet, each as a node under its own name, unless its create says otherwise. Sandboxes already on it keep theirs: PUT /v1/sandboxes/{id}/tailnet changes one. Takes the action network.write and a key that reaches the whole account. */
+        put: operations["setTemplateTailnet"];
+        post?: never;
+        /** @description Sandboxes made on the template from now on join no tailnet, unless their create says otherwise. Sandboxes already on it keep theirs. Takes the action network.write. */
+        delete: operations["removeTemplateTailnet"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4495,6 +4567,35 @@ export interface components {
                 [key: string]: string;
             };
             egress?: components["schemas"]["EgressInput"];
+            /** @description How it joins the account's tailnet, as PUT /v1/sandboxes/{id}/tailnet takes it, its node put on within a minute of its start. Left out, its template's (GET /v1/templates/{id}/tailnet); null, none whatever its template says. Takes the action network.write and a key that reaches the whole account, and a connected Tailscale client (PUT /v1/integrations/tailscale). */
+            tailnet?: {
+                /**
+                 * @description The tags the node joins with, as tag:name: the connected OAuth client must own each.
+                 * @example [
+                 *       "tag:agental"
+                 *     ]
+                 */
+                tags: string[];
+                /**
+                 * @description The node's name on the tailnet: lower-case letters, digits and hyphens. The sandbox's name by default.
+                 * @example build-runner
+                 */
+                name?: string;
+                /**
+                 * @description The tailnet's subnet routes the node takes, each an IPv4 range of /8 or narrower, as 10.1.0.0/16. None by default.
+                 * @example [
+                 *       "10.1.0.0/16"
+                 *     ]
+                 */
+                acceptRoutes?: string[];
+                /**
+                 * @description The tailnet address of an exit node, in 100.64.0.0/10, for the sandbox's other traffic to leave through. Not taken with residential egress. None by default.
+                 * @example 100.101.102.103
+                 */
+                exitNode?: string | null;
+                /** @description Keep the node's tailnet address across stops and moves. Off by default: the node joins afresh on every boot, and Tailscale removes it once it has been offline a while. */
+                keepAddress?: boolean;
+            } | null;
         };
         SpotInput: {
             /**
@@ -5325,7 +5426,7 @@ export interface components {
                 /** @description Those seconds at the stopped price, in millionths of a US dollar: nothing in the first 14 days after each stop, then $0.05 a GB a month of what the sandbox stores. Not a charge: GET /v1/billing shows what is charged. */
                 listCostMicros: number;
             };
-            /** @description Snapshots past the free ones in the window. Zero with apiKeyId, as snapshots are the account's and not a key's. */
+            /** @description Snapshots past the free ones in the window. Zero with apiKeyId or sandboxId, as snapshots are the account's and not a key's or a sandbox's. */
             snapshots: {
                 /** @description Snapshots kept at the end of the window, of sandboxes the account has and of ones it deleted. */
                 kept: number;
@@ -5445,6 +5546,77 @@ export interface components {
                 seconds: number;
                 /** @description Those seconds at list price, in millionths of a US dollar (27000 is $0.027). Not a charge. */
                 listCostMicros: number;
+            }[];
+            /** @enum {string} */
+            currency: "usd";
+            /** @description What was charged. Null: nothing is charged here. */
+            cost: null;
+            /** @enum {string} */
+            billing: "not_configured";
+        };
+        UsageTotal: {
+            since: string;
+            until: string;
+            /** @description Whole seconds of running time in the window. A sandbox still running is counted up to now. */
+            seconds: number;
+            /** @description Those seconds at list price, in millionths of a US dollar (27000 is $0.027). Not a charge. */
+            listCostMicros: number;
+            /** @description Stopped time, counted separately from the running time in seconds and listCostMicros. */
+            stopped: {
+                /** @description Whole seconds stopped inside the window, with the disk kept. A sandbox deleted while its snapshots kept its machine counts as stopped until the last of them goes. */
+                seconds: number;
+                /** @description Those seconds at the stopped price, in millionths of a US dollar: nothing in the first 14 days after each stop, then $0.05 a GB a month of what the sandbox stores. Not a charge: GET /v1/billing shows what is charged. */
+                listCostMicros: number;
+            };
+            /** @description Snapshots past the free ones in the window. Zero with apiKeyId or sandboxId, as snapshots are the account's and not a key's or a sandbox's. */
+            snapshots: {
+                /** @description Snapshots kept at the end of the window, of sandboxes the account has and of ones it deleted. */
+                kept: number;
+                /**
+                 * @description How many of the oldest cost nothing.
+                 * @example 10
+                 */
+                free: number;
+                /** @description Seconds of snapshots kept past the free ones: two of them for an hour is 7200. */
+                chargedSeconds: number;
+                /** @description What they come to at 2329 an hour each, $1.70 over a month, in millionths of a US dollar. Not a charge here: GET /v1/billing says what is. */
+                listCostMicros: number;
+            };
+            /** @description Mail in the window. It is counted by UTC day, so every day the window touches is counted in full. Deleting a message or a sandbox does not reduce it. With apiKeyId, only those keys' sandboxes' mail. */
+            mail: {
+                /** @description Messages accepted for a sandbox. */
+                received: number;
+                /** @description Messages a sandbox sent. */
+                sent: number;
+                /** @description Their cost at 500 millionths of a US dollar per message ($0.50 per thousand), paid from what the plan includes, as machine time is. */
+                costMicros: number;
+            };
+            /** @enum {string} */
+            currency: "usd";
+            /** @description What was charged. Null: nothing is charged here. */
+            cost: null;
+            /** @enum {string} */
+            billing: "not_configured";
+        };
+        RunsOnUsage: {
+            since: string;
+            until: string;
+            repositories: {
+                /**
+                 * @description owner/name, as GitHub writes it. Null for the sandboxes no repository is known for.
+                 * @example acme/app
+                 */
+                repository: string | null;
+                /** @description Sandboxes of its jobs that ran or were stopped in the window, deleted ones too. */
+                sandboxes: number;
+                /** @description Whole seconds of running time in the window. A sandbox still running is counted up to now. */
+                seconds: number;
+                /** @description Those seconds at list price, in millionths of a US dollar (27000 is $0.027). Not a charge. */
+                listCostMicros: number;
+                /** @description Seconds they were stopped in the window, with their disks kept. */
+                stoppedSeconds: number;
+                /** @description What they come to at the stopped price. */
+                stoppedListCostMicros: number;
             }[];
             /** @enum {string} */
             currency: "usd";
@@ -6462,6 +6634,29 @@ export interface components {
                 /** @description The reason, in words to show a person. */
                 message: string;
             }[];
+            /** @description How its jobs waited for a runner lately. */
+            waits: {
+                /** @description The start of the stretch added up: 7 days ago, or later where the organization keeps less history. */
+                since: string;
+                /** @description Its jobs heard of since then. */
+                jobs: number;
+                /** @description Of those, the ones that waited longer than 60 seconds from queued to running, or to ending for one that never ran. A job still waiting counts up to now, and one cancelled or given up while it waited up to its end. */
+                waited: number;
+                /** @description Those jobs' waits added up, in seconds. */
+                waitedSeconds: number;
+                /** @description The longest of them, in seconds. */
+                longestSeconds: number;
+                /** @description The waits by reason, the longest in all first. */
+                byReason: {
+                    /**
+                     * @description Why each last waited. pool_full: a bigger pool would have started it sooner. no_room: agental's servers were full, which no setting of yours changes. Null: no runner was refused it, and its time went on its sandbox starting.
+                     * @enum {string|null}
+                     */
+                    reason: "pool_full" | "out_of_credit" | "payment_needed" | "burst_budget" | "running_limit" | "account_limit" | "github_unreachable" | "no_room" | "could_not_start" | null;
+                    jobs: number;
+                    seconds: number;
+                }[];
+            };
         };
         RunsOnJobs: {
             /** @description Whether GitHub Actions jobs run on sandboxes here. False: nothing is listed. */
@@ -8318,6 +8513,84 @@ export interface components {
             clientId: string;
             /** @description The client's secret, sealed to the key GET /v1/secrets/key publishes, by the CLI or the console, never plain: for the organization GET /v1/me names as activeOrganizationId, with the name "TAILSCALE_OAUTH", the purpose "tailscale-oauth" and the one host api.tailscale.com. The API cannot open it to check: one sealed otherwise is kept, and no node's key is minted with it. Only agental's servers open it, and only to mint one sandbox's single-use key; it is never given to a sandbox. */
             clientSecret: components["schemas"]["SealedEnvelope"] | components["schemas"]["SealedEnvelope"][];
+        };
+        SandboxTailnet: {
+            /** @description Whether the sandbox has a node on the account's tailnet. */
+            on: boolean;
+            /**
+             * @description The node's name on the tailnet.
+             * @example build-runner
+             */
+            name: string | null;
+            /** @description The tags the node joined with. */
+            tags: string[];
+            /** @description The tailnet's subnet routes the node takes. */
+            acceptRoutes: string[];
+            /** @description The tailnet address of the exit node the sandbox's other traffic leaves through, or null. */
+            exitNode: string | null;
+            /** @description Whether the node keeps its tailnet address across stops and moves, rather than joining afresh on every boot. */
+            keepAddress: boolean;
+            updatedAt: string | null;
+        };
+        SandboxTailnetInput: {
+            /**
+             * @description The tags the node joins with, as tag:name: the connected OAuth client must own each.
+             * @example [
+             *       "tag:agental"
+             *     ]
+             */
+            tags: string[];
+            /**
+             * @description The node's name on the tailnet: lower-case letters, digits and hyphens. The sandbox's name by default.
+             * @example build-runner
+             */
+            name?: string;
+            /**
+             * @description The tailnet's subnet routes the node takes, each an IPv4 range of /8 or narrower, as 10.1.0.0/16. None by default.
+             * @example [
+             *       "10.1.0.0/16"
+             *     ]
+             */
+            acceptRoutes?: string[];
+            /**
+             * @description The tailnet address of an exit node, in 100.64.0.0/10, for the sandbox's other traffic to leave through. Not taken with residential egress. None by default.
+             * @example 100.101.102.103
+             */
+            exitNode?: string | null;
+            /** @description Keep the node's tailnet address across stops and moves. Off by default: the node joins afresh on every boot, and Tailscale removes it once it has been offline a while. */
+            keepAddress?: boolean;
+        };
+        TemplateTailnet: {
+            /** @description Whether a sandbox made on the template joins the account's tailnet, unless its create says otherwise. */
+            on: boolean;
+            tags: string[];
+            acceptRoutes: string[];
+            exitNode: string | null;
+            keepAddress: boolean;
+            updatedAt: string | null;
+        };
+        TemplateTailnetInput: {
+            /**
+             * @description The tags the node joins with, as tag:name: the connected OAuth client must own each.
+             * @example [
+             *       "tag:agental"
+             *     ]
+             */
+            tags: string[];
+            /**
+             * @description The tailnet's subnet routes the node takes, each an IPv4 range of /8 or narrower, as 10.1.0.0/16. None by default.
+             * @example [
+             *       "10.1.0.0/16"
+             *     ]
+             */
+            acceptRoutes?: string[];
+            /**
+             * @description The tailnet address of an exit node, in 100.64.0.0/10, for the sandbox's other traffic to leave through. Not taken with residential egress. None by default.
+             * @example 100.101.102.103
+             */
+            exitNode?: string | null;
+            /** @description Keep the node's tailnet address across stops and moves. Off by default: the node joins afresh on every boot, and Tailscale removes it once it has been offline a while. */
+            keepAddress?: boolean;
         };
         Burst: {
             /** @description Whether the account is held to its plan: a start past the running count is refused, and one past the free starts costs a fee. False: what it starts is only measured. */
@@ -15451,6 +15724,8 @@ export interface operations {
                 until?: string;
                 /** @description Only the sandboxes these API keys made: one key id, or several separated by commas, at most 100, with `console` for those made in the console and `runs-on` for those GitHub Actions jobs ran on. The total, `stopped`, `mail`, `sandboxes`, `days` and `hours` are narrowed to them, and `snapshots`, which are the account's, is zero; `keys` stays the whole account's. */
                 apiKeyId?: string;
+                /** @description Only these sandboxes: one sandbox id, or several separated by commas, at most 500. Everything is narrowed to them, `keys` and `members` included, and `snapshots`, which are the account's, is zero. A sandbox the caller cannot reach counts for nothing. Its runs are read by sandbox, so the answer is quick however many others the account ran. */
+                sandboxId?: string;
             };
             header?: never;
             path?: never;
@@ -15465,6 +15740,112 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Usage"];
+                };
+            };
+            /** @description invalid_request: since is not before until, or the window is longer than 366 days. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getUsageTotal: {
+        parameters: {
+            query?: {
+                /** @description Start of the window, as an ISO 8601 time. */
+                since?: string;
+                /** @description End of the window, as an ISO 8601 time. Default now; a later time is treated as now. */
+                until?: string;
+                /** @description Only the sandboxes these API keys made: one key id, or several separated by commas, at most 100, with `console` for those made in the console and `runs-on` for those GitHub Actions jobs ran on. The total, `stopped`, `mail`, `sandboxes`, `days` and `hours` are narrowed to them, and `snapshots`, which are the account's, is zero; `keys` stays the whole account's. */
+                apiKeyId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The totals of the window. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsageTotal"];
+                };
+            };
+            /** @description invalid_request: since is not before until, or the window is longer than 366 days. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getRunsOnUsage: {
+        parameters: {
+            query?: {
+                /** @description Start of the window, as an ISO 8601 time. */
+                since?: string;
+                /** @description End of the window, as an ISO 8601 time. Default now; a later time is treated as now. */
+                until?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The GitHub Actions sandboxes' usage in the window, by repository. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunsOnUsage"];
                 };
             };
             /** @description invalid_request: since is not before until, or the window is longer than 366 days. */
@@ -26189,6 +26570,358 @@ export interface operations {
                 };
             };
             /** @description not_found: no Tailscale OAuth client is connected. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description tailnet_nodes_remain: a sandbox could not be taken off the tailnet now, as one starting or moving; the client is kept. Try again in a minute. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getSandboxTailnet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Its tailnet node. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SandboxTailnet"];
+                };
+            };
+            /** @description unauthorized: no API key, or one that is not valid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description key_action_forbidden: the key may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_found: there is no such sandbox. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setSandboxTailnet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SandboxTailnetInput"];
+            };
+        };
+        responses: {
+            /** @description Its tailnet node as it is now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SandboxTailnet"];
+                };
+            };
+            /** @description invalid_request: a name, tag, route or exit node the node cannot have. Nothing was changed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description unauthorized: no API key, or one that is not valid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description key_action_forbidden: the key may not do this. key_reach_limited: the key is held to some sandboxes or templates, and a node reaches the account's whole tailnet. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_found: there is no such sandbox. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description tailscale_not_connected: the account has no Tailscale OAuth client connected. tailnet_unavailable: the server the sandbox is on cannot run a node yet. tailnet_refused: the server did not take the node, and says why, as a tag the OAuth client does not own. invalid_state: the sandbox is neither running nor stopped. sandbox_archived: its machine is kept in storage; start it first. Nothing was changed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    removeSandboxTailnet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Taken off. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description unauthorized: no API key, or one that is not valid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description key_action_forbidden: the key may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_found: there is no such sandbox. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description invalid_state: the sandbox is neither running nor stopped. sandbox_archived: its machine is kept in storage; start it first. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getTemplateTailnet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Its sandboxes' tailnet node. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateTailnet"];
+                };
+            };
+            /** @description unauthorized: no API key, or one that is not valid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description key_action_forbidden: the key may not do this. key_reach_limited: the key is held to some sandboxes or templates, and a node reaches the account's whole tailnet. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_found: there is no such template. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setTemplateTailnet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplateTailnetInput"];
+            };
+        };
+        responses: {
+            /** @description Its sandboxes' tailnet node from now on. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateTailnet"];
+                };
+            };
+            /** @description invalid_request: a tag, route or exit node a node cannot have. Nothing was changed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description unauthorized: no API key, or one that is not valid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description key_action_forbidden: the key may not do this. key_reach_limited: the key is held to some sandboxes or templates, and a node reaches the account's whole tailnet. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_found: there is no such template. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description tailscale_not_connected: the account has no Tailscale OAuth client connected. Nothing was changed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    removeTemplateTailnet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Taken off the template. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description unauthorized: no API key, or one that is not valid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description key_action_forbidden: the key may not do this. key_reach_limited: the key is held to some sandboxes or templates, and a node reaches the account's whole tailnet. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_found: there is no such template. */
             404: {
                 headers: {
                     [name: string]: unknown;

@@ -4,6 +4,9 @@ export type { BurstRefusalCode } from "./errors.js";
 export type { AgentalOptions } from "./http.js";
 export { Browser, Commands, Desktop, Email, Files, Sandbox, Ssh } from "./sandbox.js";
 export { Secrets, Template, Templates } from "./template.js";
+export { AccountSecrets, type AccountSecret } from "./secrets.js";
+export { ROOT_PUBLIC_KEYS, SEALED_PURPOSES, SEALED_SUITE, SealingError, seal, verifySealingKey } from "./sealed.js";
+export type { SealedEnvelope, SealedPurpose, SealingKey, SecretToSeal } from "./sealed.js";
 export { KEPT_TERMINAL_ID, Terminal, TERMINAL_CLOSE, TERMINAL_PROTOCOL } from "./terminal.js";
 export type { TerminalExit, TerminalOptions, WebSocketConstructor, WebSocketLike } from "./terminal.js";
 export type { TemplateChanges } from "./template.js";
@@ -128,6 +131,7 @@ export type {
   RunsOnRepositories,
   RunsOnJob,
   RunsOnJobs,
+  RunsOnUsage,
   TemplateApplied,
   TemplateInfo,
   TemplateNetwork,
@@ -136,6 +140,7 @@ export type {
   TemplateSsh,
   Usage,
   UsageDays,
+  UsageTotal,
   Webhook,
   WebhookDelivery,
 } from "./types.js";

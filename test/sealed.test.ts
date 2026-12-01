@@ -28,8 +28,8 @@ test("a sealing key is trusted only when the root key signed it as it is", async
   for (const c of vectors.refusedKeys) await assert.rejects(verifySealingKey(c.key, roots), SealingError, c.why);
 });
 
-test("with no root key known, nothing can be sealed", async () => {
-  await assert.rejects(seal(key, secret), /no root key/);
+test("with no root key given, nothing can be sealed", async () => {
+  await assert.rejects(seal(key, secret, []), /no root key/);
 });
 
 test("seal checks the key, then gives a fresh envelope each time with only its key and suite in the clear", async () => {

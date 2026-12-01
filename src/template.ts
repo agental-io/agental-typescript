@@ -1,4 +1,5 @@
 import { AgentalError } from "./errors.js";
+import type { AccountSecret } from "./secrets.js";
 import { tagSegment, type Http } from "./http.js";
 import type {
   HiddenVariable,
@@ -89,6 +90,20 @@ export class Secrets {
 
   async delete(name: string): Promise<void> {
     await this.http.send({ method: "DELETE", path: this.variablePath(name) });
+  }
+
+  /**
+   * Uses one of the account's secrets (agental.secrets.set): its commands see a stand-in under
+   * the secret's name, and the proxy on its server puts the value in on HTTPS requests to its
+   * hosts. Refused with name_taken where a variable of its own has the name.
+   */
+  async use(name: string): Promise<AccountSecret> {
+    return (await this.http.json<AccountSecret>({ method: "PUT", path: `${this.path}/${encodeURIComponent(name)}`, replay: true })).body;
+  }
+
+  /** Stops using one of the account's secrets. The secret is kept. */
+  async unuse(name: string): Promise<void> {
+    await this.http.send({ method: "DELETE", path: `${this.path}/${encodeURIComponent(name)}` });
   }
 
   /** The paths of the files, relative to the work folder. */

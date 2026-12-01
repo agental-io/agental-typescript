@@ -140,6 +140,8 @@ export type Region = Schemas["Region"];
 export type Usage = Schemas["Usage"];
 /** Usage by UTC day, and the snapshots kept: GET /v1/usage/days. */
 export type UsageDays = Schemas["UsageDays"];
+/** The totals of a window's usage and nothing else: GET /v1/usage/total. */
+export type UsageTotal = Schemas["UsageTotal"];
 /**
  * Where your account stands against its plan now: what it runs against its running count,
  * what it started in the last 15 minutes against its free starts, what it spent on burst fees this month
@@ -213,6 +215,8 @@ export type RunsOnRepositories = Schemas["RunsOnRepositories"];
 export type RunsOnJob = Schemas["RunsOnJob"];
 /** The organization's GitHub Actions jobs that asked for agental, newest first. */
 export type RunsOnJobs = Schemas["RunsOnJobs"];
+/** What the sandboxes GitHub Actions jobs ran on came to, by repository: GET /v1/runs-on/usage. */
+export type RunsOnUsage = Schemas["RunsOnUsage"];
 export type Policy = Schemas["Policy"];
 /** What is sold: the hourly price of each size, the plans in tiers (the free one first), the top-ups and their bonus, storage and the free plan's terms. */
 export type Prices = Omit<Schemas["Prices"], "tiers" | "volumeDiscount"> & { tiers: Plan[] };

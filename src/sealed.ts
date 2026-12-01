@@ -6,16 +6,17 @@
 // AES-256-GCM, written on WebCrypto alone so that it runs the same in Node and in a browser with
 // no dependency. The boxes' proxy opens envelopes (deploy/box/hidden-proxy/sealed.go); the shared test vectors
 // (test/sealed-vectors.json, the same in Go and Python) hold the three to one another.
+import { AgentalError } from "./errors.js";
 
 /** The one suite envelopes are sealed with. */
 export const SEALED_SUITE = "x25519-hkdf-sha256-aes256gcm";
 
 /**
- * The public halves of the root key Ian keeps offline, base64url, as raw Ed25519 keys. A sealing
- * key is trusted only when one of them signed it. Empty until the root key is made, so until then
- * every sealing key is refused and nothing can be sealed.
+ * The public halves of the root key Ian keeps offline, base64url, as raw Ed25519 keys: made on
+ * 2026-12-01, as deploy/box/hidden-proxy/root-key.pub has it. A sealing key is trusted only when
+ * one of them signed it.
  */
-export const ROOT_PUBLIC_KEYS: readonly string[] = [];
+export const ROOT_PUBLIC_KEYS: readonly string[] = ["jNdFf3FKdbFQ5J-1e_NE7ZzuaNPRdci-mzlGj384Rmw"];
 
 /** A sealing key's public half as GET /v1/secrets/key publishes it. */
 export interface SealingKey {
@@ -75,9 +76,7 @@ const AAD_LABEL = "agental sealed secret aad v1";
 const KEY_MESSAGE_LABEL = "agental sealing key v1";
 
 /** Thrown when a key or a secret cannot be sealed to; nothing was sealed. */
-export class SealingError extends Error {
-  override name = "SealingError";
-}
+export class SealingError extends AgentalError {}
 
 /**
  * Seals a secret to a sealing key, after checking that the root key signed that key and that the

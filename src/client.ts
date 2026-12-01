@@ -1,4 +1,5 @@
 import { Http, sleep, type AgentalOptions } from "./http.js";
+import { AccountSecrets } from "./secrets.js";
 import { CREATE_TIMEOUT_MS, Email, iso, made, makeSandbox, Sandbox, type CreateOptions } from "./sandbox.js";
 import { Templates } from "./template.js";
 import type {
@@ -52,8 +53,10 @@ import type {
   RunsOnRepository,
   RunsOnRepositories,
   RunsOnJobs,
+  RunsOnUsage,
   Usage,
   UsageDays,
+  UsageTotal,
   Webhook,
   EgressAccount,
   CreateJob,
@@ -880,6 +883,8 @@ export class Agental {
   readonly templates: Templates;
   /** The account's API keys: what each may do, which sandboxes and templates it reaches, until when, and from where. */
   readonly apiKeys: ApiKeys;
+  /** The account's secrets, sealed here before they are sent so that only agental's servers can open them: templates and sandboxes use them. */
+  readonly secrets: AccountSecrets;
   /** The organizations the key's person is in, and the members and invites of a team. */
   readonly organizations: Organizations;
   /** Actions on many sandboxes at once: a preview fixes the set, a bulk action acts on exactly it. */
@@ -898,6 +903,7 @@ export class Agental {
     this.snapshots = new Snapshots(this.http);
     this.templates = new Templates(this.http);
     this.apiKeys = new ApiKeys(this.http);
+    this.secrets = new AccountSecrets(this.http);
     this.organizations = new Organizations(this.http);
     this.bulkActions = new BulkActions(this.http);
     this.jobs = new Jobs(this.http);
@@ -1113,12 +1119,30 @@ export class Agental {
   /**
    * Running time and what it comes to at the list price, by sandbox, by key, by day and by hour, and the mail of the same
    * window. With apiKeyId, one key or several, only the sandboxes those keys made, "console" standing for those made in
-   * the console: the keys stay the whole account's.
+   * the console: the keys stay the whole account's. With sandboxId, one sandbox or several (at most 500), only those
+   * sandboxes, keys and members included. On a busy account it has a line for every sandbox that ran: usageTotal() gives
+   * the totals alone.
    */
-  async usage(options: { since?: string | Date; until?: string | Date; apiKeyId?: string | string[] } = {}): Promise<Usage> {
+  async usage(options: { since?: string | Date; until?: string | Date; apiKeyId?: string | string[]; sandboxId?: string | string[] } = {}): Promise<Usage> {
+    const keys = options.apiKeyId;
+    const sandboxes = options.sandboxId;
+    const query = {
+      since: iso(options.since),
+      until: iso(options.until),
+      apiKeyId: Array.isArray(keys) ? keys.join(",") : keys,
+      sandboxId: Array.isArray(sandboxes) ? sandboxes.join(",") : sandboxes,
+    };
+    return (await this.http.json<Usage>({ method: "GET", path: "/v1/usage", query, replay: true })).body;
+  }
+
+  /**
+   * The totals of usage() and nothing else: running time and its list cost, with stopped time, snapshots and mail. The
+   * same size however many sandboxes ran. Without since, this UTC month to date. With apiKeyId, as usage() narrows.
+   */
+  async usageTotal(options: { since?: string | Date; until?: string | Date; apiKeyId?: string | string[] } = {}): Promise<UsageTotal> {
     const keys = options.apiKeyId;
     const query = { since: iso(options.since), until: iso(options.until), apiKeyId: Array.isArray(keys) ? keys.join(",") : keys };
-    return (await this.http.json<Usage>({ method: "GET", path: "/v1/usage", query, replay: true })).body;
+    return (await this.http.json<UsageTotal>({ method: "GET", path: "/v1/usage/total", query, replay: true })).body;
   }
 
   /**
@@ -1257,6 +1281,15 @@ export class Agental {
     if (options.limit !== undefined) query.set("limit", String(options.limit));
     const search = query.size > 0 ? `?${query}` : "";
     return (await this.http.json<RunsOnJobs>({ method: "GET", path: `/v1/runs-on/jobs${search}`, replay: true })).body;
+  }
+
+  /**
+   * What the sandboxes GitHub Actions jobs ran on came to, by repository, the costliest first: running time and its list
+   * cost, with stopped time beside it. Without since, this UTC month to date.
+   */
+  async runsOnUsage(window: { since?: string | Date; until?: string | Date } = {}): Promise<RunsOnUsage> {
+    const query = { since: iso(window.since), until: iso(window.until) };
+    return (await this.http.json<RunsOnUsage>({ method: "GET", path: "/v1/runs-on/usage", query, replay: true })).body;
   }
 
   /** Puts a repository's pool back to the defaults. Its sandboxes are kept. When it has no settings it throws an ApiError with the status 404. */
