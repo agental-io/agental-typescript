@@ -2393,6 +2393,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/templates/{id}/secrets/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description The template uses one of the account's secrets (POST /v1/secrets): its commands see a stand-in under the secret's name, and the proxy puts the value in on HTTPS requests to its hosts. Using it again changes nothing. A sandbox on the template takes the change when it next starts, or when POST /v1/templates/{id}/apply names it. */
+        put: operations["useTemplateSecret"];
+        post?: never;
+        /** @description The template uses the account's secret no more. The secret is kept. A sandbox on the template takes the change when it next starts, or when POST /v1/templates/{id}/apply names it. */
+        delete: operations["stopUsingTemplateSecret"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/templates/{id}/network": {
         parameters: {
             query?: never;
@@ -2606,6 +2624,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sandboxes/{id}/secrets/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description The sandbox uses one of the account's secrets (POST /v1/secrets): its commands see a stand-in under the secret's name, and the proxy puts the value in on HTTPS requests to its hosts. Using it again changes nothing. It is used from the sandbox's next command, without a restart. Where the sandbox's template names the same one, the sandbox's own is used. */
+        put: operations["useSandboxSecret"];
+        post?: never;
+        /** @description The sandbox uses the account's secret no more. The secret is kept. It is used from the sandbox's next command, without a restart. Where the sandbox's template names the same one, the sandbox's own is used. */
+        delete: operations["stopUsingSandboxSecret"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/secrets/key": {
         parameters: {
             query?: never;
@@ -2613,11 +2649,48 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description The public keys a secret is sealed to before it is sent, so that only the servers that run its sandboxes can open it: agental's, and the organization's own where it has servers of its own. The CLI and the SDKs fetch them, check agental's root key signed them, and seal. None is made yet, so the list is empty and nothing can be sealed. */
+        /** @description The public keys a secret is sealed to before it is sent, so that only the servers that run its sandboxes can open it: agental's, and the organization's own where it has servers of its own. The CLI and the SDKs fetch them, check agental's root key signed them, and seal. Empty until a server says it holds one. */
         get: operations["getSealingKey"];
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/secrets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The account's secrets: names, hosts and who uses each. Never a value: each is kept sealed, and the API cannot open it. */
+        get: operations["listSecrets"];
+        put?: never;
+        /** @description Keeps a new secret: its value sealed to the key GET /v1/secrets/key publishes (the CLI and the SDKs seal it), and the hosts it may go to, which must be the ones sealed inside: the server that opens it uses the hosts both name. A template or a sandbox uses it with PUT /v1/templates/{id}/secrets/{name} or /v1/sandboxes/{id}/secrets/{name}. */
+        post: operations["createSecret"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/secrets/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description One of the account's secrets: its hosts and who uses it, never its value. */
+        get: operations["getSecret"];
+        /** @description With sealed, replaces the secret's value and its hosts. Without, narrows its hosts: each has to be one it goes to now, or under one of its wildcards, since only someone who has the value may send it somewhere new. Sandboxes using it take the change when their table is next sent. */
+        put: operations["updateSecret"];
+        post?: never;
+        /** @description Deletes a secret, and takes it off every template and sandbox that used it, which the answer names. */
+        delete: operations["deleteSecret"];
         options?: never;
         head?: never;
         patch?: never;
@@ -6833,6 +6906,30 @@ export interface components {
         SecretFilePaths: {
             paths: string[];
         };
+        /** @description One of the account's secrets: never its value, which the API cannot read. */
+        AccountSecret: {
+            /**
+             * @description The secret's name: the variable the commands of a template or sandbox that uses it see.
+             * @example OPENAI_API_KEY
+             */
+            name: string;
+            /**
+             * @description The hosts its value goes to, over HTTPS, put in by the proxy on the sandbox's server.
+             * @example [
+             *       "api.openai.com"
+             *     ]
+             */
+            hosts: string[];
+            /** @description The ids of the keys it is sealed to. */
+            sealedTo: string[];
+            /** @description The templates and sandboxes that use it. */
+            usedBy: {
+                templates: string[];
+                sandboxes: string[];
+            };
+            createdAt: string;
+            updatedAt: string;
+        };
         TemplateNetworkInput: {
             /**
              * @description open is the internet, which is what a sandbox has when nothing is asked. blocked lets nothing out: names still resolve, and no connection leaves. allowlist lets out only what goes to an address in allow, and HTTPS on port 443 to a name in it. It is enforced outside the sandbox, on the server it runs on, so nothing running in the sandbox can change it, root included. What reaches the sandbox is not affected: commands, files and its public addresses work as before. Whatever this says, no sandbox reaches another sandbox or a private network, or delivers mail on port 25.
@@ -6943,6 +7040,25 @@ export interface components {
             publicKey: string;
             /** @description agental's root key's Ed25519 signature over the key's id, suite, owner and public key, base64url. Check it before sealing. */
             signature: string;
+        };
+        AccountSecrets: {
+            secrets: components["schemas"]["AccountSecret"][];
+        };
+        /** @description A value sealed to a key only agental's servers hold, by the CLI, an SDK or the console: the API keeps it and cannot open it. */
+        SealedEnvelope: {
+            /** @enum {number} */
+            v: 1;
+            /**
+             * @description The id of the key it is sealed to, as GET /v1/secrets/key names it.
+             * @example sk_8f6d840e712b062257be0cfc
+             */
+            kid: string;
+            /** @example x25519-hkdf-sha256-aes256gcm */
+            suite: string;
+            /** @description HPKE's encapsulated key, base64url. */
+            enc: string;
+            /** @description The sealed value, base64url. */
+            ct: string;
         };
         CreatedApiKey: components["schemas"]["ApiKey"] & {
             /** @description The key itself. It is returned only this once; agental stores only its hash. */
@@ -8653,7 +8769,7 @@ export interface components {
             dockerfile: string;
             /** @description Where the Dockerfile is in the context, relative to its top. Dockerfile when left out. */
             dockerfilePath?: string;
-            /** @description The ARG values, as docker build --build-arg: given to the steps, and written nowhere of agental's. What a step prints of them is its own output, in the build's log. */
+            /** @description The ARG values, as docker build --build-arg: given to the steps, and written nowhere of agental's. Where a step prints one of 6 or more characters, the build's log shows *** in its place, in stdout and stderr alike; a shorter value is shown as printed. */
             args?: {
                 [key: string]: string;
             };
@@ -20094,6 +20210,117 @@ export interface operations {
             };
         };
     };
+    useTemplateSecret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The template's ID. */
+                id: string;
+                /** @description The variable's name: letters, digits and underscores, not starting with a digit, up to 128 characters. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The secret, with who uses it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountSecret"];
+                };
+            };
+            /** @description invalid_request: the name or envelope is not one the API takes, and the message says which. invalid_host: a host cannot be one, or there are none or more than 10. claude_subscription_token: the name is CLAUDE_CODE_OAUTH_TOKEN. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description key_reach_limited: the key is held to some sandboxes or templates, and the account's secrets are the whole account's. key_action_forbidden: the key may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description secret_exists: the account has a secret of that name. too_many_secrets: it keeps 100 at most. unknown_key: no envelope is sealed to a key GET /v1/secrets/key publishes now. hosts_widened: a host is not among those it goes to now, and sending it somewhere new needs its value. name_taken: the template or sandbox has a variable of its own of that name. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    stopUsingTemplateSecret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The template's ID. */
+                id: string;
+                /** @description The variable's name: letters, digits and underscores, not starting with a digit, up to 128 characters. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No longer used. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_found: there is no such template, or it does not use that secret. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     getTemplateNetwork: {
         parameters: {
             query?: never;
@@ -21327,6 +21554,117 @@ export interface operations {
             };
         };
     };
+    useSandboxSecret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The sandbox's ID. */
+                id: string;
+                /** @description The variable's name: letters, digits and underscores, not starting with a digit, up to 128 characters. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The secret, with who uses it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountSecret"];
+                };
+            };
+            /** @description invalid_request: the name or envelope is not one the API takes, and the message says which. invalid_host: a host cannot be one, or there are none or more than 10. claude_subscription_token: the name is CLAUDE_CODE_OAUTH_TOKEN. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description key_reach_limited: the key is held to some sandboxes or templates, and the account's secrets are the whole account's. key_action_forbidden: the key may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description secret_exists: the account has a secret of that name. too_many_secrets: it keeps 100 at most. unknown_key: no envelope is sealed to a key GET /v1/secrets/key publishes now. hosts_widened: a host is not among those it goes to now, and sending it somewhere new needs its value. name_taken: the template or sandbox has a variable of its own of that name. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    stopUsingSandboxSecret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The sandbox's ID. */
+                id: string;
+                /** @description The variable's name: letters, digits and underscores, not starting with a digit, up to 128 characters. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No longer used. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_found: there is no such sandbox, or it does not use that secret. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     getSealingKey: {
         parameters: {
             query?: never;
@@ -21336,13 +21674,292 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The keys to seal to: agental's, and the organization's own where it has one. Empty until the first is made. */
+            /** @description The keys to seal to: agental's, and the organization's own where it has one. Empty until a server says it holds one. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["SealingKeys"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listSecrets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The secrets. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountSecrets"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createSecret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description The variable's name: letters, digits and underscores, not starting with a digit, up to 128 characters.
+                     * @example DATABASE_URL
+                     */
+                    name: string;
+                    hosts: string[];
+                    /** @description The value, sealed: one envelope, or one per key it is sealed to. */
+                    sealed: components["schemas"]["SealedEnvelope"] | components["schemas"]["SealedEnvelope"][];
+                };
+            };
+        };
+        responses: {
+            /** @description The secret as it is kept. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountSecret"];
+                };
+            };
+            /** @description invalid_request: the name or envelope is not one the API takes, and the message says which. invalid_host: a host cannot be one, or there are none or more than 10. claude_subscription_token: the name is CLAUDE_CODE_OAUTH_TOKEN. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description key_reach_limited: the key is held to some sandboxes or templates, and the account's secrets are the whole account's. key_action_forbidden: the key may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description secret_exists: the account has a secret of that name. too_many_secrets: it keeps 100 at most. unknown_key: no envelope is sealed to a key GET /v1/secrets/key publishes now. hosts_widened: a host is not among those it goes to now, and sending it somewhere new needs its value. name_taken: the template or sandbox has a variable of its own of that name. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getSecret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The variable's name: letters, digits and underscores, not starting with a digit, up to 128 characters. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The secret. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountSecret"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateSecret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The variable's name: letters, digits and underscores, not starting with a digit, up to 128 characters. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    hosts: string[];
+                    /** @description The value, sealed: one envelope, or one per key it is sealed to. */
+                    sealed?: components["schemas"]["SealedEnvelope"] | components["schemas"]["SealedEnvelope"][];
+                };
+            };
+        };
+        responses: {
+            /** @description The secret as it is kept. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountSecret"];
+                };
+            };
+            /** @description invalid_request: the name or envelope is not one the API takes, and the message says which. invalid_host: a host cannot be one, or there are none or more than 10. claude_subscription_token: the name is CLAUDE_CODE_OAUTH_TOKEN. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description key_reach_limited: the key is held to some sandboxes or templates, and the account's secrets are the whole account's. key_action_forbidden: the key may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description secret_exists: the account has a secret of that name. too_many_secrets: it keeps 100 at most. unknown_key: no envelope is sealed to a key GET /v1/secrets/key publishes now. hosts_widened: a host is not among those it goes to now, and sending it somewhere new needs its value. name_taken: the template or sandbox has a variable of its own of that name. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteSecret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The variable's name: letters, digits and underscores, not starting with a digit, up to 128 characters. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Who used it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        usedBy: {
+                            templates: string[];
+                            sandboxes: string[];
+                        };
+                    };
                 };
             };
             /** @description Missing or invalid API key. */
