@@ -677,7 +677,11 @@ export interface ScreenshotOptions {
   quality?: number;
   /** The part of the screen to take, in pixels of the screen. */
   region?: { x: number; y: number; width: number; height: number };
-  /** How much smaller than what is taken the picture is made, from 0.1 to 1. */
+  /**
+   * How large the picture is made against what is taken, from 0.1 to the desktop's scale (1 when
+   * left out): 0.5 is half as wide and high. On a desktop drawn at 2x (its state's scale), 2 is
+   * every pixel of it.
+   */
   scale?: number;
   /** false leaves the pointer out. */
   cursor?: boolean;

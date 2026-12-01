@@ -4971,15 +4971,20 @@ export interface components {
             /** @description Whether the desktop is running in the sandbox's machine now. False while it is off, while the sandbox is not running, and in the moments after a start before it is up again. */
             running: boolean;
             /**
-             * @description The width of its screen in pixels. Null while it is off.
+             * @description The width of its screen, in the points clicks and screenshots' regions are given in: its pixels, or half of them at scale 2. Null while it is off.
              * @example 1280
              */
             width: number | null;
             /**
-             * @description The height of its screen in pixels. Null while it is off.
+             * @description The height of its screen, in points. Null while it is off.
              * @example 800
              */
             height: number | null;
+            /**
+             * @description How sharply the screen is drawn: 2 draws it with twice the pixels each way and everything on it twice as large, as a high-density display is, so it looks as width by height does and every screenshot and recording of it is sharp. Points, regions and sizes are still given in width by height; a screenshot with scale 2 has every pixel. A new desktop on a sandbox larger than tiny, at up to 1920 by 1200, is drawn at 2; one on a tiny sandbox, or larger, at 1. Null while it is off.
+             * @example 2
+             */
+            scale: 1 | 2 | null;
             /**
              * @description What DISPLAY is to be for a command that opens a window on the desktop, or takes a picture of it. Null while it is off.
              * @example :0
@@ -4987,7 +4992,7 @@ export interface components {
             display: string | null;
             /**
              * @description Where the desktop is watched and used, in a browser. It needs no token and is hard to guess, and whoever has it sees the screen and can click and type on it, so it is to be kept as a password is. It is another each time the desktop is turned on. Null while the desktop is not running, and where GET /v1/policy says publicUrls is false.
-             * @example https://3f9c2a17b8d04e6a51c0.sandboxes.example/vnc.html?autoconnect=1&resize=scale&reconnect=1
+             * @example https://3f9c2a17b8d04e6a51c0.sandboxes.example/vnc.html?autoconnect=1&resize=scale&reconnect=1&quality=8
              */
             url: string | null;
         };
@@ -4995,7 +5000,7 @@ export interface components {
             /** @enum {string} */
             mediaType: "image/png" | "image/jpeg";
             /**
-             * @description The image's width in pixels: the region's width times scale.
+             * @description The image's width in pixels: the region's width in points times scale.
              * @example 1280
              */
             width: number;
@@ -5084,7 +5089,7 @@ export interface components {
             access: "view" | "control";
             /**
              * @description The link's URL, to open in a browser. It needs no token and is hard to guess: treat it as a password until it expires. Null where GET /v1/policy reports publicUrls as false.
-             * @example https://8c41e07d2b9f6a1355de.sandboxes.example/vnc.html?autoconnect=1&resize=scale&reconnect=1&view_only=1
+             * @example https://8c41e07d2b9f6a1355de.sandboxes.example/vnc.html?autoconnect=1&resize=scale&reconnect=1&quality=8&view_only=1
              */
             url: string | null;
             createdAt: string;
@@ -13421,7 +13426,7 @@ export interface operations {
                 width?: number;
                 /** @description Height of the region, in screen pixels. x, y, width and height go together: give all four to capture only that region, or none for the whole screen. */
                 height?: number;
-                /** @description Scale factor for the image, from 0.1 to 1 (default 1): 0.5 is half as wide and half as high. A point (x, y) in the image is at (region.x + x / scale, region.y + y / scale) on the screen. */
+                /** @description Scale factor for the image, from 0.1 to the desktop's scale (default 1): 0.5 is half as wide and half as high. On a desktop drawn at scale 2 (GET /v1/sandboxes/{id}/desktop), 2 is every pixel of it, twice as wide and high as the screen's size; elsewhere more than 1 is refused. A point (x, y) in the image is at (region.x + x / scale, region.y + y / scale) on the screen. */
                 scale?: number;
                 /** @description false leaves the pointer out of the image. Default true. */
                 cursor?: "true" | "false";
@@ -13446,7 +13451,7 @@ export interface operations {
                     "application/json": components["schemas"]["DesktopScreenshot"];
                 };
             };
-            /** @description invalid_request: only some of x, y, width and height were given, the region is not inside the screen, or quality was given without format=jpeg. The message says which. */
+            /** @description invalid_request: only some of x, y, width and height were given, the region is not inside the screen, quality was given without format=jpeg, or scale is more than the desktop's scale. The message says which. */
             400: {
                 headers: {
                     [name: string]: unknown;
