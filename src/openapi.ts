@@ -2213,6 +2213,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The account's AI subscriptions, one for each agent agental signs in to, signed in or not. */
+        get: operations["listSubscriptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/subscriptions/{agent}/sign-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Begins a sign-in, in place of any under way, on one of agental's servers: the answer's signIn says where the person approves it. Ask GET /v1/subscriptions/{agent} until it is signed_in. The token is kept as the account secret named in secret, sealed, and renewed by agental before it expires. */
+        post: operations["signInSubscription"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/subscriptions/{agent}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description One agent's subscription. A sign-in under way is asked after on its server first, so this is what to ask until it is signed_in. */
+        get: operations["getSubscription"];
+        put?: never;
+        post?: never;
+        /** @description Deletes the sign-in here: its secret, taken off every template and sandbox that used it. It is not ended on the vendor's side: revokeAt says where to. */
+        delete: operations["deleteSubscription"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/subscriptions/{agent}/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Claude's sign-in: the code its page showed, sealed to the key GET /v1/secrets/key publishes, for the account and the name in secret, with the purpose sign-in-code and the host platform.claude.com. Only the server that began the sign-in opens it. */
+        post: operations["pasteSubscriptionCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/heard": {
         parameters: {
             query?: never;
@@ -4829,7 +4898,7 @@ export interface components {
         };
         ExecRequest: {
             /**
-             * @description The program and its arguments, as an argv array of up to 64 strings. No shell runs it: for pipes, redirects or globs, send ["sh", "-c", "..."]. It runs as root, with the variables of the sandbox's template and its own in its environment, plus AGENTAL_SANDBOX_ID, the sandbox's ID, AGENTAL_API_URL, this API's address, and AGENTAL_SANDBOX_TOKEN, a token for the current run that can read and move the sandbox's stop and nothing else.
+             * @description The program and its arguments, as an argv array of up to 64 strings. No shell runs it: for pipes, redirects or globs, send ["sh", "-c", "..."]. It runs as root, with the variables of the sandbox's template and its own in its environment, plus AGENTAL_SANDBOX_ID, the sandbox's ID, AGENTAL_API_URL, this API's address, AGENTAL_SANDBOX_TOKEN, a token for the current run that can read and move the sandbox's stop and nothing else, and how it runs: AGENTAL_REGION, its region; AGENTAL_ON_TIMEOUT, what its time limit does (delete, stop or stop_with_memory); AGENTAL_SPOT, none, or what taking a spot sandbox's room back does (stop or delete).
              * @example [
              *       "echo",
              *       "hello"
@@ -4960,7 +5029,7 @@ export interface components {
         };
         CommandStart: {
             /**
-             * @description The program and its arguments, as an argv array of up to 64 strings. No shell runs it: for pipes, redirects or globs, send ["sh", "-c", "..."]. It runs as root, with the variables of the sandbox's template and its own in its environment, plus AGENTAL_SANDBOX_ID, the sandbox's ID, AGENTAL_API_URL, this API's address, and AGENTAL_SANDBOX_TOKEN, a token for the current run that can read and move the sandbox's stop and nothing else.
+             * @description The program and its arguments, as an argv array of up to 64 strings. No shell runs it: for pipes, redirects or globs, send ["sh", "-c", "..."]. It runs as root, with the variables of the sandbox's template and its own in its environment, plus AGENTAL_SANDBOX_ID, the sandbox's ID, AGENTAL_API_URL, this API's address, AGENTAL_SANDBOX_TOKEN, a token for the current run that can read and move the sandbox's stop and nothing else, and how it runs: AGENTAL_REGION, its region; AGENTAL_ON_TIMEOUT, what its time limit does (delete, stop or stop_with_memory); AGENTAL_SPOT, none, or what taking a spot sandbox's room back does (stop or delete).
              * @example [
              *       "echo",
              *       "hello"
@@ -6915,6 +6984,64 @@ export interface components {
                 }[];
             }[];
         };
+        Subscriptions: {
+            subscriptions: components["schemas"]["Subscription"][];
+        };
+        /** @description An AI subscription's sign-in: never its token, which agental's API cannot read. */
+        Subscription: {
+            /** @enum {string} */
+            agent: "claude" | "codex" | "copilot" | "grok";
+            /**
+             * @description The account secret the sign-in is kept as, which templates and sandboxes use by name.
+             * @example COPILOT_GITHUB_TOKEN
+             */
+            secret: string;
+            /**
+             * @description signing_in: a sign-in is under way, as signIn shows. signed_out: the vendor ended it, or it expired, and the person signs in again.
+             * @enum {string}
+             */
+            state: "none" | "signing_in" | "signed_in" | "signed_out";
+            signIn: components["schemas"]["SubscriptionSignIn"];
+            /** @description When the sign-in's token stops working; agental renews it before then where the vendor allows. Null for one good until revoked. */
+            expiresAt: string | null;
+            renewAfter: string | null;
+            /** @description What the vendor said of the account that is not a credential: ChatGPT's account id and plan. */
+            account: {
+                id: string | null;
+                plan: string | null;
+            } | null;
+            /** @description Why it is signed out, or why the last sign-in or renewal did not finish. */
+            why: string | null;
+            signedInAt: string | null;
+            /** @description Where to end the sign-in on the vendor's side, which deleting it here does not do. */
+            revokeAt: string;
+        };
+        SubscriptionSignIn: {
+            /** @description For ChatGPT, Copilot and Grok: the short code the person enters on verificationUrl. */
+            userCode: string | null;
+            /** @description The vendor's page to enter userCode on. */
+            verificationUrl: string | null;
+            /** @description For Claude: the vendor's page to sign in on, which then shows a code to paste back with POST /v1/subscriptions/claude/code. */
+            authorizeUrl: string | null;
+            /** @description When the code stops working, and the sign-in with it. */
+            expiresAt: string;
+        } | null;
+        /** @description A value sealed to a key only agental's servers hold, by the CLI, an SDK or the console: the API keeps it and cannot open it. */
+        SealedEnvelope: {
+            /** @enum {number} */
+            v: 1;
+            /**
+             * @description The id of the key it is sealed to, as GET /v1/secrets/key names it.
+             * @example sk_8f6d840e712b062257be0cfc
+             */
+            kid: string;
+            /** @example x25519-hkdf-sha256-aes256gcm */
+            suite: string;
+            /** @description HPKE's encapsulated key, base64url. */
+            enc: string;
+            /** @description The sealed value, base64url. */
+            ct: string;
+        };
         Heard: {
             /** @description What the person wrote to "How did you hear about agental?". Null until they answer. */
             heard: string | null;
@@ -7268,22 +7395,6 @@ export interface components {
         };
         AccountSecrets: {
             secrets: components["schemas"]["AccountSecret"][];
-        };
-        /** @description A value sealed to a key only agental's servers hold, by the CLI, an SDK or the console: the API keeps it and cannot open it. */
-        SealedEnvelope: {
-            /** @enum {number} */
-            v: 1;
-            /**
-             * @description The id of the key it is sealed to, as GET /v1/secrets/key names it.
-             * @example sk_8f6d840e712b062257be0cfc
-             */
-            kid: string;
-            /** @example x25519-hkdf-sha256-aes256gcm */
-            suite: string;
-            /** @description HPKE's encapsulated key, base64url. */
-            enc: string;
-            /** @description The sealed value, base64url. */
-            ct: string;
         };
         CreatedApiKey: components["schemas"]["ApiKey"] & {
             /** @description The key itself. It is returned only this once; agental stores only its hash. */
@@ -16320,7 +16431,7 @@ export interface operations {
                      */
                     url: string;
                     /**
-                     * @description The events to send, at most 20 entries: sandbox.created, sandbox.started, sandbox.stopped, sandbox.archived, sandbox.error, sandbox.moved, sandbox.deleted, sandbox.auto_stop_set, sandbox.labels_changed, sandbox.low_cpu, sandbox.upgraded (a spot sandbox made standard), sandbox.reclaim_chance (a spot sandbox's chance of being stopped crossed its warnAt), sandbox.lost (its only copy was on a server that failed for good), prompt.created, email.received, email.delivered, email.bounced, member.invited, member.joined, member.removed, member.role_changed, key.revoked, template.created, template.updated, template.secrets_changed (named, never with a value), template.labels_changed, template.deleted, and Headroom's limits.burst_started, limits.burst_ended, limits.refused, limits.running_count_reached, limits.budget_threshold and limits.budget_reached, which concern the organization rather than a sandbox, and a job's job.created, job.updated, job.deleted, job.run_started, job.run_finished, job.run_failed, job.recovered and job.paused. A group name with .*, as limits.*, job.* or sandbox.*, means every event in the group, including ones added later; * alone means every event, the default. A * anywhere else, or a name that is not one of these, is rejected. An event has the same id in every webhook it is sent to, and sandbox.* and limits.* events are also sent as log records to the collector set with PUT /v1/telemetry.
+                     * @description The events to send, at most 20 entries: sandbox.created, sandbox.started, sandbox.stopped, sandbox.archived, sandbox.error, sandbox.moved, sandbox.deleted, sandbox.auto_stop_set, sandbox.labels_changed, sandbox.low_cpu, sandbox.upgraded (a spot sandbox made standard), sandbox.reclaim_chance (a spot sandbox's chance of being stopped crossed its warnAt), sandbox.lost (its only copy was on a server that failed for good), prompt.created, email.received, email.delivered, email.bounced, member.invited, member.joined, member.removed, member.role_changed, key.revoked, template.created, template.updated, template.secrets_changed (named, never with a value), template.labels_changed, template.deleted, and Headroom's limits.burst_started, limits.burst_ended, limits.refused, limits.running_count_reached, limits.budget_threshold and limits.budget_reached, which concern the organization rather than a sandbox, and a job's job.created, job.updated, job.deleted, job.run_started, job.run_finished, job.run_failed, job.recovered and job.paused, and the account's tailnet's tailscale.node_down (a sandbox's node found down, tried again within the hour) and tailscale.disconnected (the account disconnected its Tailscale client). A group name with .*, as limits.*, job.* or sandbox.*, means every event in the group, including ones added later; * alone means every event, the default. A * anywhere else, or a name that is not one of these, is rejected. An event has the same id in every webhook it is sent to, and sandbox.* and limits.* events are also sent as log records to the collector set with PUT /v1/telemetry.
                      * @example [
                      *       "sandbox.created",
                      *       "sandbox.error",
@@ -16535,7 +16646,7 @@ export interface operations {
                      */
                     url?: string;
                     /**
-                     * @description The events to send, at most 20 entries: sandbox.created, sandbox.started, sandbox.stopped, sandbox.archived, sandbox.error, sandbox.moved, sandbox.deleted, sandbox.auto_stop_set, sandbox.labels_changed, sandbox.low_cpu, sandbox.upgraded (a spot sandbox made standard), sandbox.reclaim_chance (a spot sandbox's chance of being stopped crossed its warnAt), sandbox.lost (its only copy was on a server that failed for good), prompt.created, email.received, email.delivered, email.bounced, member.invited, member.joined, member.removed, member.role_changed, key.revoked, template.created, template.updated, template.secrets_changed (named, never with a value), template.labels_changed, template.deleted, and Headroom's limits.burst_started, limits.burst_ended, limits.refused, limits.running_count_reached, limits.budget_threshold and limits.budget_reached, which concern the organization rather than a sandbox, and a job's job.created, job.updated, job.deleted, job.run_started, job.run_finished, job.run_failed, job.recovered and job.paused. A group name with .*, as limits.*, job.* or sandbox.*, means every event in the group, including ones added later; * alone means every event, the default. A * anywhere else, or a name that is not one of these, is rejected. An event has the same id in every webhook it is sent to, and sandbox.* and limits.* events are also sent as log records to the collector set with PUT /v1/telemetry.
+                     * @description The events to send, at most 20 entries: sandbox.created, sandbox.started, sandbox.stopped, sandbox.archived, sandbox.error, sandbox.moved, sandbox.deleted, sandbox.auto_stop_set, sandbox.labels_changed, sandbox.low_cpu, sandbox.upgraded (a spot sandbox made standard), sandbox.reclaim_chance (a spot sandbox's chance of being stopped crossed its warnAt), sandbox.lost (its only copy was on a server that failed for good), prompt.created, email.received, email.delivered, email.bounced, member.invited, member.joined, member.removed, member.role_changed, key.revoked, template.created, template.updated, template.secrets_changed (named, never with a value), template.labels_changed, template.deleted, and Headroom's limits.burst_started, limits.burst_ended, limits.refused, limits.running_count_reached, limits.budget_threshold and limits.budget_reached, which concern the organization rather than a sandbox, and a job's job.created, job.updated, job.deleted, job.run_started, job.run_finished, job.run_failed, job.recovered and job.paused, and the account's tailnet's tailscale.node_down (a sandbox's node found down, tried again within the hour) and tailscale.disconnected (the account disconnected its Tailscale client). A group name with .*, as limits.*, job.* or sandbox.*, means every event in the group, including ones added later; * alone means every event, the default. A * anywhere else, or a name that is not one of these, is rejected. An event has the same id in every webhook it is sent to, and sandbox.* and limits.* events are also sent as log records to the collector set with PUT /v1/telemetry.
                      * @example [
                      *       "sandbox.created",
                      *       "sandbox.error",
@@ -19406,6 +19517,295 @@ export interface operations {
                 };
             };
             /** @description account_not_closed: the account is open. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listSubscriptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Each agent's. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Subscriptions"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description key_reach_limited: the key is held to some sandboxes or templates, and subscriptions are the whole account's. key_action_forbidden: the key may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    signInSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description claude (Claude Code), codex (ChatGPT's Codex), copilot (GitHub Copilot CLI) or grok (Grok Build). */
+                agent: "claude" | "codex" | "copilot" | "grok";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sign-in under way. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Subscription"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description key_reach_limited: the key is held to some sandboxes or templates, and subscriptions are the whole account's. key_action_forbidden: the key may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description secret_exists: the account keeps a secret of that name of its own. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description sign_in_unavailable: no server can run a sign-in now. sign_in_failed: the vendor did not begin it. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description claude (Claude Code), codex (ChatGPT's Codex), copilot (GitHub Copilot CLI) or grok (Grok Build). */
+                agent: "claude" | "codex" | "copilot" | "grok";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The subscription. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Subscription"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description key_reach_limited: the key is held to some sandboxes or templates, and subscriptions are the whole account's. key_action_forbidden: the key may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description claude (Claude Code), codex (ChatGPT's Codex), copilot (GitHub Copilot CLI) or grok (Grok Build). */
+                agent: "claude" | "codex" | "copilot" | "grok";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The subscription, now none. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Subscription"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description key_reach_limited: the key is held to some sandboxes or templates, and subscriptions are the whole account's. key_action_forbidden: the key may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    pasteSubscriptionCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description claude (Claude Code), codex (ChatGPT's Codex), copilot (GitHub Copilot CLI) or grok (Grok Build). */
+                agent: "claude" | "codex" | "copilot" | "grok";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    sealed: components["schemas"]["SealedEnvelope"];
+                };
+            };
+        };
+        responses: {
+            /** @description The subscription, signed in or not. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Subscription"];
+                };
+            };
+            /** @description code_refused: the code was not taken, and nothing reached the vendor: paste it again. invalid_request: the envelope is not one. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description key_reach_limited: the key is held to some sandboxes or templates, and subscriptions are the whole account's. key_action_forbidden: the key may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description no_sign_in: no Claude sign-in is under way. unknown_key: the envelope is sealed to a key not published now. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -26698,7 +27098,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description tailscale_not_connected: the account has no Tailscale OAuth client connected. tailnet_unavailable: the server the sandbox is on cannot run a node yet. tailnet_refused: the server did not take the node, and says why, as a tag the OAuth client does not own. invalid_state: the sandbox is neither running nor stopped. sandbox_archived: its machine is kept in storage; start it first. Nothing was changed. */
+            /** @description tailscale_not_connected: the account has no Tailscale OAuth client connected. tailnet_unavailable: the server the sandbox is on cannot run a node yet. tailnet_refused: the server did not take the node, and says why, as a tag the OAuth client does not own; a node the sandbox had before is put back within a minute. invalid_state: the sandbox is neither running nor stopped. sandbox_archived: its machine is kept in storage; start it first. Nothing was changed. */
             409: {
                 headers: {
                     [name: string]: unknown;
