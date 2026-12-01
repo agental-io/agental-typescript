@@ -37,11 +37,21 @@ export interface SecretToSeal {
   hosts: string[];
   /** The organization's id; a box uses the value only in that organization's sandboxes. */
   org: string;
-  /** The secret's name; a box uses the value only as the variable of that name. */
+  /** The secret's name; a box uses the value only under that name: for a variable, the variable its commands see. */
   name: string;
+  /**
+   * What the value is for, sealed with it: a box uses it for that alone. "variable", the default,
+   * is a sandbox's variable put in on its hosts; "tailscale-oauth" an organization's Tailscale OAuth
+   * client secret, which a box mints node keys with and never puts in a sandbox's request.
+   */
+  purpose?: SealedPurpose;
   /** When it was sealed, ISO 8601. Default now. */
   sealedAt?: string;
 }
+
+/** The uses a value can be sealed for. */
+export const SEALED_PURPOSES = ["variable", "tailscale-oauth"] as const;
+export type SealedPurpose = (typeof SEALED_PURPOSES)[number];
 
 /** A sealed value. Only `kid` and `suite` say anything in the clear. */
 export interface SealedEnvelope {
@@ -147,7 +157,14 @@ async function sealWith(key: SealingKey, secret: SecretToSeal, ephemeral: Crypto
   const sharedSecret = await kemSharedSecret(dh, enc, fromBase64url(key.publicKey));
   const { aeadKey, baseNonce } = await keySchedule(sharedSecret, utf8(INFO));
   const plaintext = utf8(
-    JSON.stringify({ value: secret.value, hosts: secret.hosts, org: secret.org, name: secret.name, sealedAt: secret.sealedAt ?? new Date().toISOString() }),
+    JSON.stringify({
+      value: secret.value,
+      hosts: secret.hosts,
+      org: secret.org,
+      name: secret.name,
+      purpose: secret.purpose ?? "variable",
+      sealedAt: secret.sealedAt ?? new Date().toISOString(),
+    }),
   );
   const aes = await subtle().importKey("raw", aeadKey, { name: "AES-GCM" }, false, ["encrypt"]);
   const ct = new Uint8Array(
@@ -161,6 +178,9 @@ function checkSecret(key: SealingKey, secret: SecretToSeal): void {
     throw new SealingError(`sealing key ${key.kid} holds ${key.owner}'s secrets, not ${secret.org}'s`);
   }
   if (!secret.org || !secret.name) throw new SealingError("a secret needs its organization and its name");
+  if (secret.purpose !== undefined && !(SEALED_PURPOSES as readonly string[]).includes(secret.purpose)) {
+    throw new SealingError(`a secret is sealed for one of ${SEALED_PURPOSES.join(", ")}, not ${String(secret.purpose)}`);
+  }
   if (secret.org.includes("\u0000") || secret.name.includes("\u0000")) throw new SealingError("an organization or a name cannot hold a NUL");
   if (!Array.isArray(secret.hosts) || secret.hosts.length === 0) throw new SealingError("a secret needs at least one host it may be sent to");
   if (secret.hosts.some((host) => typeof host !== "string" || host === "")) throw new SealingError("a host cannot be empty");

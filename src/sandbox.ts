@@ -1146,6 +1146,11 @@ export class Sandbox {
     return this.info.pendingSize ?? null;
   }
 
+  /** The IPv4 address its connections to the internet leave from, as last read while it ran: null when it is not running or that is not known. */
+  get egressAddress(): string | null {
+    return this.info.egressAddress ?? null;
+  }
+
   /** As it was last read: running, stopped, or on its way to one of them. */
   get status(): SandboxInfo["status"] {
     return this.info.status;

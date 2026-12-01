@@ -56,6 +56,7 @@ function sandbox(changes: Partial<SandboxInfo> = {}): SandboxInfo {
     status: "running",
     hostId: null,
     activity: null,
+    egressAddress: null,
     vmIsolation: true,
     resources: { vcpu: 1, memoryMb: 2048, diskGb: 10 },
     error: null,

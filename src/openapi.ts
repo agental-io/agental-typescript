@@ -3690,6 +3690,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/integrations/tailscale": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Whether the account's Tailscale OAuth client is connected, and which: never its secret. */
+        get: operations["getTailscaleIntegration"];
+        /** @description Connects the account's Tailscale OAuth client, or replaces it: its id, and its secret sealed with the purpose "tailscale-oauth". The client needs the scope to write auth keys, and owns the tags its sandboxes' nodes are to have. agental's servers mint each node a single-use key with it; nothing in a sandbox ever sees it. */
+        put: operations["connectTailscale"];
+        post?: never;
+        /** @description Disconnects the account's Tailscale OAuth client: its id and sealed secret are forgotten, and no sandbox joins the tailnet from then on. */
+        delete: operations["disconnectTailscale"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/burst": {
         parameters: {
             query?: never;
@@ -4292,6 +4311,11 @@ export interface components {
                 }[];
             } | null;
             network: components["schemas"]["SandboxNetwork"];
+            /**
+             * @description The IPv4 address its connections to the internet leave from while it runs: its server's, or, for a sandbox on a server added for a burst of demand, the address of the server of its region it sends through, which stays the same when it is moved live. Its web traffic leaves from the provider's address instead when residential egress is on. As the API last read its server, every few seconds. Null when it is not running, on a server of your own, or the address is not known yet, as just after a move or a start while its connections wait for the server it sends through.
+             * @example 51.38.0.10
+             */
+            egressAddress: string | null;
             /** @description What it is doing, as last read: null when it is not running, not read yet, or where GET /v1/policy says metrics is false. */
             activity: {
                 /** @description low-cpu: for the last hour, observed with enough coverage, its CPU at its busiest stayed under the line (5% of its vCPUs unless the deployment sets another). A heuristic: an agent waiting on a model or a download is busy with almost no CPU, and nothing acts on it by itself. disk-full, memory-full: at or over the line (90%). agent-silent: the agent in its machine that runs commands, reads and writes files and serves the terminal has not answered for 15 seconds or more, so those fail until it does; it was stopped or killed from inside the sandbox, or the machine is hung. A restart of the sandbox starts it again. not-read: its server has not answered for 3 minutes, and none of the others is said. */
@@ -6578,7 +6602,7 @@ export interface components {
                  *       "exec"
                  *     ]
                  */
-                actions: ("sandbox.read" | "sandbox.create" | "sandbox.fork" | "sandbox.update" | "sandbox.auto-stop" | "sandbox.stop" | "sandbox.resume" | "sandbox.delete" | "sandbox.delete-own" | "exec" | "job.read" | "job.write" | "job.run" | "file.read" | "file.write" | "agent.prompt" | "ssh" | "desktop" | "host" | "network.write" | "secret.read" | "secret.write" | "email.read" | "email.send" | "email.manage" | "snapshot.read" | "snapshot.write" | "template.read" | "template.write" | "bucket.read" | "bucket.write" | "key.manage" | "account.read" | "account.admin" | "members.read" | "members.admin" | "*")[];
+                actions: ("sandbox.read" | "sandbox.create" | "sandbox.fork" | "sandbox.update" | "sandbox.auto-stop" | "sandbox.stop" | "sandbox.resume" | "sandbox.delete" | "sandbox.delete-own" | "exec" | "job.read" | "job.write" | "job.run" | "file.read" | "file.write" | "agent.prompt" | "ssh" | "desktop" | "host" | "network.write" | "secret.read" | "secret.write" | "tailscale.read" | "tailscale.write" | "email.read" | "email.send" | "email.manage" | "snapshot.read" | "snapshot.write" | "template.read" | "template.write" | "bucket.read" | "bucket.write" | "key.manage" | "account.read" | "account.admin" | "members.read" | "members.admin" | "*")[];
                 /** @description The sandboxes the key is limited to, together with templateIds. Empty, with templateIds also empty and madeOnly false, means every sandbox of the account. */
                 sandboxIds: string[];
                 /** @description True for a key that can reach only the sandboxes it created and their snapshots. */
@@ -6927,6 +6951,12 @@ export interface components {
                 templates: string[];
                 sandboxes: string[];
             };
+            /** @description The running sandboxes that use it whose server did not open it, as each server said at the API's last look (once a minute), and why: they send its stand-in as it is. Empty when every one opened it, and until the API's first look after it starts. Never a value. */
+            refused: {
+                sandboxId: string;
+                /** @description no_key: the box holds no key yet (after a restart, until another box gives it). other_key: it is sealed to a key the box does not hold. not_opened: it does not open for this organization, name and purpose. no_host: its hosts and the sandbox's have none in common. bad_value: the value is under 8 characters or holds its stand-in. unnamed: the table did not name it as a sealed secret. */
+                why: string;
+            }[];
             createdAt: string;
             updatedAt: string;
         };
@@ -7085,7 +7115,7 @@ export interface components {
              *       "exec"
              *     ]
              */
-            actions: ("sandbox.read" | "sandbox.create" | "sandbox.fork" | "sandbox.update" | "sandbox.auto-stop" | "sandbox.stop" | "sandbox.resume" | "sandbox.delete" | "sandbox.delete-own" | "exec" | "job.read" | "job.write" | "job.run" | "file.read" | "file.write" | "agent.prompt" | "ssh" | "desktop" | "host" | "network.write" | "secret.read" | "secret.write" | "email.read" | "email.send" | "email.manage" | "snapshot.read" | "snapshot.write" | "template.read" | "template.write" | "bucket.read" | "bucket.write" | "key.manage" | "account.read" | "account.admin" | "members.read" | "members.admin" | "*")[];
+            actions: ("sandbox.read" | "sandbox.create" | "sandbox.fork" | "sandbox.update" | "sandbox.auto-stop" | "sandbox.stop" | "sandbox.resume" | "sandbox.delete" | "sandbox.delete-own" | "exec" | "job.read" | "job.write" | "job.run" | "file.read" | "file.write" | "agent.prompt" | "ssh" | "desktop" | "host" | "network.write" | "secret.read" | "secret.write" | "tailscale.read" | "tailscale.write" | "email.read" | "email.send" | "email.manage" | "snapshot.read" | "snapshot.write" | "template.read" | "template.write" | "bucket.read" | "bucket.write" | "key.manage" | "account.read" | "account.admin" | "members.read" | "members.admin" | "*")[];
             /** @description The sandboxes the key is limited to, together with templateIds. Empty, with templateIds also empty and madeOnly false, means every sandbox of the account. */
             sandboxIds: string[];
             /** @description True for a key that can reach only the sandboxes it created and their snapshots. */
@@ -7127,7 +7157,7 @@ export interface components {
              *       "email.send"
              *     ]
              */
-            actions?: ("sandbox.read" | "sandbox.create" | "sandbox.fork" | "sandbox.update" | "sandbox.auto-stop" | "sandbox.stop" | "sandbox.resume" | "sandbox.delete" | "sandbox.delete-own" | "exec" | "job.read" | "job.write" | "job.run" | "file.read" | "file.write" | "agent.prompt" | "ssh" | "desktop" | "host" | "network.write" | "secret.read" | "secret.write" | "email.read" | "email.send" | "email.manage" | "snapshot.read" | "snapshot.write" | "template.read" | "template.write" | "bucket.read" | "bucket.write" | "key.manage" | "account.read" | "account.admin" | "members.read" | "members.admin" | "*")[];
+            actions?: ("sandbox.read" | "sandbox.create" | "sandbox.fork" | "sandbox.update" | "sandbox.auto-stop" | "sandbox.stop" | "sandbox.resume" | "sandbox.delete" | "sandbox.delete-own" | "exec" | "job.read" | "job.write" | "job.run" | "file.read" | "file.write" | "agent.prompt" | "ssh" | "desktop" | "host" | "network.write" | "secret.read" | "secret.write" | "tailscale.read" | "tailscale.write" | "email.read" | "email.send" | "email.manage" | "snapshot.read" | "snapshot.write" | "template.read" | "template.write" | "bucket.read" | "bucket.write" | "key.manage" | "account.read" | "account.admin" | "members.read" | "members.admin" | "*")[];
             /** @description Limits the key to these sandboxes, and the ones it creates. With templateIds, the key reaches only the sandboxes on those templates, so each sandbox here must be on one of them (400 sandbox_off_templates otherwise), and one moved to another template since leaves its reach. Every other sandbox, snapshot and route of the account returns 404 to it. */
             sandboxIds?: string[];
             /**
@@ -8265,6 +8295,29 @@ export interface components {
              * @example 7
              */
             keepDays?: number;
+        };
+        /** @description The account's Tailscale OAuth client: never its secret, which the API cannot read. */
+        TailscaleIntegration: {
+            /** @description Whether an OAuth client is connected: sandboxes may join the tailnet only then. */
+            connected: boolean;
+            /**
+             * @description The OAuth client's id. Null when none is connected.
+             * @example kAbCdEf2CNTRL
+             */
+            clientId: string | null;
+            /** @description The ids of the keys its secret is sealed to. */
+            sealedTo: string[];
+            connectedAt: string | null;
+            updatedAt: string | null;
+        };
+        TailscaleConnectInput: {
+            /**
+             * @description The OAuth client's id, from Tailscale's admin console (Settings, Trust credentials).
+             * @example kAbCdEf2CNTRL
+             */
+            clientId: string;
+            /** @description The client's secret, sealed to the key GET /v1/secrets/key publishes, by the CLI or the console, never plain: for the organization GET /v1/me names as activeOrganizationId, with the name "TAILSCALE_OAUTH", the purpose "tailscale-oauth" and the one host api.tailscale.com. The API cannot open it to check: one sealed otherwise is kept, and no node's key is minted with it. Only agental's servers open it, and only to mint one sandbox's single-use key; it is never given to a sandbox. */
+            clientSecret: components["schemas"]["SealedEnvelope"] | components["schemas"]["SealedEnvelope"][];
         };
         Burst: {
             /** @description Whether the account is held to its plan: a start past the running count is refused, and one past the free starts costs a fee. False: what it starts is only measured. */
@@ -25994,6 +26047,149 @@ export interface operations {
             };
             /** @description claude_unavailable: this deployment does not support Claude Managed Agents. GET /v1/policy reports it as managedAgents. */
             501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getTailscaleIntegration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The integration. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TailscaleIntegration"];
+                };
+            };
+            /** @description unauthorized: no API key, or one that is not valid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description key_reach_limited: the key is held to some sandboxes or templates, and the integration is the whole account's. key_action_forbidden: the key may not do this. role_required: only a team's owner connects or disconnects it. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    connectTailscale: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TailscaleConnectInput"];
+            };
+        };
+        responses: {
+            /** @description The integration as it is kept. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TailscaleIntegration"];
+                };
+            };
+            /** @description invalid_request: the client's id or the envelope is not one the API takes, or the secret is plain. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description unauthorized: no API key, or one that is not valid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description key_reach_limited: the key is held to some sandboxes or templates, and the integration is the whole account's. key_action_forbidden: the key may not do this. role_required: only a team's owner connects or disconnects it. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description unknown_key: the secret is sealed to no key GET /v1/secrets/key publishes now. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    disconnectTailscale: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Disconnected. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description unauthorized: no API key, or one that is not valid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description key_reach_limited: the key is held to some sandboxes or templates, and the integration is the whole account's. key_action_forbidden: the key may not do this. role_required: only a team's owner connects or disconnects it. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_found: no Tailscale OAuth client is connected. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

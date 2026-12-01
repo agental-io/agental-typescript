@@ -70,3 +70,15 @@ test("a value with a broken character, an empty host or a key that is not base64
   // A root that is not a key is passed over, not thrown on.
   await seal(key, secret, ["not-a-key", ...roots]);
 });
+
+test("a value is sealed as a variable unless told otherwise, and never for an unknown purpose", async () => {
+  const c = vectors.sealed[0]!;
+  assert.equal(c.secret.purpose, "variable");
+  const { purpose: _named, ...unnamed } = c.secret;
+  void _named;
+  assert.deepEqual(await sealWithEphemeralForTests(vectors.keys[c.sealingKey]!, unnamed, c.ephemeral.privateKey, c.ephemeral.publicKey), c.envelope);
+  await assert.rejects(
+    sealWithEphemeralForTests(vectors.keys[c.sealingKey]!, { ...c.secret, purpose: "shell" as never }, c.ephemeral.privateKey, c.ephemeral.publicKey),
+    SealingError,
+  );
+});
