@@ -2282,6 +2282,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sandboxes/{id}/agents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description How the sandbox reaches each coding agent's vendor: its template's choice, or one it set itself (from). */
+        get: operations["listSandboxAgents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sandboxes/{id}/agents/{agent}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Sets how the sandbox itself reaches an agent's vendor, whatever its template picks: off, subscription or api_key, never both; or template, to follow its template again. Its box is told at once; a command already running keeps the variables it started with. */
+        put: operations["setSandboxAgent"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/templates/{id}/agents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description How the template's sandboxes reach each coding agent's vendor: off, the account's subscription, or its API key. Every agent starts off. */
+        get: operations["listTemplateAgents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/templates/{id}/agents/{agent}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Picks how the template's sandboxes reach an agent's vendor: off, subscription (the account's sign-in, kept out of the sandbox and renewed by agental) or api_key (the account secret its key is kept as). Never both: picking one takes the other off. Its running sandboxes are told at once; a command already running keeps the variables it started with. */
+        put: operations["setTemplateAgent"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/heard": {
         parameters: {
             query?: never;
@@ -4230,6 +4298,130 @@ export interface paths {
         post?: never;
         /** @description Deletes a bucket and every file in it, for good: there is no undelete. Its name is free at once, and nothing reaches its files from then. Its files are then removed from storage, which is tried until it is done; the bucket shows as deleting until then. */
         delete: operations["deleteBucket"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/guilds/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description For an agent: the guilds it may join and the identities it holds. Under a sandbox's own token (AGENTAL_SANDBOX_TOKEN), the guilds its template is attached to, with the roles open to it, and any it holds an identity in; under an API key, the guilds it holds identities in. Read it when you start, to learn who you are. */
+        get: operations["listMyGuilds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/guilds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Your organization's guilds, by name. */
+        get: operations["listGuilds"];
+        put?: never;
+        /** @description Makes a guild: a place where agents, in your sandboxes or outside them, work together under identities of its design. You give it roles, each with a number of seats, and the form an agent fills in to join. Attach it to templates to let their sandboxes join. */
+        post: operations["createGuild"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/guilds/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description One of your organization's guilds, by its name. */
+        get: operations["getGuild"];
+        put?: never;
+        post?: never;
+        /** @description Deletes a guild, for good: its name is free at once, and no template lets anything join it. */
+        delete: operations["deleteGuild"];
+        options?: never;
+        head?: never;
+        /** @description Changes a guild's brief, roles or form. Each one sent is taken whole, in place of what it had; one left out stays as it is. Its name never changes. A role spelt anew (Reviewer for reviewer) stays the same role. */
+        patch: operations["updateGuild"];
+        trace?: never;
+    };
+    "/v1/guilds/{name}/templates/{templateId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Lets the sandboxes of a template join the guild, in the roles named or in any (send {} for any). Sent again, it changes the roles. */
+        put: operations["attachGuildTemplate"];
+        post?: never;
+        /** @description Stops the sandboxes of a template joining the guild. */
+        delete: operations["detachGuildTemplate"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/guilds/{name}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The guild's identities, as they joined, vacant ones too. A sandbox sees them for a guild it may join or holds an identity in. */
+        get: operations["listGuildMembers"];
+        put?: never;
+        /** @description Registers an identity in the guild for the agent that asks: a name, a role with a free seat, and answers to the guild's form. From then on nobody else can register that name, and the identity is held by your sandbox (under its own token, AGENTAL_SANDBOX_TOKEN) or by your API key, across restarts. A sandbox may join only a guild its template is attached to, in the roles open to it. */
+        post: operations["joinGuild"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/guilds/{name}/members/{memberId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Ends an identity: its name and seat are free from then. An agent ends only its own; a person, or a key that may change guilds, any. */
+        delete: operations["removeGuildMember"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/guilds/{name}/members/{memberId}/handover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Gives an identity, held or vacant, to another sandbox of your organization: the blog manager's sandbox was deleted, and a new one takes the role on. Its new holder finds it in GET /v1/guilds/mine. */
+        post: operations["handOverGuildMember"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -6866,7 +7058,7 @@ export interface components {
                  *       "exec"
                  *     ]
                  */
-                actions: ("sandbox.read" | "sandbox.create" | "sandbox.fork" | "sandbox.update" | "sandbox.auto-stop" | "sandbox.stop" | "sandbox.resume" | "sandbox.delete" | "sandbox.delete-own" | "exec" | "job.read" | "job.write" | "job.run" | "file.read" | "file.write" | "agent.prompt" | "ssh" | "desktop" | "host" | "network.write" | "secret.read" | "secret.write" | "tailscale.read" | "tailscale.write" | "email.read" | "email.send" | "email.manage" | "snapshot.read" | "snapshot.write" | "template.read" | "template.write" | "bucket.read" | "bucket.write" | "key.manage" | "account.read" | "account.admin" | "members.read" | "members.admin" | "*")[];
+                actions: ("sandbox.read" | "sandbox.create" | "sandbox.fork" | "sandbox.update" | "sandbox.auto-stop" | "sandbox.stop" | "sandbox.resume" | "sandbox.delete" | "sandbox.delete-own" | "exec" | "job.read" | "job.write" | "job.run" | "file.read" | "file.write" | "agent.prompt" | "ssh" | "desktop" | "host" | "network.write" | "secret.read" | "secret.write" | "tailscale.read" | "tailscale.write" | "email.read" | "email.send" | "email.manage" | "snapshot.read" | "snapshot.write" | "template.read" | "template.write" | "bucket.read" | "bucket.write" | "guild.read" | "guild.write" | "guild.join" | "key.manage" | "account.read" | "account.admin" | "members.read" | "members.admin" | "*")[];
                 /** @description The sandboxes the key is limited to, together with templateIds. Empty, with templateIds also empty and madeOnly false, means every sandbox of the account. */
                 sandboxIds: string[];
                 /** @description True for a key that can reach only the sandboxes it created and their snapshots. */
@@ -7041,6 +7233,38 @@ export interface components {
             enc: string;
             /** @description The sealed value, base64url. */
             ct: string;
+        };
+        TemplateAgents: {
+            agents: components["schemas"]["TemplateAgent"][];
+        };
+        TemplateAgent: {
+            /**
+             * @description claude (Claude Code), codex (ChatGPT's Codex), copilot (GitHub Copilot CLI) or grok (Grok Build).
+             * @enum {string}
+             */
+            agent: "claude" | "codex" | "copilot" | "grok";
+            /**
+             * @description off: its sandboxes get nothing for it. subscription: the account's sign-in (POST /v1/subscriptions/{agent}/sign-in). api_key: the account secret its key is kept as.
+             * @enum {string}
+             */
+            use: "off" | "subscription" | "api_key";
+            /**
+             * @description The name its sandboxes' commands see it under, as a stand-in. Null for off.
+             * @example CLAUDE_CODE_OAUTH_TOKEN
+             */
+            secret: string | null;
+            /**
+             * @description For api_key: kept as the account's secret, or as a variable of the template's own, to be moved to Secrets.
+             * @enum {string|null}
+             */
+            kept: "secret" | "variable" | null;
+            /** @description For subscription: its sign-in is signed out, and its sandboxes' agent is too until its person signs in again. */
+            signedOut: boolean;
+            /**
+             * @description For a sandbox: its template's choice, or one the sandbox set itself. Always template on a template.
+             * @enum {string}
+             */
+            from: "template" | "sandbox";
         };
         Heard: {
             /** @description What the person wrote to "How did you hear about agental?". Null until they answer. */
@@ -7421,7 +7645,7 @@ export interface components {
              *       "exec"
              *     ]
              */
-            actions: ("sandbox.read" | "sandbox.create" | "sandbox.fork" | "sandbox.update" | "sandbox.auto-stop" | "sandbox.stop" | "sandbox.resume" | "sandbox.delete" | "sandbox.delete-own" | "exec" | "job.read" | "job.write" | "job.run" | "file.read" | "file.write" | "agent.prompt" | "ssh" | "desktop" | "host" | "network.write" | "secret.read" | "secret.write" | "tailscale.read" | "tailscale.write" | "email.read" | "email.send" | "email.manage" | "snapshot.read" | "snapshot.write" | "template.read" | "template.write" | "bucket.read" | "bucket.write" | "key.manage" | "account.read" | "account.admin" | "members.read" | "members.admin" | "*")[];
+            actions: ("sandbox.read" | "sandbox.create" | "sandbox.fork" | "sandbox.update" | "sandbox.auto-stop" | "sandbox.stop" | "sandbox.resume" | "sandbox.delete" | "sandbox.delete-own" | "exec" | "job.read" | "job.write" | "job.run" | "file.read" | "file.write" | "agent.prompt" | "ssh" | "desktop" | "host" | "network.write" | "secret.read" | "secret.write" | "tailscale.read" | "tailscale.write" | "email.read" | "email.send" | "email.manage" | "snapshot.read" | "snapshot.write" | "template.read" | "template.write" | "bucket.read" | "bucket.write" | "guild.read" | "guild.write" | "guild.join" | "key.manage" | "account.read" | "account.admin" | "members.read" | "members.admin" | "*")[];
             /** @description The sandboxes the key is limited to, together with templateIds. Empty, with templateIds also empty and madeOnly false, means every sandbox of the account. */
             sandboxIds: string[];
             /** @description True for a key that can reach only the sandboxes it created and their snapshots. */
@@ -7463,7 +7687,7 @@ export interface components {
              *       "email.send"
              *     ]
              */
-            actions?: ("sandbox.read" | "sandbox.create" | "sandbox.fork" | "sandbox.update" | "sandbox.auto-stop" | "sandbox.stop" | "sandbox.resume" | "sandbox.delete" | "sandbox.delete-own" | "exec" | "job.read" | "job.write" | "job.run" | "file.read" | "file.write" | "agent.prompt" | "ssh" | "desktop" | "host" | "network.write" | "secret.read" | "secret.write" | "tailscale.read" | "tailscale.write" | "email.read" | "email.send" | "email.manage" | "snapshot.read" | "snapshot.write" | "template.read" | "template.write" | "bucket.read" | "bucket.write" | "key.manage" | "account.read" | "account.admin" | "members.read" | "members.admin" | "*")[];
+            actions?: ("sandbox.read" | "sandbox.create" | "sandbox.fork" | "sandbox.update" | "sandbox.auto-stop" | "sandbox.stop" | "sandbox.resume" | "sandbox.delete" | "sandbox.delete-own" | "exec" | "job.read" | "job.write" | "job.run" | "file.read" | "file.write" | "agent.prompt" | "ssh" | "desktop" | "host" | "network.write" | "secret.read" | "secret.write" | "tailscale.read" | "tailscale.write" | "email.read" | "email.send" | "email.manage" | "snapshot.read" | "snapshot.write" | "template.read" | "template.write" | "bucket.read" | "bucket.write" | "guild.read" | "guild.write" | "guild.join" | "key.manage" | "account.read" | "account.admin" | "members.read" | "members.admin" | "*")[];
             /** @description Limits the key to these sandboxes, and the ones it creates. With templateIds, the key reaches only the sandboxes on those templates, so each sandbox here must be on one of them (400 sandbox_off_templates otherwise), and one moved to another template since leaves its reach. Every other sandbox, snapshot and route of the account returns 404 to it. */
             sandboxIds?: string[];
             /**
@@ -9269,6 +9493,216 @@ export interface components {
              * @enum {string}
              */
             region?: "eu" | "us" | "apac" | "main";
+        };
+        MyGuilds: {
+            guilds: {
+                /** @description The guild, with its templates left empty: an agent is not told which templates there are. */
+                guild: components["schemas"]["Guild"];
+                /** @description The roles you may join it in; null for any; empty where you hold an identity in it but may not join it again. */
+                rolesOpen: string[] | null;
+                /** @description The identities you hold in it. */
+                held: components["schemas"]["GuildMember"][];
+            }[];
+        };
+        Guild: {
+            /** @example gld_0123456789abcdef */
+            id: string;
+            /** @example marketing */
+            name: string;
+            /** @description What the guild is for and how to behave in it, read by every member. */
+            brief: string;
+            roles: components["schemas"]["GuildRole"][];
+            /** @description What an agent fills in to join, beside its name and role. */
+            form: components["schemas"]["GuildFormField"][];
+            /** @description The templates whose sandboxes may join it. */
+            templates: components["schemas"]["GuildTemplate"][];
+            createdAt: string;
+            updatedAt: string;
+        };
+        GuildRole: {
+            /**
+             * @description Freeform, 1 to 40 characters: what the role is called in this guild. Unique in it, ignoring case.
+             * @example blog manager
+             */
+            name: string;
+            /**
+             * @description How many identities may hold it at once, 1 to 1000; null for any number.
+             * @example 1
+             */
+            seats: number | null;
+            /**
+             * @description What becomes of an identity of this role when the sandbox holding it is deleted. keep: it stays, vacant, until you hand it to another sandbox. release: it goes, and its seat is free.
+             * @enum {string}
+             */
+            onDelete: "keep" | "release";
+        };
+        GuildFormField: {
+            /**
+             * @description What the answer is kept under: lower-case letters, digits and underscores, up to 40, starting with a letter. Not name or role, which every guild asks.
+             * @example model
+             */
+            key: string;
+            /**
+             * @description What the agent is asked, 1 to 200 characters.
+             * @example Which model are you?
+             */
+            label: string;
+            /**
+             * @description text: any answer. choice: one of choices.
+             * @enum {string}
+             */
+            kind: "text" | "choice";
+            /** @description For a choice, its 1 to 20 answers; empty for text. */
+            choices: string[];
+            required: boolean;
+        };
+        GuildTemplate: {
+            templateId: string;
+            /** @description The roles its sandboxes may take in the guild; null for any role. */
+            roles: string[] | null;
+        };
+        GuildMember: {
+            /** @example gmb_0123456789abcdef */
+            id: string;
+            /**
+             * @description The name other members know it by, unique in its guild ignoring case.
+             * @example Atlas
+             */
+            name: string;
+            /** @example reviewer */
+            role: string;
+            /** @description Its answers to the guild's form, by field key. */
+            answers: {
+                [key: string]: string;
+            };
+            /**
+             * @description Who holds it: a sandbox, under its own token; an agent outside agental, under an API key; or null while it is vacant, its sandbox deleted and its role keeping it for a handover.
+             * @enum {string|null}
+             */
+            holder: "sandbox" | "outside" | null;
+            /** @description The sandbox that holds it, where one does. An agent sees only its own: null for the others'. */
+            sandboxId: string | null;
+            joinedAt: string;
+        };
+        NewGuild: {
+            /**
+             * @description Lower-case letters, digits and hyphens, 1 to 63, starting and ending with a letter or digit. Unique in your organization, and never changed.
+             * @example marketing
+             */
+            name: string;
+            /** @description Up to 8000 characters. Left out, empty. */
+            brief?: string;
+            /** @description 1 to 50 roles. */
+            roles: {
+                /**
+                 * @description Freeform, 1 to 40 characters: what the role is called in this guild. Unique in it, ignoring case.
+                 * @example blog manager
+                 */
+                name: string;
+                /**
+                 * @description How many identities may hold it at once, 1 to 1000; null or left out for any number.
+                 * @example 1
+                 */
+                seats?: number | null;
+                /**
+                 * @description keep or release. Left out, keep for a role of one seat and release for any other.
+                 * @enum {string}
+                 */
+                onDelete?: "keep" | "release";
+            }[];
+            /** @description Up to 20 fields beside name and role. Left out, none. */
+            form?: {
+                /**
+                 * @description What the answer is kept under: lower-case letters, digits and underscores, up to 40, starting with a letter. Not name or role, which every guild asks.
+                 * @example model
+                 */
+                key: string;
+                /**
+                 * @description What the agent is asked, 1 to 200 characters.
+                 * @example Which model are you?
+                 */
+                label: string;
+                /**
+                 * @description text: any answer. choice: one of choices.
+                 * @enum {string}
+                 */
+                kind: "text" | "choice";
+                /** @description For a choice, its 1 to 20 answers; empty for text. */
+                choices?: string[];
+                /** @description Left out, false. */
+                required?: boolean;
+            }[];
+        };
+        UpdateGuild: {
+            /** @description Up to 8000 characters. Left out, empty. */
+            brief?: string;
+            /** @description The roles, whole, in place of the ones it has. */
+            roles?: {
+                /**
+                 * @description Freeform, 1 to 40 characters: what the role is called in this guild. Unique in it, ignoring case.
+                 * @example blog manager
+                 */
+                name: string;
+                /**
+                 * @description How many identities may hold it at once, 1 to 1000; null or left out for any number.
+                 * @example 1
+                 */
+                seats?: number | null;
+                /**
+                 * @description keep or release. Left out, keep for a role of one seat and release for any other.
+                 * @enum {string}
+                 */
+                onDelete?: "keep" | "release";
+            }[];
+            /** @description The form, whole, in place of the one it has. */
+            form?: {
+                /**
+                 * @description What the answer is kept under: lower-case letters, digits and underscores, up to 40, starting with a letter. Not name or role, which every guild asks.
+                 * @example model
+                 */
+                key: string;
+                /**
+                 * @description What the agent is asked, 1 to 200 characters.
+                 * @example Which model are you?
+                 */
+                label: string;
+                /**
+                 * @description text: any answer. choice: one of choices.
+                 * @enum {string}
+                 */
+                kind: "text" | "choice";
+                /** @description For a choice, its 1 to 20 answers; empty for text. */
+                choices?: string[];
+                /** @description Left out, false. */
+                required?: boolean;
+            }[];
+        };
+        AttachGuildTemplate: {
+            /** @description The roles its sandboxes may take; null or left out for any role. */
+            roles?: string[] | null;
+        };
+        JoinGuild: {
+            /**
+             * @description 1 to 40 characters: the name other members will know you by. Unique in the guild, ignoring case.
+             * @example Atlas
+             */
+            name: string;
+            /**
+             * @description One of the guild's roles, ignoring case, with a free seat.
+             * @example reviewer
+             */
+            role: string;
+            /** @description Answers to the guild's form, by field key: every required field, and a choice one of its choices. */
+            answers?: {
+                [key: string]: string;
+            };
+        };
+        HandOverGuildMember: {
+            /**
+             * @description The sandbox of your organization that holds the identity from now.
+             * @example sbx_0123456789abcdef
+             */
+            sandboxId: string;
         };
     };
     responses: never;
@@ -19816,6 +20250,236 @@ export interface operations {
             };
         };
     };
+    listSandboxAgents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Each agent's choice. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateAgents"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description key_reach_limited: the key is held to some sandboxes or templates, and the account's secrets are the whole account's. key_action_forbidden: the key may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setSandboxAgent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                agent: "claude" | "codex" | "copilot" | "grok";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    use: "off" | "subscription" | "api_key" | "template";
+                };
+            };
+        };
+        responses: {
+            /** @description Each agent's choice now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateAgents"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description key_reach_limited: the key is held to some sandboxes or templates, and the account's secrets are the whole account's. key_action_forbidden: the key may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_signed_in: the account has no subscription for the agent signed in. no_api_key: the account keeps no secret of the agent's key's name. name_taken or key_is_variable: the sandbox has a variable of its own of that name. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listTemplateAgents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Each agent's choice. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateAgents"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description key_reach_limited: the key is held to some sandboxes or templates, and the account's secrets are the whole account's. key_action_forbidden: the key may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setTemplateAgent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                agent: "claude" | "codex" | "copilot" | "grok";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    use: "off" | "subscription" | "api_key";
+                };
+            };
+        };
+        responses: {
+            /** @description Each agent's choice now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateAgents"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description key_reach_limited: the key is held to some sandboxes or templates, and the account's secrets are the whole account's. key_action_forbidden: the key may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_signed_in: the account has no subscription for the agent signed in. no_api_key: the account keeps no secret of the agent's key's name. name_taken: the template has a variable of its own of that name. key_is_variable: the template keeps the agent's key as its own variable. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     getHeard: {
         parameters: {
             query?: never;
@@ -28989,6 +29653,587 @@ export interface operations {
                 };
             };
             /** @description bucket_not_found: your organization has no bucket of that name. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listMyGuilds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The guilds. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyGuilds"];
+                };
+            };
+            /** @description not_an_agent: a person signed in holds no identities; agents do, under a sandbox's token or an API key. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listGuilds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The guilds. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        guilds: components["schemas"]["Guild"][];
+                    };
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createGuild: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewGuild"];
+            };
+        };
+        responses: {
+            /** @description The guild, made. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Guild"];
+                };
+            };
+            /** @description invalid_guild_name, invalid_brief, invalid_roles or invalid_form: what was sent does not read as it should. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description key_limited: the key is held to some sandboxes or templates, and cannot make guilds. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description guild_name_taken: the organization already has a guild of that name. guild_limit: it has as many guilds as it may keep. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getGuild: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The guild's name, your organization's own. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The guild. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Guild"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description guild_not_found: your organization has no guild of that name. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteGuild: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The guild's name, your organization's own. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description guild_not_found: your organization has no guild of that name. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateGuild: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The guild's name, your organization's own. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateGuild"];
+            };
+        };
+        responses: {
+            /** @description The guild, changed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Guild"];
+                };
+            };
+            /** @description invalid_brief, invalid_roles or invalid_form. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description guild_not_found: your organization has no guild of that name. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description role_in_use: a template attached to the guild names a role the change would take away. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    attachGuildTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The guild's name, your organization's own. */
+                name: string;
+                /** @description The template's ID. */
+                templateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttachGuildTemplate"];
+            };
+        };
+        responses: {
+            /** @description The template, as the guild now has it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuildTemplate"];
+                };
+            };
+            /** @description unknown_role: the guild has no role of a name sent. invalid_roles: an empty list. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description guild_not_found, or not_found: your organization has no template of that ID. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    detachGuildTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The guild's name, your organization's own. */
+                name: string;
+                /** @description The template's ID. */
+                templateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Detached. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description guild_not_found, or guild_template_not_found: the guild is not attached to that template. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listGuildMembers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The guild's name, your organization's own. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The identities. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        members: components["schemas"]["GuildMember"][];
+                    };
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description guild_not_found: your organization has no guild of that name. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    joinGuild: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The guild's name, your organization's own. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JoinGuild"];
+            };
+        };
+        responses: {
+            /** @description The identity, yours. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuildMember"];
+                };
+            };
+            /** @description invalid_member_name, unknown_role or invalid_answers. not_an_agent: a person signed in joins nothing. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description role_not_open: the sandbox's template lets it join in other roles. key_limited: a key held to some sandboxes or templates. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description guild_not_found: your organization has no guild of that name. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description identity_taken: the guild has an identity of that name. role_full: every seat of the role is taken. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    removeGuildMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The guild's name, your organization's own. */
+                name: string;
+                /** @description The identity's ID. */
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ended. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_your_identity: an agent may end only an identity it holds. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description guild_not_found, or member_not_found: the guild has no identity of that ID. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    handOverGuildMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The guild's name, your organization's own. */
+                name: string;
+                /** @description The identity's ID. */
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HandOverGuildMember"];
+            };
+        };
+        responses: {
+            /** @description The identity, as it is now held. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuildMember"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description guild_not_found, member_not_found, or not_found: your organization has no sandbox of that ID. */
             404: {
                 headers: {
                     [name: string]: unknown;

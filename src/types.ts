@@ -53,6 +53,15 @@ export type Egress = Schemas["Egress"];
  * directions counted, and only ports 80 and 443 over TCP go through it.
  */
 export type EgressInput = Schemas["EgressInput"];
+/** The account's Tailscale OAuth client: never its secret. */
+export type TailscaleIntegration = Schemas["TailscaleIntegration"];
+/** A sandbox's node on the account's tailnet. */
+export type SandboxTailnet = Schemas["SandboxTailnet"];
+/** How a sandbox joins the account's tailnet: tags it joins with, and optionally routes, an exit node, a kept address and a name. */
+export type SandboxTailnetInput = Schemas["SandboxTailnetInput"];
+/** How each sandbox made on a template joins the account's tailnet. */
+export type TemplateTailnet = Schemas["TemplateTailnet"];
+export type TemplateTailnetInput = Schemas["TemplateTailnetInput"];
 /** Whether the account may send sandboxes out residential, what it still needs, and what it has spent and may spend this month. */
 export type EgressAccount = Schemas["EgressAccount"];
 export type Size = SandboxInfo["size"];

@@ -17,6 +17,8 @@ import type {
   TemplateStart,
   Egress,
   EgressInput,
+  TemplateTailnet,
+  TemplateTailnetInput,
 } from "./types.js";
 
 /**
@@ -287,6 +289,26 @@ export class Template {
    */
   async setEgress(egress: EgressInput): Promise<Egress> {
     return (await this.http.json<Egress>({ method: "PUT", path: `${this.path}/egress`, body: egress, replay: true })).body;
+  }
+
+  /** How a sandbox made from it joins the account's tailnet, unless its create says otherwise. */
+  async tailnet(): Promise<TemplateTailnet> {
+    return (await this.http.json<TemplateTailnet>({ method: "GET", path: `${this.path}/tailnet`, replay: true })).body;
+  }
+
+  /**
+   * Sets how each sandbox made from it from now on joins the account's tailnet, each as a node
+   * under its own name: { tags: ["tag:ci"] }, with acceptRoutes, exitNode and keepAddress as
+   * a sandbox's. Sandboxes already made keep theirs. It takes a key with network.write that
+   * reaches the whole account, and a connected client (client.tailscale).
+   */
+  async setTailnet(tailnet: TemplateTailnetInput): Promise<TemplateTailnet> {
+    return (await this.http.json<TemplateTailnet>({ method: "PUT", path: `${this.path}/tailnet`, body: tailnet, replay: true })).body;
+  }
+
+  /** Sandboxes made from it from now on join no tailnet, unless their create says. It takes a key with network.write that reaches the whole account. */
+  async removeTailnet(): Promise<void> {
+    await this.http.send({ method: "DELETE", path: `${this.path}/tailnet`, replay: true });
   }
 
   /** What a sandbox made from it is given for SSH as it is made: whether SSH is turned on, and the keys let in. */

@@ -35,6 +35,8 @@ import type {
   Snapshot,
   Egress,
   EgressInput,
+  SandboxTailnet,
+  SandboxTailnetInput,
   FileContents,
   FileWritten,
   FileLink,
@@ -149,6 +151,13 @@ export interface CreateOptions extends BurstOptions {
    * client.egress(). It takes a key with network.write. Only where policy() says residentialEgress.
    */
   egress?: EgressInput;
+  /**
+   * How it joins the account's tailnet, its node put on within a minute of its start:
+   * { tags: ["tag:ci"] }, with acceptRoutes, exitNode, keepAddress and name as joinTailnet()
+   * takes them. Left out, its template's; null, none whatever its template says. It takes a key
+   * with network.write that reaches the whole account, and a connected client (client.tailscale).
+   */
+  tailnet?: SandboxTailnetInput | null;
   /**
    * OpenSSH public key lines let in as root as it is made, on top of the keys its template
    * lets in. It turns nothing on: SSH is on as it is made only where its template says so,
@@ -1293,6 +1302,31 @@ export class Sandbox {
    */
   async setEgress(egress: EgressInput): Promise<Egress> {
     return (await this.http.json<Egress>({ method: "PUT", path: `${this.path}/egress`, body: egress, replay: true })).body;
+  }
+
+  /** Whether it is a node on the account's tailnet, and how it joined. */
+  async tailnet(): Promise<SandboxTailnet> {
+    return (await this.http.json<SandboxTailnet>({ method: "GET", path: `${this.path}/tailnet`, replay: true })).body;
+  }
+
+  /**
+   * Joins the account's tailnet as a node, or changes how, running or stopped: { tags:
+   * ["tag:ci"] }, and optionally acceptRoutes (subnet routes it takes, /8 or narrower), exitNode
+   * (a tailnet address its other traffic leaves through, not with residential egress),
+   * keepAddress (keep its tailnet address across stops and moves) and name (its own by default).
+   * agental's server mints the node a single-use key with the connected client; nothing in the
+   * sandbox sees it. It takes a key with network.write that reaches the whole account.
+   */
+  async joinTailnet(tailnet: SandboxTailnetInput): Promise<SandboxTailnet> {
+    return (await this.http.json<SandboxTailnet>({ method: "PUT", path: `${this.path}/tailnet`, body: tailnet, replay: true })).body;
+  }
+
+  /**
+   * Takes it off the tailnet: its node is deleted from the tailnet where the client may
+   * (devices:core), and joining again joins as a new node. It takes a key with network.write.
+   */
+  async leaveTailnet(): Promise<void> {
+    await this.http.send({ method: "DELETE", path: `${this.path}/tailnet`, replay: true });
   }
 
   /**

@@ -1,6 +1,6 @@
 import { AgentalError, ApiError } from "./errors.js";
 import type { Http } from "./http.js";
-import { ROOT_PUBLIC_KEYS, seal, verifySealingKey, type SealedEnvelope, type SealingKey } from "./sealed.js";
+import { ROOT_PUBLIC_KEYS, seal, verifySealingKey, type SealedEnvelope, type SealedPurpose, type SealingKey } from "./sealed.js";
 
 /** One of the account's secrets, as the API keeps it: never its value, which it cannot read. */
 export interface AccountSecret {
@@ -80,23 +80,32 @@ export class AccountSecrets {
 
   /** Seals the value to every key of agental's servers the API publishes, each checked against the root key first. */
   private async sealFor(name: string, value: string, hosts: string[]): Promise<SealedEnvelope[]> {
-    const { keys } = (await this.http.json<{ keys: SealingKey[] }>({ method: "GET", path: "/v1/secrets/key", replay: true })).body;
-    const mine = keys.filter((key) => key.owner === "agental");
-    if (mine.length === 0) {
-      throw new AgentalError("The API publishes no key of agental's servers yet, so nothing can be sealed.");
-    }
-    // The organization a value is sealed for is the API's word (docs/sealed-secrets.md, "Use without reading").
-    const org = String((await this.http.json<{ activeOrganizationId?: unknown }>({ method: "GET", path: "/v1/me", replay: true })).body.activeOrganizationId ?? "");
-    if (!org) {
-      throw new AgentalError("The API did not say which organization this key acts in, so nothing could be sealed for it.");
-    }
-    for (const key of mine) {
-      await verifySealingKey(key, this.roots);
-    }
-    return await Promise.all(mine.map((key) => seal(key, { value, hosts, org, name, purpose: "variable" }, this.roots)));
+    return await sealForAccount(this.http, this.roots, name, value, hosts, "variable");
   }
 
   private path(name: string): string {
     return `/v1/secrets/${encodeURIComponent(name)}`;
   }
+}
+
+/**
+ * Seals value for the account, here, to every key of agental's servers the API publishes, each
+ * checked against the root keys first: a variable, or the account's Tailscale OAuth client's
+ * secret, which a server opens for minting a node's key alone.
+ */
+export async function sealForAccount(http: Http, roots: readonly string[], name: string, value: string, hosts: string[], purpose: SealedPurpose): Promise<SealedEnvelope[]> {
+  const { keys } = (await http.json<{ keys: SealingKey[] }>({ method: "GET", path: "/v1/secrets/key", replay: true })).body;
+  const mine = keys.filter((key) => key.owner === "agental");
+  if (mine.length === 0) {
+    throw new AgentalError("The API publishes no key of agental's servers yet, so nothing can be sealed.");
+  }
+  // The organization a value is sealed for is the API's word (docs/sealed-secrets.md, "Use without reading").
+  const org = String((await http.json<{ activeOrganizationId?: unknown }>({ method: "GET", path: "/v1/me", replay: true })).body.activeOrganizationId ?? "");
+  if (!org) {
+    throw new AgentalError("The API did not say which organization this key acts in, so nothing could be sealed for it.");
+  }
+  for (const key of mine) {
+    await verifySealingKey(key, roots);
+  }
+  return await Promise.all(mine.map((key) => seal(key, { value, hosts, org, name, purpose }, roots)));
 }

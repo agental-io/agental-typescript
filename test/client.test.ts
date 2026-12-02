@@ -37,6 +37,7 @@ import {
   type Telemetry,
   type TelemetryTest,
   type Webhook,
+  Tailscale,
 } from "../src/index.js";
 import { VERSION } from "../src/version.js";
 
@@ -3064,4 +3065,64 @@ test("an account secret is listed, read, narrowed and deleted, and a template or
   assert.deepEqual([sent[5]?.method, sent[5]?.path], ["PUT", "/v1/templates/tpl_0000000000000002/secrets/GITHUB_TOKEN"]);
   await made.secrets.unuse("GITHUB_TOKEN");
   assert.deepEqual([sent[6]?.method, sent[6]?.path], ["DELETE", "/v1/templates/tpl_0000000000000002/secrets/GITHUB_TOKEN"]);
+});
+
+/** The account's Tailscale client of a scripted client, trusting the vectors' root key. */
+function tailscaleOf(agental: Agental): Tailscale {
+  return new Tailscale((agental as unknown as { http: ConstructorParameters<typeof Tailscale>[0] }).http, [sealedVectors.root.publicKey]);
+}
+
+test("Tailscale: the OAuth client's secret is sealed here to agental's keys and sent with its id, never in the clear; a sandbox and a template join and leave the tailnet", async () => {
+  const key = sealedVectors.keys.key!;
+  const connected = { connected: true, clientId: "kTest1CNTRL", sealedTo: [key.kid], connectedAt: "2026-12-02T00:00:00.000Z", updatedAt: "2026-12-02T00:00:00.000Z" };
+  const node = { on: true, name: "build", tags: ["tag:ci"], acceptRoutes: ["10.1.0.0/16"], exitNode: null, keepAddress: true, updatedAt: "2026-12-02T00:00:00.000Z" };
+  const { agental, sent } = scripted(
+    json(200, { keys: [key, { ...key, kid: "sk_theirs", owner: "organization" }] }),
+    json(200, { activeOrganizationId: "org_1" }),
+    json(200, connected),
+    json(200, connected),
+    new Response(null, { status: 204 }),
+    json(201, sandbox()),
+    json(200, node),
+    json(200, node),
+    new Response(null, { status: 204 }),
+    json(200, template()),
+    json(200, { on: true, tags: ["tag:ci"], acceptRoutes: [], exitNode: null, keepAddress: false, updatedAt: "2026-12-02T00:00:00.000Z" }),
+    new Response(null, { status: 204 }),
+  );
+  const tailscale = tailscaleOf(agental);
+  assert.deepEqual(await tailscale.connect("kTest1CNTRL", "tskey-client-kTest1CNTRL-averysecretvalue"), connected);
+  const put = sent[2]!;
+  assert.deepEqual([put.method, put.path], ["PUT", "/v1/integrations/tailscale"]);
+  const body = put.body as { clientId: string; clientSecret: Array<{ kid: string }> };
+  assert.deepEqual([body.clientId, body.clientSecret.map((one) => one.kid)], ["kTest1CNTRL", [key.kid]]);
+  assert.ok(!JSON.stringify(sent).includes("averysecretvalue"));
+  assert.equal((await tailscale.get()).clientId, "kTest1CNTRL");
+  await tailscale.disconnect();
+  assert.deepEqual([sent[4]?.method, sent[4]?.path], ["DELETE", "/v1/integrations/tailscale"]);
+
+  // A create joins; a sandbox joins, reads and leaves.
+  const made = await agental.sandboxes.create({ name: "build", tailnet: { tags: ["tag:ci"] } });
+  assert.deepEqual(sent[5]?.body, { name: "build", tailnet: { tags: ["tag:ci"] } });
+  assert.deepEqual(await made.joinTailnet({ tags: ["tag:ci"], acceptRoutes: ["10.1.0.0/16"], keepAddress: true }), node);
+  assert.deepEqual([sent[6]?.method, sent[6]?.path, sent[6]?.body], ["PUT", "/v1/sandboxes/sbx_0123456789abcdef/tailnet", { tags: ["tag:ci"], acceptRoutes: ["10.1.0.0/16"], keepAddress: true }]);
+  assert.equal((await made.tailnet()).on, true);
+  await made.leaveTailnet();
+  assert.deepEqual([sent[8]?.method, sent[8]?.path], ["DELETE", "/v1/sandboxes/sbx_0123456789abcdef/tailnet"]);
+
+  const tpl = await agental.templates.get("tpl_0000000000000002");
+  assert.equal((await tpl.setTailnet({ tags: ["tag:ci"] })).on, true);
+  assert.deepEqual([sent[10]?.method, sent[10]?.path, sent[10]?.body], ["PUT", "/v1/templates/tpl_0000000000000002/tailnet", { tags: ["tag:ci"] }]);
+  await tpl.removeTailnet();
+  assert.deepEqual([sent[11]?.method, sent[11]?.path], ["DELETE", "/v1/templates/tpl_0000000000000002/tailnet"]);
+  assert.equal(sent.length, 12);
+});
+
+test("Tailscale: a value that is not a client's secret, or a key not signed by a known root, sends nothing", async () => {
+  const key = sealedVectors.keys.key!;
+  const { agental, sent } = scripted(json(200, { keys: [key] }), json(200, { activeOrganizationId: "org_1" }));
+  await assert.rejects(tailscaleOf(agental).connect("kTest1CNTRL", "tskey-auth-notaclientsecret"), /not Tailscale OAuth client kTest1CNTRL's secret/);
+  await assert.rejects(tailscaleOf(agental).connect("kTest1CNTRL", "tskey-client-kOther1CNTRL-averysecretvalue"), /not Tailscale OAuth client kTest1CNTRL's secret/);
+  await assert.rejects(agental.tailscale.connect("kTest1CNTRL", "tskey-client-kTest1CNTRL-averysecretvalue"), (error) => error instanceof AgentalError && /not signed/.test(String(error)));
+  assert.ok(sent.every((request) => request.method === "GET"));
 });

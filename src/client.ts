@@ -1,5 +1,6 @@
 import { Http, sleep, type AgentalOptions } from "./http.js";
 import { AccountSecrets } from "./secrets.js";
+import { Tailscale } from "./tailscale.js";
 import { CREATE_TIMEOUT_MS, Email, iso, made, makeSandbox, Sandbox, type CreateOptions } from "./sandbox.js";
 import { Templates } from "./template.js";
 import type {
@@ -530,6 +531,7 @@ class Sandboxes {
       ...(options.network ? { network: options.network } : {}),
       ...(options.spot !== undefined ? { spot: options.spot } : {}),
       ...(options.egress ? { egress: options.egress } : {}),
+      ...(options.tailnet !== undefined ? { tailnet: options.tailnet } : {}),
       ...(options.sshKeys !== undefined ? { sshKeys: options.sshKeys } : {}),
       ...(options.tags !== undefined ? { tags: options.tags } : {}),
       ...(options.metadata !== undefined ? { metadata: options.metadata } : {}),
@@ -885,6 +887,8 @@ export class Agental {
   readonly apiKeys: ApiKeys;
   /** The account's secrets, sealed here before they are sent so that only agental's servers can open them: templates and sandboxes use them. */
   readonly secrets: AccountSecrets;
+  /** The account's Tailscale OAuth client, its secret sealed here: sandboxes join the account's tailnet with it. */
+  readonly tailscale: Tailscale;
   /** The organizations the key's person is in, and the members and invites of a team. */
   readonly organizations: Organizations;
   /** Actions on many sandboxes at once: a preview fixes the set, a bulk action acts on exactly it. */
@@ -904,6 +908,7 @@ export class Agental {
     this.templates = new Templates(this.http);
     this.apiKeys = new ApiKeys(this.http);
     this.secrets = new AccountSecrets(this.http);
+    this.tailscale = new Tailscale(this.http);
     this.organizations = new Organizations(this.http);
     this.bulkActions = new BulkActions(this.http);
     this.jobs = new Jobs(this.http);
