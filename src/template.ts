@@ -63,14 +63,13 @@ export class Secrets {
   }
 
   /**
-   * Sets a variable, and gives it as it is kept. With hosts it is kept out of the sandbox:
-   * its commands see a stand-in, and the proxy on the sandbox's server puts the value in
-   * place of the stand-in on HTTPS requests to those hosts, and nowhere else. Its stand-in
-   * stays the same when its value is replaced. Without hosts it is plain, and its commands
-   * read its value: one kept out that is set without hosts is plain from then on. A plain
-   * one may be empty: delete removes a variable. Hosts are names such as api.github.com, or
-   * *.example.com for every name under example.com, 1 to 10 of them, and only where
-   * policy() says hiddenVariables. They do not open the template's outbound rule.
+   * Sets a plain variable, which its commands read, and gives it as it is kept. A plain one
+   * may be empty: delete removes a variable. One kept out of the sandbox before that is set
+   * so is plain from then on.
+   *
+   * With hosts it is refused with ApiError value_not_sealed, and nothing is changed: it sent
+   * the value as it is. A value kept out of the sandbox is one of the account's secrets,
+   * sealed here before it is sent: agental.secrets.set(), then use() on this.
    */
   set(name: string, value: string, options: { hosts: string[] }): Promise<HiddenVariable>;
   set(name: string, value: string, options?: { hosts?: undefined }): Promise<PlainVariable>;

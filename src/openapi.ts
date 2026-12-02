@@ -2535,7 +2535,7 @@ export interface paths {
         };
         /** @description One of the template's variables: a plain one with its value, and one kept out of the sandbox with its hosts and its stand-in, never its value. */
         get: operations["getTemplateVariable"];
-        /** @description Sets one of the template's variables, which every command run in it has in its environment. With hosts, it is kept out of the sandbox: its commands see a stand-in, and the proxy on the sandbox's server puts the value in place of the stand-in in the headers and the address of HTTPS requests to those hosts, and nowhere else. The stand-in stays the same when the value is replaced. Without hosts it is plain, and its commands read its value. An empty value is kept as an empty value: DELETE removes one. Hosts do not open the template's outbound rule. A sandbox on the template takes the change when it next starts, or when POST /v1/templates/{id}/apply names it. */
+        /** @description Sets one of the template's variables, which every command run in it has in its environment and reads. An empty value is kept as an empty value: DELETE removes one. Sent with hosts it is refused with 400 value_not_sealed, and nothing is changed: a value kept out of the sandbox is one of the account's secrets, sealed before it is sent (POST /v1/secrets), which the template then uses (PUT …/secrets/{name}). A variable kept out before stays so until it is set again: set without hosts, it is plain from then on. A sandbox on the template takes the change when it next starts, or when POST /v1/templates/{id}/apply names it. */
         put: operations["setTemplateVariable"];
         post?: never;
         /** @description Removes one of the template's variables. A sandbox on the template takes the change when it next starts, or when POST /v1/templates/{id}/apply names it. */
@@ -2553,7 +2553,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** @description Narrows the hosts one of the template's kept-out variables is sent to, without sending its value again: each host has to be one it is sent to now, or under one of its wildcards. Its value and its stand-in stay as they are. A host it is not sent to now is refused with hosts_widened, since only someone who has the value may send it somewhere new: set it again with its value and hosts. A plain variable is refused with not_hidden: to keep one out, set it with its value and hosts. A sandbox on the template takes the change when it next starts, or when POST /v1/templates/{id}/apply names it. */
+        /** @description Narrows the hosts one of the template's kept-out variables is sent to, without sending its value again: each host has to be one it is sent to now, or under one of its wildcards. Its value and its stand-in stay as they are. A host it is not sent to now is refused with hosts_widened, since only someone who has the value may send it somewhere new: keep it as one of the account's secrets, sealed before it is sent (POST /v1/secrets). A plain variable is refused with not_hidden. A sandbox on the template takes the change when it next starts, or when POST /v1/templates/{id}/apply names it. */
         put: operations["setTemplateVariableHosts"];
         post?: never;
         delete?: never;
@@ -2766,7 +2766,7 @@ export interface paths {
         };
         /** @description One of the sandbox's variables: a plain one with its value, and one kept out of the sandbox with its hosts and its stand-in, never its value. */
         get: operations["getSandboxVariable"];
-        /** @description Sets one of the sandbox's variables, which every command run in it has in its environment. With hosts, it is kept out of the sandbox: its commands see a stand-in, and the proxy on the sandbox's server puts the value in place of the stand-in in the headers and the address of HTTPS requests to those hosts, and nowhere else. The stand-in stays the same when the value is replaced. Without hosts it is plain, and its commands read its value. An empty value is kept as an empty value: DELETE removes one. Hosts do not open the template's outbound rule. It is used from the sandbox's next command, without a restart. Where the sandbox's template names the same one, the sandbox's own is used. */
+        /** @description Sets one of the sandbox's variables, which every command run in it has in its environment and reads. An empty value is kept as an empty value: DELETE removes one. Sent with hosts it is refused with 400 value_not_sealed, and nothing is changed: a value kept out of the sandbox is one of the account's secrets, sealed before it is sent (POST /v1/secrets), which the sandbox then uses (PUT …/secrets/{name}). A variable kept out before stays so until it is set again: set without hosts, it is plain from then on. It is used from the sandbox's next command, without a restart. Where the sandbox's template names the same one, the sandbox's own is used. */
         put: operations["setSandboxVariable"];
         post?: never;
         /** @description Removes one of the sandbox's variables. It is used from the sandbox's next command, without a restart. Where the sandbox's template names the same one, the sandbox's own is used. */
@@ -2784,7 +2784,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** @description Narrows the hosts one of the sandbox's kept-out variables is sent to, without sending its value again: each host has to be one it is sent to now, or under one of its wildcards. Its value and its stand-in stay as they are. A host it is not sent to now is refused with hosts_widened, since only someone who has the value may send it somewhere new: set it again with its value and hosts. A plain variable is refused with not_hidden: to keep one out, set it with its value and hosts. It is used from the sandbox's next command, without a restart. Where the sandbox's template names the same one, the sandbox's own is used. */
+        /** @description Narrows the hosts one of the sandbox's kept-out variables is sent to, without sending its value again: each host has to be one it is sent to now, or under one of its wildcards. Its value and its stand-in stay as they are. A host it is not sent to now is refused with hosts_widened, since only someone who has the value may send it somewhere new: keep it as one of the account's secrets, sealed before it is sent (POST /v1/secrets). A plain variable is refused with not_hidden. It is used from the sandbox's next command, without a restart. Where the sandbox's template names the same one, the sandbox's own is used. */
         put: operations["setSandboxVariableHosts"];
         post?: never;
         delete?: never;
@@ -7313,7 +7313,7 @@ export interface components {
                  *       "exec"
                  *     ]
                  */
-                actions: ("sandbox.read" | "sandbox.create" | "sandbox.fork" | "sandbox.update" | "sandbox.auto-stop" | "sandbox.stop" | "sandbox.resume" | "sandbox.delete" | "sandbox.delete-own" | "exec" | "job.read" | "job.write" | "job.run" | "file.read" | "file.write" | "agent.prompt" | "ssh" | "desktop" | "host" | "network.write" | "secret.read" | "secret.write" | "tailscale.read" | "tailscale.write" | "email.read" | "email.send" | "email.manage" | "snapshot.read" | "snapshot.write" | "template.read" | "template.write" | "bucket.read" | "bucket.write" | "guild.read" | "guild.write" | "guild.join" | "key.manage" | "account.read" | "account.admin" | "members.read" | "members.admin" | "*")[];
+                actions: ("sandbox.read" | "sandbox.create" | "sandbox.fork" | "sandbox.update" | "sandbox.auto-stop" | "sandbox.stop" | "sandbox.resume" | "sandbox.delete" | "sandbox.delete-own" | "exec" | "job.read" | "job.write" | "job.run" | "file.read" | "file.write" | "agent.prompt" | "ssh" | "desktop" | "host" | "network.write" | "secret.read" | "secret.write" | "tailscale.read" | "tailscale.write" | "email.read" | "email.send" | "email.manage" | "snapshot.read" | "snapshot.write" | "template.read" | "template.write" | "bucket.read" | "bucket.write" | "image.read" | "image.build" | "image.delete" | "guild.read" | "guild.write" | "guild.join" | "key.manage" | "account.read" | "account.admin" | "members.read" | "members.admin" | "*")[];
                 /** @description The sandboxes the key is limited to, together with templateIds. Empty, with templateIds also empty and madeOnly false, means every sandbox of the account. */
                 sandboxIds: string[];
                 /** @description True for a key that can reach only the sandboxes it created and their snapshots. */
@@ -7900,7 +7900,7 @@ export interface components {
              *       "exec"
              *     ]
              */
-            actions: ("sandbox.read" | "sandbox.create" | "sandbox.fork" | "sandbox.update" | "sandbox.auto-stop" | "sandbox.stop" | "sandbox.resume" | "sandbox.delete" | "sandbox.delete-own" | "exec" | "job.read" | "job.write" | "job.run" | "file.read" | "file.write" | "agent.prompt" | "ssh" | "desktop" | "host" | "network.write" | "secret.read" | "secret.write" | "tailscale.read" | "tailscale.write" | "email.read" | "email.send" | "email.manage" | "snapshot.read" | "snapshot.write" | "template.read" | "template.write" | "bucket.read" | "bucket.write" | "guild.read" | "guild.write" | "guild.join" | "key.manage" | "account.read" | "account.admin" | "members.read" | "members.admin" | "*")[];
+            actions: ("sandbox.read" | "sandbox.create" | "sandbox.fork" | "sandbox.update" | "sandbox.auto-stop" | "sandbox.stop" | "sandbox.resume" | "sandbox.delete" | "sandbox.delete-own" | "exec" | "job.read" | "job.write" | "job.run" | "file.read" | "file.write" | "agent.prompt" | "ssh" | "desktop" | "host" | "network.write" | "secret.read" | "secret.write" | "tailscale.read" | "tailscale.write" | "email.read" | "email.send" | "email.manage" | "snapshot.read" | "snapshot.write" | "template.read" | "template.write" | "bucket.read" | "bucket.write" | "image.read" | "image.build" | "image.delete" | "guild.read" | "guild.write" | "guild.join" | "key.manage" | "account.read" | "account.admin" | "members.read" | "members.admin" | "*")[];
             /** @description The sandboxes the key is limited to, together with templateIds. Empty, with templateIds also empty and madeOnly false, means every sandbox of the account. */
             sandboxIds: string[];
             /** @description True for a key that can reach only the sandboxes it created and their snapshots. */
@@ -7930,7 +7930,7 @@ export interface components {
              */
             name: string;
             /**
-             * @description read-only: sandbox.read, file.read, snapshot.read, template.read and account.read (which includes members.read); no secrets and no mail. full-sandbox: sandbox.read, sandbox.auto-stop, exec, file.read, file.write, agent.prompt, ssh, desktop, host, snapshot.read, snapshot.write and sandbox.stop. ci: full-sandbox plus sandbox.create, sandbox.fork, sandbox.resume and sandbox.delete-own. admin: *, every action. Send either preset or actions, not both.
+             * @description read-only: sandbox.read, file.read, job.read, snapshot.read, template.read, bucket.read, image.read, guild.read and account.read (which includes members.read); no secrets and no mail. full-sandbox: sandbox.read, sandbox.auto-stop, exec, file.read, file.write, agent.prompt, ssh, desktop, host, snapshot.read, snapshot.write, sandbox.stop, job.read, job.write and job.run. ci: full-sandbox without job.write, plus sandbox.create, sandbox.fork, sandbox.resume, sandbox.delete-own, image.read and image.build. admin: *, every action. Send either preset or actions, not both.
              * @example ci
              * @enum {string}
              */
@@ -7942,7 +7942,7 @@ export interface components {
              *       "email.send"
              *     ]
              */
-            actions?: ("sandbox.read" | "sandbox.create" | "sandbox.fork" | "sandbox.update" | "sandbox.auto-stop" | "sandbox.stop" | "sandbox.resume" | "sandbox.delete" | "sandbox.delete-own" | "exec" | "job.read" | "job.write" | "job.run" | "file.read" | "file.write" | "agent.prompt" | "ssh" | "desktop" | "host" | "network.write" | "secret.read" | "secret.write" | "tailscale.read" | "tailscale.write" | "email.read" | "email.send" | "email.manage" | "snapshot.read" | "snapshot.write" | "template.read" | "template.write" | "bucket.read" | "bucket.write" | "guild.read" | "guild.write" | "guild.join" | "key.manage" | "account.read" | "account.admin" | "members.read" | "members.admin" | "*")[];
+            actions?: ("sandbox.read" | "sandbox.create" | "sandbox.fork" | "sandbox.update" | "sandbox.auto-stop" | "sandbox.stop" | "sandbox.resume" | "sandbox.delete" | "sandbox.delete-own" | "exec" | "job.read" | "job.write" | "job.run" | "file.read" | "file.write" | "agent.prompt" | "ssh" | "desktop" | "host" | "network.write" | "secret.read" | "secret.write" | "tailscale.read" | "tailscale.write" | "email.read" | "email.send" | "email.manage" | "snapshot.read" | "snapshot.write" | "template.read" | "template.write" | "bucket.read" | "bucket.write" | "image.read" | "image.build" | "image.delete" | "guild.read" | "guild.write" | "guild.join" | "key.manage" | "account.read" | "account.admin" | "members.read" | "members.admin" | "*")[];
             /** @description Limits the key to these sandboxes, and the ones it creates. With templateIds, the key reaches only the sandboxes on those templates, so each sandbox here must be on one of them (400 sandbox_off_templates otherwise), and one moved to another template since leaves its reach. Every other sandbox, snapshot and route of the account returns 404 to it. */
             sandboxIds?: string[];
             /**
@@ -21707,10 +21707,10 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    /** @description Its value, up to 65,536 characters. With hosts, at least 8. */
+                    /** @description Its value, up to 65,536 characters: its commands read it. */
                     value: string;
                     /**
-                     * @description Keeps the variable out of the sandbox: its commands see a stand-in, and the value is sent only to these hosts, over HTTPS. Left out, the variable is plain, and its commands read its value: a kept-out variable set without hosts is plain from then on. Only where GET /v1/policy says hiddenVariables.
+                     * @description Refused with 400 value_not_sealed: it sent the value as it is. A value kept out of the sandbox is one of the account's secrets, sealed before it is sent (POST /v1/secrets), which a template or a sandbox then uses (PUT …/secrets/{name}).
                      * @example [
                      *       "api.github.com",
                      *       "github.com"
@@ -21730,7 +21730,7 @@ export interface operations {
                     "application/json": components["schemas"]["SecretVariable"];
                 };
             };
-            /** @description invalid_request: the name is not letters, digits and underscores, or is one agental sets itself; or the value is over 65,536 characters, or under 8 with hosts. claude_subscription_token: the name is CLAUDE_CODE_OAUTH_TOKEN, a Claude subscription's sign-in, which Anthropic's terms forbid agental to store; sign in with /login inside the sandbox, or use ANTHROPIC_API_KEY. invalid_host: a host cannot be one, or there are none or more than 10, and the message says which and why. */
+            /** @description invalid_request: the name is not letters, digits and underscores, or is one agental sets itself; or the value is over 65,536 characters. claude_subscription_token: the name is CLAUDE_CODE_OAUTH_TOKEN, a Claude subscription's sign-in, which Anthropic's terms forbid agental to store; sign in with /login inside the sandbox, or use ANTHROPIC_API_KEY. value_not_sealed: hosts were sent with the value as it is; a value kept out of the sandbox is one of the account's secrets, sealed before it is sent (POST /v1/secrets). invalid_host: on …/hosts, a host cannot be one, or there are none or more than 10, and the message says which and why. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -21854,7 +21854,7 @@ export interface operations {
                     "application/json": components["schemas"]["HiddenVariable"];
                 };
             };
-            /** @description invalid_request: the name is not letters, digits and underscores, or is one agental sets itself; or the value is over 65,536 characters, or under 8 with hosts. claude_subscription_token: the name is CLAUDE_CODE_OAUTH_TOKEN, a Claude subscription's sign-in, which Anthropic's terms forbid agental to store; sign in with /login inside the sandbox, or use ANTHROPIC_API_KEY. invalid_host: a host cannot be one, or there are none or more than 10, and the message says which and why. */
+            /** @description invalid_request: the name is not letters, digits and underscores, or is one agental sets itself; or the value is over 65,536 characters. claude_subscription_token: the name is CLAUDE_CODE_OAUTH_TOKEN, a Claude subscription's sign-in, which Anthropic's terms forbid agental to store; sign in with /login inside the sandbox, or use ANTHROPIC_API_KEY. value_not_sealed: hosts were sent with the value as it is; a value kept out of the sandbox is one of the account's secrets, sealed before it is sent (POST /v1/secrets). invalid_host: on …/hosts, a host cannot be one, or there are none or more than 10, and the message says which and why. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -23051,10 +23051,10 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    /** @description Its value, up to 65,536 characters. With hosts, at least 8. */
+                    /** @description Its value, up to 65,536 characters: its commands read it. */
                     value: string;
                     /**
-                     * @description Keeps the variable out of the sandbox: its commands see a stand-in, and the value is sent only to these hosts, over HTTPS. Left out, the variable is plain, and its commands read its value: a kept-out variable set without hosts is plain from then on. Only where GET /v1/policy says hiddenVariables.
+                     * @description Refused with 400 value_not_sealed: it sent the value as it is. A value kept out of the sandbox is one of the account's secrets, sealed before it is sent (POST /v1/secrets), which a template or a sandbox then uses (PUT …/secrets/{name}).
                      * @example [
                      *       "api.github.com",
                      *       "github.com"
@@ -23074,7 +23074,7 @@ export interface operations {
                     "application/json": components["schemas"]["SecretVariable"];
                 };
             };
-            /** @description invalid_request: the name is not letters, digits and underscores, or is one agental sets itself; or the value is over 65,536 characters, or under 8 with hosts. claude_subscription_token: the name is CLAUDE_CODE_OAUTH_TOKEN, a Claude subscription's sign-in, which Anthropic's terms forbid agental to store; sign in with /login inside the sandbox, or use ANTHROPIC_API_KEY. invalid_host: a host cannot be one, or there are none or more than 10, and the message says which and why. */
+            /** @description invalid_request: the name is not letters, digits and underscores, or is one agental sets itself; or the value is over 65,536 characters. claude_subscription_token: the name is CLAUDE_CODE_OAUTH_TOKEN, a Claude subscription's sign-in, which Anthropic's terms forbid agental to store; sign in with /login inside the sandbox, or use ANTHROPIC_API_KEY. value_not_sealed: hosts were sent with the value as it is; a value kept out of the sandbox is one of the account's secrets, sealed before it is sent (POST /v1/secrets). invalid_host: on …/hosts, a host cannot be one, or there are none or more than 10, and the message says which and why. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -23198,7 +23198,7 @@ export interface operations {
                     "application/json": components["schemas"]["HiddenVariable"];
                 };
             };
-            /** @description invalid_request: the name is not letters, digits and underscores, or is one agental sets itself; or the value is over 65,536 characters, or under 8 with hosts. claude_subscription_token: the name is CLAUDE_CODE_OAUTH_TOKEN, a Claude subscription's sign-in, which Anthropic's terms forbid agental to store; sign in with /login inside the sandbox, or use ANTHROPIC_API_KEY. invalid_host: a host cannot be one, or there are none or more than 10, and the message says which and why. */
+            /** @description invalid_request: the name is not letters, digits and underscores, or is one agental sets itself; or the value is over 65,536 characters. claude_subscription_token: the name is CLAUDE_CODE_OAUTH_TOKEN, a Claude subscription's sign-in, which Anthropic's terms forbid agental to store; sign in with /login inside the sandbox, or use ANTHROPIC_API_KEY. value_not_sealed: hosts were sent with the value as it is; a value kept out of the sandbox is one of the account's secrets, sealed before it is sent (POST /v1/secrets). invalid_host: on …/hosts, a host cannot be one, or there are none or more than 10, and the message says which and why. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -29474,6 +29474,15 @@ export interface operations {
             };
             /** @description Missing or invalid API key. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description key_limited: the key is held to some sandboxes or templates, and cannot make images. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
