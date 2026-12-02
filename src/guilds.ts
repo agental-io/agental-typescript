@@ -44,6 +44,22 @@ export class Guilds {
     return (await this.http.json<GuildTemplate>({ method: "PUT", path: `/v1/guilds/${encodeURIComponent(name)}/templates/${encodeURIComponent(templateId)}`, body, replay: true })).body;
   }
 
+  /** Opens the guild to one sandbox, in the roles named or any, beside its template's. */
+  async attachSandbox(name: string, sandboxId: string, roles?: string[]): Promise<{ sandboxId: string; roles: string[] | null }> {
+    const body = roles === undefined ? {} : { roles };
+    return (await this.http.json<{ sandboxId: string; roles: string[] | null }>({ method: "PUT", path: `/v1/guilds/${encodeURIComponent(name)}/sandboxes/${encodeURIComponent(sandboxId)}`, body, replay: true })).body;
+  }
+
+  /** The sandboxes the guild is open to by name, beside its templates'. */
+  async sandboxes(name: string): Promise<Array<{ sandboxId: string; roles: string[] | null }>> {
+    return (await this.http.json<{ sandboxes: Array<{ sandboxId: string; roles: string[] | null }> }>({ method: "GET", path: `/v1/guilds/${encodeURIComponent(name)}/sandboxes`, replay: true })).body.sandboxes;
+  }
+
+  /** Closes the guild to a sandbox it was opened to by name. */
+  async detachSandbox(name: string, sandboxId: string): Promise<void> {
+    await this.http.send({ method: "DELETE", path: `/v1/guilds/${encodeURIComponent(name)}/sandboxes/${encodeURIComponent(sandboxId)}` });
+  }
+
   async detach(name: string, templateId: string): Promise<void> {
     await this.http.send({ method: "DELETE", path: `/v1/guilds/${encodeURIComponent(name)}/templates/${encodeURIComponent(templateId)}` });
   }

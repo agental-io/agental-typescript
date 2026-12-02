@@ -160,6 +160,11 @@ export interface CreateOptions extends BurstOptions {
    */
   tailnet?: SandboxTailnetInput | null;
   /**
+   * Guilds it may join beside its template's, by name, each in some roles or any: its own token reaches them from its
+   * first start (docs/guilds.md). A fork takes none of them. It takes a key with guild.write that reaches the whole account.
+   */
+  guilds?: Array<{ guild: string; roles?: string[] | null }>;
+  /**
    * OpenSSH public key lines let in as root as it is made, on top of the keys its template
    * lets in. It turns nothing on: SSH is on as it is made only where its template says so,
    * and otherwise ssh.on() turns it on. Only where policy() says ssh.

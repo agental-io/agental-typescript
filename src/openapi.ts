@@ -4599,6 +4599,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/guilds/{name}/sandboxes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The sandboxes the guild is open to by name (a create's guilds, or PUT .../sandboxes/{sandboxId}), beside its templates'. */
+        get: operations["listGuildSandboxes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/guilds/{name}/sandboxes/{sandboxId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Opens the guild to one sandbox, in the roles named or in any (send {} for any), beside its template's: its own token reaches the guild from then. Sent again, it changes the roles. */
+        put: operations["attachGuildSandbox"];
+        post?: never;
+        /** @description Closes the guild to a sandbox it was opened to by name: its token no longer reaches the guild, unless its template is attached or it holds an identity there. End its identities to take it out altogether. */
+        delete: operations["detachGuildSandbox"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -5029,6 +5064,16 @@ export interface components {
                 /** @description Keep the node's tailnet address across stops and moves. Off by default: the node joins afresh on every boot, and Tailscale removes it once it has been offline a while. */
                 keepAddress?: boolean;
             } | null;
+            /** @description Guilds this sandbox may join, beside those its template is attached to (docs/guilds.md): its own token reaches them from its first start. A fork does not take its source's. Takes the action guild.write and a key that reaches the whole account. */
+            guilds?: {
+                /**
+                 * @description A guild's name, your organization's own.
+                 * @example marketing
+                 */
+                guild: string;
+                /** @description The roles it may join in; null or left out for any. */
+                roles?: string[] | null;
+            }[];
         };
         SpotInput: {
             /**
@@ -5262,7 +5307,7 @@ export interface components {
         };
         ExecRequest: {
             /**
-             * @description The program and its arguments, as an argv array of up to 64 strings. No shell runs it: for pipes, redirects or globs, send ["sh", "-c", "..."]. It runs as root, with the variables of the sandbox's template and its own in its environment, plus AGENTAL_SANDBOX_ID, the sandbox's ID, AGENTAL_API_URL, this API's address, AGENTAL_SANDBOX_TOKEN, a token for the current run that can read and move the sandbox's stop and join the guilds its template is attached to, and nothing else, and how it runs: AGENTAL_REGION, its region; AGENTAL_ON_TIMEOUT, what its time limit does (delete, stop or stop_with_memory); AGENTAL_SPOT, none, or what taking a spot sandbox's room back does (stop or delete).
+             * @description The program and its arguments, as an argv array of up to 64 strings. No shell runs it: for pipes, redirects or globs, send ["sh", "-c", "..."]. It runs as root, with the variables of the sandbox's template and its own in its environment, plus AGENTAL_SANDBOX_ID, the sandbox's ID, AGENTAL_API_URL, this API's address, AGENTAL_SANDBOX_TOKEN, a token for the current run that can read the sandbox, read and move its stop, and join the guilds it may join, and nothing else, and how it runs: AGENTAL_REGION, its region; AGENTAL_ON_TIMEOUT, what its time limit does (delete, stop or stop_with_memory); AGENTAL_SPOT, none, or what taking a spot sandbox's room back does (stop or delete).
              * @example [
              *       "echo",
              *       "hello"
@@ -5393,7 +5438,7 @@ export interface components {
         };
         CommandStart: {
             /**
-             * @description The program and its arguments, as an argv array of up to 64 strings. No shell runs it: for pipes, redirects or globs, send ["sh", "-c", "..."]. It runs as root, with the variables of the sandbox's template and its own in its environment, plus AGENTAL_SANDBOX_ID, the sandbox's ID, AGENTAL_API_URL, this API's address, AGENTAL_SANDBOX_TOKEN, a token for the current run that can read and move the sandbox's stop and join the guilds its template is attached to, and nothing else, and how it runs: AGENTAL_REGION, its region; AGENTAL_ON_TIMEOUT, what its time limit does (delete, stop or stop_with_memory); AGENTAL_SPOT, none, or what taking a spot sandbox's room back does (stop or delete).
+             * @description The program and its arguments, as an argv array of up to 64 strings. No shell runs it: for pipes, redirects or globs, send ["sh", "-c", "..."]. It runs as root, with the variables of the sandbox's template and its own in its environment, plus AGENTAL_SANDBOX_ID, the sandbox's ID, AGENTAL_API_URL, this API's address, AGENTAL_SANDBOX_TOKEN, a token for the current run that can read the sandbox, read and move its stop, and join the guilds it may join, and nothing else, and how it runs: AGENTAL_REGION, its region; AGENTAL_ON_TIMEOUT, what its time limit does (delete, stop or stop_with_memory); AGENTAL_SPOT, none, or what taking a spot sandbox's room back does (stop or delete).
              * @example [
              *       "echo",
              *       "hello"
@@ -7114,6 +7159,8 @@ export interface components {
             name: string | null;
             /** @description The branch it ran for. */
             branch: string | null;
+            /** @description What started its workflow run, as GitHub names it: push, pull_request, schedule, workflow_dispatch and the rest. Null until agental has asked GitHub about the run, as for a job it never served. */
+            event: string | null;
             /** @description The commit it ran for. */
             commit: string | null;
             /**
@@ -9271,8 +9318,10 @@ export interface components {
                 meterMb: number;
                 starts: number;
                 feesMicros: number;
-                /** @description Creates and starts that did not start in the step, every try counted. */
+                /** @description Creates and starts that did not start in the step, every try counted: refusals said, not requests. */
                 refused: number;
+                /** @description Requests turned away, counted in the step their retry window passed in. A request turned away is a create or start refused, for room or by the account's own limits, that no try of the same request (a create's Idempotency-Key under its API key, a start's sandbox) turned into one that ran within 10 minutes of its last refusal; it is counted once, when those 10 minutes have passed. */
+                turnedAway: number;
             }[];
             /** @description Each stretch when the burst meter was over the free starts, so that every start in it paid a fee, the newest first. One that paid nothing is left out. */
             bursts: {
@@ -9310,6 +9359,12 @@ export interface components {
                     code: string;
                     count: number;
                 }[];
+            };
+            /** @description Requests turned away in the range, the one count agental keeps of them, for this account: room, no box had room; account, its own plan, running count, burst budget or count. A request turned away is a create or start refused, for room or by the account's own limits, that no try of the same request (a create's Idempotency-Key under its API key, a start's sandbox) turned into one that ran within 10 minutes of its last refusal; it is counted once, when those 10 minutes have passed. Counted from the release that added it. */
+            turnedAway: {
+                total: number;
+                room: number;
+                account: number;
             };
             /** @description From a create or start being let through to its sandbox running, over those that ran in the range. */
             speed: {
@@ -9995,6 +10050,11 @@ export interface components {
             /** @description What the identity's holder keeps: what it works on, what it promised, where it left off. */
             text: string;
             updatedAt: string | null;
+        };
+        GuildSandbox: {
+            sandboxId: string;
+            /** @description The roles it may take in the guild; null for any role. */
+            roles: string[] | null;
         };
     };
     responses: never;
@@ -31227,6 +31287,146 @@ export interface operations {
                 };
             };
             /** @description guild_not_found or member_not_found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listGuildSandboxes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The guild's name, your organization's own. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sandboxes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        sandboxes: components["schemas"]["GuildSandbox"][];
+                    };
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description guild_not_found: your organization has no guild of that name. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    attachGuildSandbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The guild's name, your organization's own. */
+                name: string;
+                /** @description The sandbox's ID. */
+                sandboxId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttachGuildTemplate"];
+            };
+        };
+        responses: {
+            /** @description The sandbox, as the guild now has it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuildSandbox"];
+                };
+            };
+            /** @description unknown_role or invalid_roles. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description guild_not_found, or not_found: your organization has no sandbox of that ID. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    detachGuildSandbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The guild's name, your organization's own. */
+                name: string;
+                /** @description The sandbox's ID. */
+                sandboxId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Closed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description guild_not_found, or guild_sandbox_not_found: the guild was not open to that sandbox by name. */
             404: {
                 headers: {
                     [name: string]: unknown;

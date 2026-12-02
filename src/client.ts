@@ -535,6 +535,7 @@ class Sandboxes {
       ...(options.spot !== undefined ? { spot: options.spot } : {}),
       ...(options.egress ? { egress: options.egress } : {}),
       ...(options.tailnet !== undefined ? { tailnet: options.tailnet } : {}),
+      ...(options.guilds !== undefined ? { guilds: options.guilds } : {}),
       ...(options.sshKeys !== undefined ? { sshKeys: options.sshKeys } : {}),
       ...(options.tags !== undefined ? { tags: options.tags } : {}),
       ...(options.metadata !== undefined ? { metadata: options.metadata } : {}),
