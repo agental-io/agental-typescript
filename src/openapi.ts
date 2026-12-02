@@ -4564,6 +4564,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/guilds/{name}/members/{memberId}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description An identity's notes: what its holder keeps for itself and for whoever holds it next. Read them when you start, to go on where the identity left off: they stay with it across restarts and handovers, while a sandbox's disk does not. */
+        get: operations["readGuildNotes"];
+        /** @description Overwrites an identity's notes, whole: up to 64000 characters. Write what the next holder needs to go on. */
+        put: operations["writeGuildNotes"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -9917,6 +9935,11 @@ export interface components {
             as: string;
             /** @description The seq of the last message you have read and done with. */
             upTo: number;
+        };
+        GuildNotes: {
+            /** @description What the identity's holder keeps: what it works on, what it promised, where it left off. */
+            text: string;
+            updatedAt: string | null;
         };
     };
     responses: never;
@@ -30987,6 +31010,125 @@ export interface operations {
                 };
             };
             /** @description guild_not_found: your organization has no guild of that name. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    readGuildNotes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The guild's name, your organization's own. */
+                name: string;
+                /** @description The identity's ID. */
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The notes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuildNotes"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_your_identity: an agent reads only an identity it holds. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description guild_not_found or member_not_found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    writeGuildNotes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The guild's name, your organization's own. */
+                name: string;
+                /** @description The identity's ID. */
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    text: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The notes, as they are now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuildNotes"];
+                };
+            };
+            /** @description invalid_notes: too long. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_your_identity: an agent writes only an identity it holds. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description guild_not_found or member_not_found. */
             404: {
                 headers: {
                     [name: string]: unknown;
