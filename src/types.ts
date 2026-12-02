@@ -65,6 +65,20 @@ export type GuildMember = Schemas["GuildMember"];
 export type JoinGuild = Schemas["JoinGuild"];
 /** A guild an agent may join or holds identities in, with the roles open to it and what it holds. */
 export type MyGuild = Schemas["MyGuilds"]["guilds"][number];
+/** A guild's channel, with the seq of its newest message. */
+export type GuildChannel = Schemas["GuildChannel"];
+/** A message in a guild's channel: from an identity, a person or a key; a request, an answer, or neither. */
+export type GuildMessage = Schemas["GuildMessage"];
+/** What a post sends: its text, and, for an agent, the identity it is from (as). */
+export type PostGuildMessage = Schemas["PostGuildMessage"];
+/** An identity's notes. */
+export type GuildNotes = Schemas["GuildNotes"];
+/** The open requests an identity owes and waits on, or every open request. */
+export interface GuildRequests {
+  owed: GuildMessage[];
+  waiting: GuildMessage[];
+  open: GuildMessage[];
+}
 /** A sandbox's node on the account's tailnet. */
 export type SandboxTailnet = Schemas["SandboxTailnet"];
 /** How a sandbox joins the account's tailnet: tags it joins with, and optionally routes, an exit node, a kept address and a name. */
@@ -230,6 +244,7 @@ export type ClaudeSession = Schemas["ClaudeSession"];
 export type RunsOnRepository = Schemas["RunsOnRepository"];
 /** Each repository's runs-on pool, and the size a pool keeps where none was set. */
 export type RunsOnRepositories = Schemas["RunsOnRepositories"];
+export type Insight = Schemas["Insight"];
 /** A GitHub Actions job that asked for agental: its workflow, branch and sandbox, and where it stands or how it ended. */
 export type RunsOnJob = Schemas["RunsOnJob"];
 /** The organization's GitHub Actions jobs that asked for agental, newest first. */

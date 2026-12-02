@@ -55,6 +55,7 @@ import type {
   ClaudeSession,
   RunsOnRepository,
   RunsOnRepositories,
+  Insight,
   RunsOnJobs,
   RunsOnUsage,
   Usage,
@@ -1273,12 +1274,12 @@ export class Agental {
   }
 
   /**
-   * Sets a repository's pool, given as owner/name: poolMax, 1 to 50 sandboxes of each size, and
-   * templateId, one of your templates, each null for the default and left out to keep what was set.
-   * The template is used only where GitHub says the repository is private and runs no workflows
-   * from fork pull requests.
+   * Sets a repository's pool, given as owner/name: poolMax, 1 to 100 sandboxes of each size;
+   * templateId, one of your templates; and size, what a plain runs-on: agental job gets. Each is
+   * null for the default and left out to keep what was set. The template is used only where GitHub
+   * says the repository is private and runs no workflows from fork pull requests.
    */
-  async setRunsOnRepository(repository: string, settings: { poolMax?: number | null; templateId?: string | null }): Promise<RunsOnRepository> {
+  async setRunsOnRepository(repository: string, settings: { poolMax?: number | null; templateId?: string | null; size?: "tiny" | "small" | "medium" | "large" | null }): Promise<RunsOnRepository> {
     return (await this.http.json<RunsOnRepository>({ method: "PUT", path: `/v1/runs-on/repositories/${repoPath(repository)}`, body: settings, replay: true })).body;
   }
 
@@ -1331,6 +1332,15 @@ export class Agental {
   /** The address your organization's billing emails are copied to, beside its owner, or null for none. An owner sets it in the console, Billing, and it gets nothing until its inbox confirms it. */
   async getBillingEmailCopy(): Promise<string | null> {
     return (await this.http.json<{ address: string | null }>({ method: "GET", path: "/v1/billing/email-copy", replay: true })).body.address;
+  }
+
+  /**
+   * What needs your attention now, the most pressing first, each with where it is put right: a CI pool too small, a
+   * webhook failing or turned off, credits running low. Worked out on each call; an empty list when nothing does. Billing
+   * items come only to an owner or admin. New kinds are added as features are: read an unknown one by its title and detail.
+   */
+  async listInsights(): Promise<Insight[]> {
+    return (await this.http.json<{ insights: Insight[] }>({ method: "GET", path: "/v1/insights", replay: true })).body.insights;
   }
 
   /** The webhooks your account's events are posted to, each with its tries of the last 30 days. Their secrets are not given. */

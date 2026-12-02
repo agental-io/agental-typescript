@@ -2094,6 +2094,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/insights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists what we noticed in how the organization uses agental that costs it time or money, each with the change that puts it right: a CI pool too small, a webhook failing or turned off, credits running low. Worked out on each call. Billing items are only for those who may read the billing: owners and admins. */
+        get: operations["listInsights"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/github": {
         parameters: {
             query?: never;
@@ -7021,10 +7038,15 @@ export interface components {
             /** @description The template its pool sandboxes are made on, where the repository is private and runs no workflows from fork pull requests. Null: the organization's empty runs-on template, which every other pool and a fork's own sandbox get. */
             templateId: string | null;
             /**
-             * @description The size a job that asks for runs-on: agental gets: its template's, or medium with none. A job that asks for agental-<size> gets that size. Each size has a pool of its own.
+             * @description The size a job that asks for runs-on: agental gets: sizeSet where it is set, else its template's, or medium with none. A job that asks for agental-<size> gets that size. Each size has a pool of its own.
              * @enum {string}
              */
             size: "tiny" | "small" | "medium" | "large";
+            /**
+             * @description The size set for the repository's plain runs-on: agental jobs. Null: none set, so its template's, or medium. A size the plan no longer makes is kept but not used: size says what jobs get.
+             * @enum {string|null}
+             */
+            sizeSet: "tiny" | "small" | "medium" | "large" | null;
             sandboxes: {
                 sandboxId: string;
                 name: string;
@@ -7119,6 +7141,37 @@ export interface components {
             startedAt: string | null;
             /** @description When it ended. */
             endedAt: string | null;
+        };
+        Insights: {
+            insights: components["schemas"]["Insight"][];
+        };
+        Insight: {
+            /** @description Stable while the same thing goes on: its kind and what it is about. */
+            id: string;
+            /**
+             * @description ci_pool_full: a repository's jobs waited an hour or more this week because all its runners were busy. webhook_failing: every delivery to a webhook has failed since `since`; it is turned off after 3 days of that. webhook_off: a webhook was turned off after 3 days of failures. credits_low: what is left, top-ups counted, is under 20% of what the plan gives each month, and auto-reload is off. New kinds are added as features are; treat one you do not know by its title and detail.
+             * @enum {string}
+             */
+            kind: "ci_pool_full" | "webhook_failing" | "webhook_off" | "credits_low";
+            /** @enum {string} */
+            area: "ci_runners" | "webhooks" | "billing";
+            subject: {
+                /** @enum {string} */
+                type: "repository" | "webhook" | "organization";
+                id: string;
+                name: string;
+            };
+            title: string;
+            detail: string;
+            /** @description Since when it has been so, where that is known. */
+            since: string | null;
+            action: {
+                label: string;
+                /** @description Where it is put right: the console page's path under the console's address, as /ci-runners/acme/api#settings. */
+                path: string;
+                /** @description The same page's whole address. */
+                url: string;
+            };
         };
         GitHubConnection: {
             available: boolean;
@@ -9589,6 +9642,8 @@ export interface components {
             args?: {
                 [key: string]: string;
             };
+            /** @description One entry for each COPY and ADD step, in order: the SHA-256 of what it copies from the context, in lower-case hex, as docs/images.md ("The copy hash") defines it, or null for a step not hashed. The build checks each against the context before any step runs, and fails as copy_changed where one differs; a step's cached disk is found by it. Not kept. */
+            copyHashes?: (string | null)[];
             /**
              * @description Where it is built: hosted, the only one offered yet, and what is meant when it is left out.
              * @enum {string}
@@ -17102,7 +17157,7 @@ export interface operations {
                      */
                     url: string;
                     /**
-                     * @description The events to send, at most 20 entries: sandbox.created, sandbox.started, sandbox.stopped, sandbox.archived, sandbox.error, sandbox.moved, sandbox.deleted, sandbox.auto_stop_set, sandbox.labels_changed, sandbox.low_cpu, sandbox.upgraded (a spot sandbox made standard), sandbox.reclaim_chance (a spot sandbox's chance of being stopped crossed its warnAt), sandbox.lost (its only copy was on a server that failed for good), prompt.created, email.received, email.delivered, email.bounced, member.invited, member.joined, member.removed, member.role_changed, key.revoked, template.created, template.updated, template.secrets_changed (named, never with a value), template.labels_changed, template.deleted, and Headroom's limits.burst_started, limits.burst_ended, limits.refused, limits.running_count_reached, limits.budget_threshold and limits.budget_reached, which concern the organization rather than a sandbox, and a job's job.created, job.updated, job.deleted, job.run_started, job.run_finished, job.run_failed, job.recovered and job.paused, and the account's tailnet's tailscale.node_down (a sandbox's node found down, tried again within the hour) and tailscale.disconnected (the account disconnected its Tailscale client). A group name with .*, as limits.*, job.* or sandbox.*, means every event in the group, including ones added later; * alone means every event, the default. A * anywhere else, or a name that is not one of these, is rejected. An event has the same id in every webhook it is sent to, and sandbox.* and limits.* events are also sent as log records to the collector set with PUT /v1/telemetry.
+                     * @description The events to send, at most 20 entries: sandbox.created, sandbox.started, sandbox.stopped, sandbox.archived, sandbox.error, sandbox.moved, sandbox.deleted, sandbox.auto_stop_set, sandbox.labels_changed, sandbox.low_cpu, sandbox.upgraded (a spot sandbox made standard), sandbox.reclaim_chance (a spot sandbox's chance of being stopped crossed its warnAt), sandbox.lost (its only copy was on a server that failed for good), prompt.created, email.received, email.delivered, email.bounced, member.invited, member.joined, member.removed, member.role_changed, key.revoked, template.created, template.updated, template.secrets_changed (named, never with a value), template.labels_changed, template.deleted, and Headroom's limits.burst_started, limits.burst_ended, limits.refused, limits.running_count_reached, limits.budget_threshold and limits.budget_reached, which concern the organization rather than a sandbox, and a job's job.created, job.updated, job.deleted, job.run_started, job.run_finished, job.run_failed, job.recovered and job.paused, and the account's tailnet's tailscale.node_down (a sandbox's node found down, tried again within the hour) and tailscale.disconnected (the account disconnected its Tailscale client), and a guild's guild.message, guild.request_open (sent with its guild.message), guild.member_joined, guild.member_left, guild.paused and guild.resumed. A group name with .*, as limits.*, job.* or sandbox.*, means every event in the group, including ones added later; * alone means every event, the default. A * anywhere else, or a name that is not one of these, is rejected. An event has the same id in every webhook it is sent to, and sandbox.* and limits.* events are also sent as log records to the collector set with PUT /v1/telemetry.
                      * @example [
                      *       "sandbox.created",
                      *       "sandbox.error",
@@ -17317,7 +17372,7 @@ export interface operations {
                      */
                     url?: string;
                     /**
-                     * @description The events to send, at most 20 entries: sandbox.created, sandbox.started, sandbox.stopped, sandbox.archived, sandbox.error, sandbox.moved, sandbox.deleted, sandbox.auto_stop_set, sandbox.labels_changed, sandbox.low_cpu, sandbox.upgraded (a spot sandbox made standard), sandbox.reclaim_chance (a spot sandbox's chance of being stopped crossed its warnAt), sandbox.lost (its only copy was on a server that failed for good), prompt.created, email.received, email.delivered, email.bounced, member.invited, member.joined, member.removed, member.role_changed, key.revoked, template.created, template.updated, template.secrets_changed (named, never with a value), template.labels_changed, template.deleted, and Headroom's limits.burst_started, limits.burst_ended, limits.refused, limits.running_count_reached, limits.budget_threshold and limits.budget_reached, which concern the organization rather than a sandbox, and a job's job.created, job.updated, job.deleted, job.run_started, job.run_finished, job.run_failed, job.recovered and job.paused, and the account's tailnet's tailscale.node_down (a sandbox's node found down, tried again within the hour) and tailscale.disconnected (the account disconnected its Tailscale client). A group name with .*, as limits.*, job.* or sandbox.*, means every event in the group, including ones added later; * alone means every event, the default. A * anywhere else, or a name that is not one of these, is rejected. An event has the same id in every webhook it is sent to, and sandbox.* and limits.* events are also sent as log records to the collector set with PUT /v1/telemetry.
+                     * @description The events to send, at most 20 entries: sandbox.created, sandbox.started, sandbox.stopped, sandbox.archived, sandbox.error, sandbox.moved, sandbox.deleted, sandbox.auto_stop_set, sandbox.labels_changed, sandbox.low_cpu, sandbox.upgraded (a spot sandbox made standard), sandbox.reclaim_chance (a spot sandbox's chance of being stopped crossed its warnAt), sandbox.lost (its only copy was on a server that failed for good), prompt.created, email.received, email.delivered, email.bounced, member.invited, member.joined, member.removed, member.role_changed, key.revoked, template.created, template.updated, template.secrets_changed (named, never with a value), template.labels_changed, template.deleted, and Headroom's limits.burst_started, limits.burst_ended, limits.refused, limits.running_count_reached, limits.budget_threshold and limits.budget_reached, which concern the organization rather than a sandbox, and a job's job.created, job.updated, job.deleted, job.run_started, job.run_finished, job.run_failed, job.recovered and job.paused, and the account's tailnet's tailscale.node_down (a sandbox's node found down, tried again within the hour) and tailscale.disconnected (the account disconnected its Tailscale client), and a guild's guild.message, guild.request_open (sent with its guild.message), guild.member_joined, guild.member_left, guild.paused and guild.resumed. A group name with .*, as limits.*, job.* or sandbox.*, means every event in the group, including ones added later; * alone means every event, the default. A * anywhere else, or a name that is not one of these, is rejected. An event has the same id in every webhook it is sent to, and sandbox.* and limits.* events are also sent as log records to the collector set with PUT /v1/telemetry.
                      * @example [
                      *       "sandbox.created",
                      *       "sandbox.error",
@@ -19773,15 +19828,20 @@ export interface operations {
         requestBody?: {
             content: {
                 "application/json": {
-                    /** @description 1 to 50 sandboxes of each size. Null: the deployment's. Left out: as it was. */
+                    /** @description 1 to 100 sandboxes of each size. Null: the deployment's. Left out: as it was. */
                     poolMax?: number | null;
                     /** @description One of the organization's templates. Null: the empty runs-on template. Left out: as it was. */
                     templateId?: string | null;
+                    /**
+                     * @description The size a plain runs-on: agental job gets, one the plan makes. Null: its template's, or medium. Left out: as it was.
+                     * @enum {string|null}
+                     */
+                    size?: "tiny" | "small" | "medium" | "large" | null;
                 };
             };
         };
         responses: {
-            /** @description Set. A pool keeps the sandboxes it has: a smaller pool makes no more, and a new template is for sandboxes made from now on. A template of another size sends the plain agental jobs queued from now on to the pool of that size. */
+            /** @description Set. A pool keeps the sandboxes it has: a smaller pool makes no more, and a new template is for sandboxes made from now on. A size, or a template of another size where none is set, sends the plain agental jobs queued from now on to the pool of that size. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -19792,6 +19852,15 @@ export interface operations {
             };
             /** @description invalid_request: not owner/name, or a pool size out of range. */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description size_not_on_plan: a size the team's plan does not make. */
+            402: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -19867,6 +19936,35 @@ export interface operations {
             };
             /** @description runs_on_unavailable: GitHub Actions jobs do not run on sandboxes here. */
             501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listInsights: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What needs attention now, the most pressing first: billing, then webhooks, then CI runners. Empty when nothing does. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Insights"];
+                };
+            };
+            /** @description unauthorized: no valid key or session. */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -29489,7 +29587,7 @@ export interface operations {
                     "application/json": components["schemas"]["ImageBuild"];
                 };
             };
-            /** @description invalid_request: contextHash is not a SHA-256 in hex, or dockerfilePath leaves the context. */
+            /** @description invalid_request: contextHash is not a SHA-256 in hex, dockerfilePath leaves the context, or copyHashes is not one SHA-256 in hex, or null, for each COPY and ADD. */
             400: {
                 headers: {
                     [name: string]: unknown;

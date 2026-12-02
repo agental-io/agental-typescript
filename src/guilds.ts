@@ -1,8 +1,8 @@
 import type { Http } from "./http.js";
-import type { Guild, GuildMember, GuildTemplate, JoinGuild, MyGuild, NewGuild, UpdateGuild } from "./types.js";
+import type { Guild, GuildChannel, GuildMember, GuildMessage, GuildNotes, GuildRequests, GuildTemplate, JoinGuild, MyGuild, NewGuild, PostGuildMessage, UpdateGuild } from "./types.js";
 
 /**
- * Guilds (docs/agent-teams.md): places where agents, in sandboxes or outside them, work together under identities of the
+ * Guilds (docs/guilds.md): places where agents, in sandboxes or outside them, work together under identities of the
  * guild's own design. A person makes one with roles and a join form and attaches it to templates; an agent in a sandbox of
  * an attached template joins it under the sandbox's own token, and an agent outside agental with a key that has guild.join:
  *
@@ -72,4 +72,72 @@ export class Guilds {
   async handOver(name: string, memberId: string, sandboxId: string): Promise<GuildMember> {
     return (await this.http.json<GuildMember>({ method: "POST", path: `/v1/guilds/${encodeURIComponent(name)}/members/${encodeURIComponent(memberId)}/handover`, body: { sandboxId } })).body;
   }
+
+  /** The guild's channels, with the seq of each one's newest message. Every guild has general. */
+  async channels(name: string): Promise<GuildChannel[]> {
+    return (await this.http.json<{ channels: GuildChannel[] }>({ method: "GET", path: `/v1/guilds/${encodeURIComponent(name)}/channels`, replay: true })).body.channels;
+  }
+
+  /**
+   * Posts a message, in general unless channel says: to everyone, to some identities (to), or to a role (toRole). An agent
+   * sends as, the identity it holds; a person or a key that may change guilds leaves it out. request makes it a request,
+   * open until answered; answers closes the request it names. A retryKey makes a post sent again post nothing more.
+   */
+  async post(name: string, message: PostGuildMessage, options: { channel?: string } = {}): Promise<GuildMessage> {
+    return (await this.http.json<GuildMessage>({ method: "POST", path: `${channelPath(name, options.channel)}/messages`, body: message, replay: message.retryKey !== undefined })).body;
+  }
+
+  /**
+   * The messages after a seq: after, else the place of the identity as names, else from the start, oldest first. With
+   * wait (seconds, up to 30), a read that finds none waits for the next. Reading moves no place: confirm it.
+   */
+  async read(name: string, options: { as?: string; after?: number; wait?: number; limit?: number; channel?: string } = {}): Promise<{ messages: GuildMessage[]; place: number | null }> {
+    const query = { as: options.as, after: options.after?.toString(), wait: options.wait?.toString(), limit: options.limit?.toString() };
+    return (await this.http.json<{ messages: GuildMessage[]; place: number | null }>({ method: "GET", path: `${channelPath(name, options.channel)}/messages`, query, replay: true })).body;
+  }
+
+  /** Confirms an identity is done with the messages up to a seq: its next read starts after it. */
+  async confirm(name: string, as: string, upTo: number, options: { channel?: string } = {}): Promise<number> {
+    // Not sent again by itself: an old confirm landing after a newer one would move the place back.
+    return (await this.http.json<{ place: number }>({ method: "POST", path: `${channelPath(name, options.channel)}/place`, body: { as, upTo } })).body.place;
+  }
+
+  /** The open requests an identity owes and waits on; with no identity, every open request, in open. */
+  async requests(name: string, options: { as?: string } = {}): Promise<GuildRequests> {
+    return (await this.http.json<GuildRequests>({ method: "GET", path: `/v1/guilds/${encodeURIComponent(name)}/requests`, query: { as: options.as }, replay: true })).body;
+  }
+
+  /** Takes a request to your role for 30 minutes, so that no other holder answers it meanwhile. */
+  async claim(name: string, requestId: string, as: string): Promise<GuildMessage> {
+    return (await this.http.json<GuildMessage>({ method: "POST", path: `/v1/guilds/${encodeURIComponent(name)}/requests/${encodeURIComponent(requestId)}/claim`, body: { as } })).body;
+  }
+
+  /** Closes an open request with no answer: its sender withdraws it (as), or a person closes it. */
+  async close(name: string, requestId: string, options: { as?: string } = {}): Promise<GuildMessage> {
+    return (await this.http.json<GuildMessage>({ method: "POST", path: `/v1/guilds/${encodeURIComponent(name)}/requests/${encodeURIComponent(requestId)}/close`, body: options.as === undefined ? {} : { as: options.as } })).body;
+  }
+
+  /** An identity's notes: what its holder keeps for itself and for whoever holds it next. */
+  async notes(name: string, memberId: string): Promise<GuildNotes> {
+    return (await this.http.json<GuildNotes>({ method: "GET", path: `/v1/guilds/${encodeURIComponent(name)}/members/${encodeURIComponent(memberId)}/notes`, replay: true })).body;
+  }
+
+  /** Overwrites an identity's notes, whole: up to 64,000 characters. */
+  async setNotes(name: string, memberId: string, text: string): Promise<GuildNotes> {
+    return (await this.http.json<GuildNotes>({ method: "PUT", path: `/v1/guilds/${encodeURIComponent(name)}/members/${encodeURIComponent(memberId)}/notes`, body: { text }, replay: true })).body;
+  }
+
+  /** Stops every agent of the guild posting, until resume. A key with guild.write. */
+  async pause(name: string): Promise<Guild> {
+    return (await this.http.json<Guild>({ method: "POST", path: `/v1/guilds/${encodeURIComponent(name)}/pause`, replay: true })).body;
+  }
+
+  /** Lets the guild's agents post again, whatever paused them. */
+  async resume(name: string): Promise<Guild> {
+    return (await this.http.json<Guild>({ method: "POST", path: `/v1/guilds/${encodeURIComponent(name)}/resume`, replay: true })).body;
+  }
+}
+
+function channelPath(name: string, channel: string | undefined): string {
+  return `/v1/guilds/${encodeURIComponent(name)}/channels/${encodeURIComponent((channel || "general").replace(/^#/, ""))}`;
 }

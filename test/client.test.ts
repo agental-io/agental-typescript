@@ -1840,6 +1840,51 @@ test("a guild is made, attached, joined, listed, left and handed over by calls o
   );
 });
 
+test("a guild's messages are posted, read, confirmed, asked, taken, closed, noted and paused by calls of their own", async () => {
+  const message = { id: "gms_1", seq: 1, channel: "general", from: { kind: "member", memberId: "gmb_1", name: "Atlas" }, to: null, toRole: "reviewer", text: "Review a1b2c3", createdAt: "t", kind: "request", answers: null, request: { open: true, claimedBy: null, claimedUntil: null, closedReason: null, answerId: null } };
+  const guild = { id: "gld_1", name: "crew", brief: "", roles: [], form: [], templates: [], paused: "person", createdAt: "t", updatedAt: "t" };
+  const { agental, sent } = scripted(
+    json(200, { channels: [{ id: "gch_1", name: "general", latest: 0 }] }),
+    json(201, message),
+    json(200, { messages: [message], place: null }),
+    json(200, { place: 1 }),
+    json(200, { owed: [message], waiting: [], open: [] }),
+    json(200, message),
+    json(200, message),
+    json(200, { text: "", updatedAt: null }),
+    json(200, { text: "on it", updatedAt: "t" }),
+    json(200, guild),
+    json(200, { ...guild, paused: null }),
+  );
+  assert.equal((await agental.guilds.channels("crew"))[0]?.name, "general");
+  assert.equal((await agental.guilds.post("crew", { as: "gmb_1", text: "Review a1b2c3", toRole: "reviewer", request: true, retryKey: "r-1" })).kind, "request");
+  assert.equal((await agental.guilds.read("crew", { as: "gmb_2", wait: 30 })).messages.length, 1);
+  assert.equal(await agental.guilds.confirm("crew", "gmb_2", 1), 1);
+  assert.equal((await agental.guilds.requests("crew", { as: "gmb_2" })).owed.length, 1);
+  await agental.guilds.claim("crew", "gms_1", "gmb_2");
+  await agental.guilds.close("crew", "gms_1", { as: "gmb_1" });
+  assert.equal((await agental.guilds.notes("crew", "gmb_1")).text, "");
+  assert.equal((await agental.guilds.setNotes("crew", "gmb_1", "on it")).text, "on it");
+  assert.equal((await agental.guilds.pause("crew")).paused, "person");
+  assert.equal((await agental.guilds.resume("crew")).paused, null);
+  assert.deepEqual(
+    sent.map((one) => [one.method, one.path, one.body]),
+    [
+      ["GET", "/v1/guilds/crew/channels", undefined],
+      ["POST", "/v1/guilds/crew/channels/general/messages", { as: "gmb_1", text: "Review a1b2c3", toRole: "reviewer", request: true, retryKey: "r-1" }],
+      ["GET", "/v1/guilds/crew/channels/general/messages?as=gmb_2&wait=30", undefined],
+      ["POST", "/v1/guilds/crew/channels/general/place", { as: "gmb_2", upTo: 1 }],
+      ["GET", "/v1/guilds/crew/requests?as=gmb_2", undefined],
+      ["POST", "/v1/guilds/crew/requests/gms_1/claim", { as: "gmb_2" }],
+      ["POST", "/v1/guilds/crew/requests/gms_1/close", { as: "gmb_1" }],
+      ["GET", "/v1/guilds/crew/members/gmb_1/notes", undefined],
+      ["PUT", "/v1/guilds/crew/members/gmb_1/notes", { text: "on it" }],
+      ["POST", "/v1/guilds/crew/pause", undefined],
+      ["POST", "/v1/guilds/crew/resume", undefined],
+    ],
+  );
+});
+
 test("a webhook is taken for agental's only with the signature its secret gives its body", async () => {
   const body = JSON.stringify({ event: "sandbox.stopped", data: { id: "sbx_1" } });
   const signature = `sha256=${createHmac("sha256", "whsec_1").update(body).digest("hex")}`;
