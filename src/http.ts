@@ -7,7 +7,9 @@ export const DEFAULT_BASE_URL = "https://agental.io";
 export interface AgentalOptions {
   /**
    * Your API key. Left out, it is read from the environment variable AGENTAL_API_KEY, or else
-   * from the sign-in the agental command keeps on this computer (`npx agental@latest`).
+   * from the sign-in the agental command keeps on this computer (`npx agental@latest`). In an agental
+   * sandbox, pass its own token, process.env.AGENTAL_SANDBOX_TOKEN, to move its stop and join the
+   * guilds its template is attached to.
    */
   apiKey?: string;
   /** Where the API answers. Left out, it is AGENTAL_API_URL, or the API the agental command signed in to, or https://agental.io. */

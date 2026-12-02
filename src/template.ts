@@ -20,6 +20,7 @@ import type {
   TemplateTailnet,
   TemplateTailnetInput,
 } from "./types.js";
+import { agentsOf, setAgentOf, type AgentChoice, type AgentUse, type SubscriptionAgent } from "./subscriptions.js";
 
 /**
  * Secrets: a template's, or a sandbox's own. Variables are in the environment of every
@@ -186,6 +187,16 @@ export class Template {
   async refresh(): Promise<this> {
     this.info = (await this.http.json<TemplateInfo>({ method: "GET", path: this.path, replay: true })).body;
     return this;
+  }
+
+  /** How its sandboxes reach each coding agent's vendor: off, the account's subscription, or its API key. Every agent starts off. */
+  async agents(): Promise<AgentChoice[]> {
+    return await agentsOf(this.http, this.path);
+  }
+
+  /** Picks how its sandboxes reach an agent's vendor; picking one takes the other off. */
+  async setAgent(agent: SubscriptionAgent, use: AgentUse): Promise<AgentChoice[]> {
+    return await setAgentOf(this.http, this.path, agent, use);
   }
 
   async rename(name: string): Promise<this> {

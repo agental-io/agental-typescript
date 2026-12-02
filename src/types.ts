@@ -55,6 +55,16 @@ export type Egress = Schemas["Egress"];
 export type EgressInput = Schemas["EgressInput"];
 /** The account's Tailscale OAuth client: never its secret. */
 export type TailscaleIntegration = Schemas["TailscaleIntegration"];
+/** A guild: its brief, roles, join form and the templates whose sandboxes may join it. */
+export type Guild = Schemas["Guild"];
+export type NewGuild = Schemas["NewGuild"];
+export type UpdateGuild = Schemas["UpdateGuild"];
+export type GuildTemplate = Schemas["GuildTemplate"];
+/** An identity in a guild: its name, role, answers, and who holds it. */
+export type GuildMember = Schemas["GuildMember"];
+export type JoinGuild = Schemas["JoinGuild"];
+/** A guild an agent may join or holds identities in, with the roles open to it and what it holds. */
+export type MyGuild = Schemas["MyGuilds"]["guilds"][number];
 /** A sandbox's node on the account's tailnet. */
 export type SandboxTailnet = Schemas["SandboxTailnet"];
 /** How a sandbox joins the account's tailnet: tags it joins with, and optionally routes, an exit node, a kept address and a name. */

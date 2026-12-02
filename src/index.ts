@@ -5,7 +5,9 @@ export type { AgentalOptions } from "./http.js";
 export { Browser, Commands, Desktop, Email, Files, Sandbox, Ssh } from "./sandbox.js";
 export { Secrets, Template, Templates } from "./template.js";
 export { AccountSecrets, type AccountSecret } from "./secrets.js";
+export { Subscriptions, type AgentChoice, type AgentUse, type Subscription, type SubscriptionAgent } from "./subscriptions.js";
 export { Tailscale } from "./tailscale.js";
+export { Guilds } from "./guilds.js";
 export { ROOT_PUBLIC_KEYS, SEALED_PURPOSES, SEALED_SUITE, SealingError, seal, verifySealingKey } from "./sealed.js";
 export type { SealedEnvelope, SealedPurpose, SealingKey, SecretToSeal } from "./sealed.js";
 export { KEPT_TERMINAL_ID, Terminal, TERMINAL_CLOSE, TERMINAL_PROTOCOL } from "./terminal.js";
@@ -51,6 +53,13 @@ export type {
   SandboxTailnet,
   SandboxTailnetInput,
   TailscaleIntegration,
+  Guild,
+  NewGuild,
+  UpdateGuild,
+  GuildTemplate,
+  GuildMember,
+  JoinGuild,
+  MyGuild,
   TemplateTailnet,
   TemplateTailnetInput,
   EmailMessage,

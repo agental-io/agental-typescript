@@ -42,6 +42,7 @@ import type {
   FileLink,
   Folder,
 } from "./types.js";
+import { agentsOf, setAgentOf, type AgentChoice, type AgentUse, type SubscriptionAgent } from "./subscriptions.js";
 
 /** A create answers when the machine is ready, usually in under a minute. The API says to allow it three. */
 const CREATE_TIMEOUT_MS = 180_000;
@@ -1132,6 +1133,16 @@ export class Sandbox {
 
   get id(): string {
     return this.info.id;
+  }
+
+  /** How it reaches each coding agent's vendor: its template's choice, or one it set itself (from). */
+  async agents(): Promise<AgentChoice[]> {
+    return await agentsOf(this.http, this.path);
+  }
+
+  /** Sets how it reaches an agent's vendor itself, whatever its template picks; "template" follows its template again. */
+  async setAgent(agent: SubscriptionAgent, use: AgentUse | "template"): Promise<AgentChoice[]> {
+    return await setAgentOf(this.http, this.path, agent, use);
   }
 
   get name(): string {

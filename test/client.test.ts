@@ -38,6 +38,8 @@ import {
   type TelemetryTest,
   type Webhook,
   Tailscale,
+  Subscriptions,
+  Template,
 } from "../src/index.js";
 import { VERSION } from "../src/version.js";
 
@@ -1805,6 +1807,39 @@ test("with no key given, a client uses the one the agental command signed in wit
   }
 });
 
+test("a guild is made, attached, joined, listed, left and handed over by calls of their own", async () => {
+  const guild = { id: "gld_1", name: "marketing", brief: "", roles: [{ name: "reviewer", seats: 2, onDelete: "release" }], form: [], templates: [], createdAt: "t", updatedAt: "t" };
+  const member = { id: "gmb_1", name: "Atlas", role: "reviewer", answers: {}, holder: "sandbox", sandboxId: "sbx_1", joinedAt: "t" };
+  const { agental, sent } = scripted(
+    json(201, guild),
+    json(200, { templateId: "tpl_1", roles: ["reviewer"] }),
+    json(201, member),
+    json(200, { members: [member] }),
+    json(200, { guilds: [{ guild, rolesOpen: null, held: [member] }] }),
+    json(200, { ...member, sandboxId: "sbx_2" }),
+    new Response(null, { status: 204 }),
+  );
+  assert.equal((await agental.guilds.create({ name: "marketing", roles: [{ name: "reviewer", seats: 2 }] })).id, "gld_1");
+  await agental.guilds.attach("marketing", "tpl_1", ["reviewer"]);
+  assert.equal((await agental.guilds.join("marketing", { name: "Atlas", role: "reviewer" })).name, "Atlas");
+  assert.equal((await agental.guilds.members("marketing")).length, 1);
+  assert.equal((await agental.guilds.mine())[0]?.held[0]?.name, "Atlas");
+  assert.equal((await agental.guilds.handOver("marketing", "gmb_1", "sbx_2")).sandboxId, "sbx_2");
+  await agental.guilds.leave("marketing", "gmb_1");
+  assert.deepEqual(
+    sent.map((one) => [one.method, one.path, one.body]),
+    [
+      ["POST", "/v1/guilds", { name: "marketing", roles: [{ name: "reviewer", seats: 2 }] }],
+      ["PUT", "/v1/guilds/marketing/templates/tpl_1", { roles: ["reviewer"] }],
+      ["POST", "/v1/guilds/marketing/members", { name: "Atlas", role: "reviewer" }],
+      ["GET", "/v1/guilds/marketing/members", undefined],
+      ["GET", "/v1/guilds/mine", undefined],
+      ["POST", "/v1/guilds/marketing/members/gmb_1/handover", { sandboxId: "sbx_2" }],
+      ["DELETE", "/v1/guilds/marketing/members/gmb_1", undefined],
+    ],
+  );
+});
+
 test("a webhook is taken for agental's only with the signature its secret gives its body", async () => {
   const body = JSON.stringify({ event: "sandbox.stopped", data: { id: "sbx_1" } });
   const signature = `sha256=${createHmac("sha256", "whsec_1").update(body).digest("hex")}`;
@@ -3125,4 +3160,29 @@ test("Tailscale: a value that is not a client's secret, or a key not signed by a
   await assert.rejects(tailscaleOf(agental).connect("kTest1CNTRL", "tskey-client-kOther1CNTRL-averysecretvalue"), /not Tailscale OAuth client kTest1CNTRL's secret/);
   await assert.rejects(agental.tailscale.connect("kTest1CNTRL", "tskey-client-kTest1CNTRL-averysecretvalue"), (error) => error instanceof AgentalError && /not signed/.test(String(error)));
   assert.ok(sent.every((request) => request.method === "GET"));
+});
+
+test("a subscription's sign-in is begun and asked after; Claude's pasted code is sealed here for sign-in-code alone; a template and a sandbox pick each agent", async () => {
+  const key = sealedVectors.keys.key!;
+  const view = { agent: "claude", secret: "CLAUDE_CODE_OAUTH_TOKEN", state: "signing_in", signIn: { userCode: null, verificationUrl: null, authorizeUrl: "https://claude.com/x", expiresAt: "" }, expiresAt: null, renewAfter: null, account: null, why: null, signedInAt: null, revokeAt: "" };
+  const { agental, sent } = scripted(
+    json(201, view),
+    json(200, view),
+    json(200, { keys: [key] }),
+    json(200, { activeOrganizationId: "org_1" }),
+    json(200, { ...view, state: "signed_in", signIn: null }),
+    json(200, { agents: [{ agent: "claude", use: "subscription", secret: "CLAUDE_CODE_OAUTH_TOKEN", kept: "secret", signedOut: false, from: "template" }] }),
+  );
+  const subscriptions = new Subscriptions((agental as unknown as { http: ConstructorParameters<typeof Subscriptions>[0] }).http, [sealedVectors.root.publicKey]);
+  assert.equal((await subscriptions.signIn("claude")).state, "signing_in");
+  assert.deepEqual([sent[0]?.method, sent[0]?.path], ["POST", "/v1/subscriptions/claude/sign-in"]);
+  await assert.rejects(subscriptions.pasteCode("claude", "no-state-part"), /after its #/);
+  assert.equal((await subscriptions.pasteCode("claude", " pasted-code#state ")).state, "signed_in");
+  const pasted = sent[4]!;
+  assert.deepEqual([pasted.method, pasted.path], ["POST", "/v1/subscriptions/claude/code"]);
+  assert.equal((pasted.body as { sealed: { kid: string } }).sealed.kid, key.kid);
+  assert.ok(!JSON.stringify(pasted.body).includes("pasted-code"));
+  const template = new Template((agental as unknown as { http: ConstructorParameters<typeof Template>[0] }).http, { id: "tpl_1", name: "default", default: true } as never);
+  assert.equal((await template.setAgent("claude", "subscription"))[0]?.use, "subscription");
+  assert.deepEqual([sent[5]?.method, sent[5]?.path, sent[5]?.body], ["PUT", "/v1/templates/tpl_1/agents/claude", { use: "subscription" }]);
 });

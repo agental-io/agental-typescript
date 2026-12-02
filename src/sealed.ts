@@ -51,7 +51,7 @@ export interface SecretToSeal {
 }
 
 /** The uses a value can be sealed for. */
-export const SEALED_PURPOSES = ["variable", "tailscale-oauth"] as const;
+export const SEALED_PURPOSES = ["variable", "tailscale-oauth", "sign-in-code"] as const;
 export type SealedPurpose = (typeof SEALED_PURPOSES)[number];
 
 /** A sealed value. Only `kid` and `suite` say anything in the clear. */

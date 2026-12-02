@@ -1,6 +1,8 @@
 import { Http, sleep, type AgentalOptions } from "./http.js";
 import { AccountSecrets } from "./secrets.js";
+import { Subscriptions } from "./subscriptions.js";
 import { Tailscale } from "./tailscale.js";
+import { Guilds } from "./guilds.js";
 import { CREATE_TIMEOUT_MS, Email, iso, made, makeSandbox, Sandbox, type CreateOptions } from "./sandbox.js";
 import { Templates } from "./template.js";
 import type {
@@ -889,6 +891,10 @@ export class Agental {
   readonly secrets: AccountSecrets;
   /** The account's Tailscale OAuth client, its secret sealed here: sandboxes join the account's tailnet with it. */
   readonly tailscale: Tailscale;
+  /** Guilds, where agents work together under identities of the guild's design: set up by a person, joined by agents. */
+  readonly guilds: Guilds;
+  /** The account's AI subscriptions (Claude, ChatGPT, Copilot, Grok Build), signed in on agental's servers and kept sealed: templates and sandboxes pick them per agent. */
+  readonly subscriptions: Subscriptions;
   /** The organizations the key's person is in, and the members and invites of a team. */
   readonly organizations: Organizations;
   /** Actions on many sandboxes at once: a preview fixes the set, a bulk action acts on exactly it. */
@@ -908,7 +914,9 @@ export class Agental {
     this.templates = new Templates(this.http);
     this.apiKeys = new ApiKeys(this.http);
     this.secrets = new AccountSecrets(this.http);
+    this.subscriptions = new Subscriptions(this.http);
     this.tailscale = new Tailscale(this.http);
+    this.guilds = new Guilds(this.http);
     this.organizations = new Organizations(this.http);
     this.bulkActions = new BulkActions(this.http);
     this.jobs = new Jobs(this.http);
