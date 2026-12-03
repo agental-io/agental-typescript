@@ -818,6 +818,11 @@ class Servers {
     return (await this.http.json<Server>({ method: "POST", path: `${this.path(id)}/drain`, replay: true })).body;
   }
 
+  /** Puts a drained server back into placement: it takes new sandboxes again. A server opens by itself when it first joins. */
+  async open(id: string): Promise<Server> {
+    return (await this.http.json<Server>({ method: "POST", path: `${this.path(id)}/open`, replay: true })).body;
+  }
+
   /**
    * Says a server is gone for good, once its agent has been away for 24 hours and it takes no
    * new sandbox (drain it first); before then it is refused with box_not_lost. This cannot be
@@ -1068,7 +1073,7 @@ export class Agental {
   /**
    * How close your account runs to its plan's limits. `now` is where it stands: how many units
    * it runs and may run at once (runningUnits; a tiny sandbox is 1, a small 2, a medium 4, a
-   * large 8), what it started in the last 15 minutes against its free starts, what it has spent on burst
+   * large 8, an xlarge 16), what it started in the last 15 minutes against its free starts, what it has spent on burst
    * fees this month against its budget, and what one sandbox of each size would cost to start
    * now. Over the range, today (UTC) unless from and to say otherwise: what it ran against its
    * running count (series, atRunningCountMs), each burst, what did not start and why
@@ -1285,7 +1290,7 @@ export class Agental {
    * null for the default and left out to keep what was set. The template is used only where GitHub
    * says the repository is private and runs no workflows from fork pull requests.
    */
-  async setRunsOnRepository(repository: string, settings: { poolMax?: number | null; templateId?: string | null; size?: "tiny" | "small" | "medium" | "large" | null }): Promise<RunsOnRepository> {
+  async setRunsOnRepository(repository: string, settings: { poolMax?: number | null; templateId?: string | null; size?: "tiny" | "small" | "medium" | "large" | "xlarge" | null }): Promise<RunsOnRepository> {
     return (await this.http.json<RunsOnRepository>({ method: "PUT", path: `/v1/runs-on/repositories/${repoPath(repository)}`, body: settings, replay: true })).body;
   }
 

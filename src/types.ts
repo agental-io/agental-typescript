@@ -124,7 +124,11 @@ export type UpdateJob = Schemas["UpdateJob"];
 export type PutJob = Schemas["PutJob"];
 /** A job's inputs, by name: a default, null for one a run must be given, or { default, secret }. */
 export type JobInputs = NonNullable<CreateJob["inputs"]>;
-/** An event that starts a job, as create(), update() and put() take it: another job's run ending ({ on: "job.run_finished", job, outcome }), or mail to a sandbox ({ on: "email.received", sandbox }). */
+/**
+ * An event that starts a job, as create(), update() and put() take it: another job's run ending ({ on: "job.run_finished", job, outcome }),
+ * mail to a sandbox ({ on: "email.received", sandbox }), or a request to an identity the job's sandbox holds in a guild
+ * ({ on: "guild.request", guild, member }), which starts the sandbox only while it is stopped.
+ */
 export type JobEvent = NonNullable<CreateJob["events"]>[number];
 /** A job's HTTP address: POST to its url starts a run, from anywhere, with the secret it was made with. */
 export type JobTrigger = Schemas["JobTrigger"];

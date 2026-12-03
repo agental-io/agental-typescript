@@ -179,6 +179,31 @@ test("what the API would refuse is refused before anything is sent, as ApiError 
   }
 });
 
+test("a refusal names a word as the Dockerfile writes it, never with an ARG's value in it", () => {
+  for (const [body, message] of [
+    ["EXPOSE $SECRET", "line 3: EXPOSE $SECRET is not supported; list each port as a number, with /tcp or /udp"],
+    ["COPY $SECRET/../../x /y", "line 3: COPY $SECRET/../../x: a source cannot leave the build's folder"],
+    ['ENV "$SECRET"=x', 'line 3: ENV "$SECRET" is not a name a variable can have: letters, digits and _, not starting with a digit'],
+  ] as const) {
+    assert.throws(
+      () => parseDockerfile(`FROM agental\nARG SECRET\n${body}\n`, { SECRET: "s3cret-marker" }),
+      (error: unknown) => error instanceof ApiError && error.message === message,
+      body,
+    );
+  }
+});
+
+test("a variable that doubles itself is refused once a word passes 65,536 characters, as the API refuses it", () => {
+  assert.throws(
+    () => parseDockerfile(`FROM agental\nENV A=xxxxxxxx\n${"ENV A=$A$A\n".repeat(14)}`),
+    // The word is A=$A$A: line 15's is "A=" and 65,536 characters.
+    (error: unknown) =>
+      error instanceof ApiError && error.line === 15 && error.instruction === "ENV" && error.message === "line 15: a word expands to more than 65536 characters; no step of a build takes one so long",
+  );
+  // A word of 65,536 characters is taken.
+  assert.doesNotThrow(() => parseDockerfile(`FROM agental\nENV A=xxxxxxxx\n${"ENV A=$A$A\n".repeat(12)}COPY $A$A /y/\n`));
+});
+
 // --- The calls, against scripted answers ------------------------------------------------------------------------------
 
 interface Asked {

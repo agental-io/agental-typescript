@@ -2971,6 +2971,8 @@ function server(changes: Partial<Server> = {}): Server {
     agent: { state: "waiting", version: null, lastSeenAt: null, joinTokenExpiresAt: "2026-12-02T09:00:00.000Z" },
     publicAddress: null,
     cores: null,
+    smt: { on: null, allowed: null },
+    ksm: { on: null },
     holds: { creating: 0, running: 0, stopped: 0, failed: 0, withSnapshots: 0 },
     addedAt: "2026-12-01T09:00:00.000Z",
     ...changes,

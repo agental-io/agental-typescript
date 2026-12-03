@@ -1443,11 +1443,12 @@ export class Sandbox {
     if (answer.status !== 202) {
       return this;
     }
-    // Its memory is still being written, and the stop goes on: read it until it has stopped.
+    // Its memory is still being written, and the stop goes on: read it until it has stopped, which keeping its memory
+    // is shown as paused (an API from before paused says stopped).
     const operationId = answer.headers.get("operation-id");
     const timeoutMs = options.timeoutMs ?? RESTORE_TIMEOUT_MS;
     const deadline = Date.now() + timeoutMs;
-    while (this.info.status !== "stopped") {
+    while (this.info.status !== "stopped" && this.info.status !== "paused") {
       if (operationId) {
         const { operation } = (await this.http.json<{ operation: Operation }>({ method: "GET", path: `/v1/operations/${operationId}`, replay: true })).body;
         if (operation.status === "failed") {

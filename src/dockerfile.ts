@@ -91,7 +91,7 @@ export function parseDockerfile(dockerfile: string, args: Record<string, string>
     if ((instruction === "WORKDIR" || instruction === "USER") && text.includes("$")) {
       keptVariable ??= { line, instruction };
     }
-    const word = (input: string) => expandWords(input, lookup, false, refuse)[0] ?? "";
+    const word = (input: string) => expandWords(input, lookup, false, refuse)[0]?.value ?? "";
     const words = (input: string) => expandWords(input, lookup, true, refuse);
 
     switch (instruction) {
@@ -247,7 +247,7 @@ function jsonArgv(rest: string): string[] | null {
 }
 
 /** A COPY's or ADD's sources: paths in the context, normalised, never leaving it, as the build's guest takes them. */
-function copySources(rest: string, instruction: "COPY" | "ADD", word: (input: string) => string, words: (input: string) => string[], refuse: (why: string) => never): string[] {
+function copySources(rest: string, instruction: "COPY" | "ADD", word: (input: string) => string, words: (input: string) => Word[], refuse: (why: string) => never): string[] {
   let remaining = rest;
   for (let flag = /^--([A-Za-z-]+)(?:=(\S*))?\s*/.exec(remaining); flag !== null; flag = /^--([A-Za-z-]+)(?:=(\S*))?\s*/.exec(remaining)) {
     const [whole, name, value] = flag;
@@ -262,24 +262,25 @@ function copySources(rest: string, instruction: "COPY" | "ADD", word: (input: st
   }
 
   const argv = jsonArgv(remaining);
-  const paths = argv === null ? words(remaining) : argv.map(word);
+  const paths = argv === null ? words(remaining) : argv.map((written) => ({ value: word(written), written }));
   if (paths.length < 2) refuse(`${instruction} needs a source in the build's folder and a destination`);
-  const sources = paths.slice(0, -1).map((source) => {
+  // A refusal names a source as written, never as expanded, which may hold an ARG's or an ENV's value.
+  const sources = paths.slice(0, -1).map(({ value: source, written }) => {
     if (/^[a-z][a-z0-9+.-]*:\/\//i.test(source) || source.startsWith("git@")) {
       refuse(`${instruction} of a URL is not supported; download it with RUN curl or RUN git clone`);
     }
-    if (source.startsWith("/")) refuse(`${instruction} ${source}: a source is a path in the build's folder, not an absolute path`);
+    if (source.startsWith("/")) refuse(`${instruction} ${written}: a source is a path in the build's folder, not an absolute path`);
     const normalised = normalizePosix(source);
     if (normalised === ".." || normalised.startsWith("../")) {
-      refuse(`${instruction} ${source}: a source cannot leave the build's folder`);
+      refuse(`${instruction} ${written}: a source cannot leave the build's folder`);
     }
     if (instruction === "ADD" && ARCHIVE.test(normalised)) {
-      refuse(`ADD of an archive (${source}) is not supported, since Docker would unpack it and agental does not; COPY it and unpack it with RUN tar or RUN unzip`);
+      refuse(`ADD of an archive (${written}) is not supported, since Docker would unpack it and agental does not; COPY it and unpack it with RUN tar or RUN unzip`);
     }
     return normalised;
   });
 
-  const given = paths.at(-1)!;
+  const given = paths.at(-1)!.value;
   const intoDirectory = given.endsWith("/") || /(^|\/)\.\.?$/.test(given);
   if (sources.length > 1 && !intoDirectory) {
     refuse(`${instruction} of more than one source needs a destination directory ending in /`);
@@ -287,57 +288,87 @@ function copySources(rest: string, instruction: "COPY" | "ADD", word: (input: st
   return sources;
 }
 
-function envOf(rest: string, word: (input: string) => string, words: (input: string) => string[], refuse: (why: string) => never): Array<{ name: string; value: string }> {
+function envOf(rest: string, word: (input: string) => string, words: (input: string) => Word[], refuse: (why: string) => never): Array<{ name: string; value: string }> {
   const firstWord = /^\S*/.exec(rest)![0];
-  let variables: Array<{ name: string; value: string }>;
+  // Each variable with its name as written, which a refusal names (nameAsWritten).
+  let variables: Array<{ name: string; value: string; written: string }>;
   if (!firstWord.includes("=")) {
     const value = rest.slice(firstWord.length).trim();
     if (firstWord === "" || value === "") refuse("ENV needs name=value, or a name and a value");
-    variables = [{ name: firstWord, value: word(value) }];
+    variables = [{ name: firstWord, value: word(value), written: firstWord }];
   } else {
     variables = words(rest).map((pair) => {
-      const equals = pair.indexOf("=");
-      if (equals < 0) refuse(`ENV ${pair} has no value; write ${pair}=value`);
-      return { name: pair.slice(0, equals), value: pair.slice(equals + 1) };
+      const equals = pair.value.indexOf("=");
+      if (equals < 0) refuse(`ENV ${pair.written} has no value; write ${pair.written}=value`);
+      return { name: pair.value.slice(0, equals), value: pair.value.slice(equals + 1), written: nameAsWritten(pair) };
     });
   }
-  for (const { name } of variables) {
-    if (!NAME.test(name)) refuse(`ENV ${name} is not a name a variable can have: letters, digits and _, not starting with a digit`);
+  for (const { name, written } of variables) {
+    if (!NAME.test(name)) refuse(`ENV ${written} is not a name a variable can have: letters, digits and _, not starting with a digit`);
   }
-  return variables;
+  return variables.map(({ name, value }) => ({ name, value }));
 }
 
-function argsOf(declarations: string[], given: Record<string, string>, refuse: (why: string) => never): Array<{ name: string; value: string | null }> {
+function argsOf(declarations: Word[], given: Record<string, string>, refuse: (why: string) => never): Array<{ name: string; value: string | null }> {
   if (declarations.length === 0) refuse("ARG needs a name");
   return declarations.map((declaration) => {
-    const equals = declaration.indexOf("=");
-    const name = equals < 0 ? declaration : declaration.slice(0, equals);
-    if (!NAME.test(name)) refuse(`ARG ${name} is not a name a variable can have: letters, digits and _, not starting with a digit`);
-    const fallback = equals < 0 ? null : declaration.slice(equals + 1);
+    const equals = declaration.value.indexOf("=");
+    const name = equals < 0 ? declaration.value : declaration.value.slice(0, equals);
+    if (!NAME.test(name)) refuse(`ARG ${nameAsWritten(declaration)} is not a name a variable can have: letters, digits and _, not starting with a digit`);
+    const fallback = equals < 0 ? null : declaration.value.slice(equals + 1);
     return { name, value: Object.hasOwn(given, name) ? given[name]! : fallback };
   });
 }
 
-function checkPorts(given: string[], refuse: (why: string) => never): void {
+/**
+ * A name=value word's name as the Dockerfile writes it, for a refusal: up to its first = as written, or the whole word
+ * when its = came from a variable. Never the expanded name, nor the value: either may be an ENV's or an ARG's.
+ */
+function nameAsWritten(pair: Word): string {
+  const equals = pair.written.indexOf("=");
+  return equals < 0 ? pair.written : pair.written.slice(0, equals);
+}
+
+function checkPorts(given: Word[], refuse: (why: string) => never): void {
   if (given.length === 0) refuse("EXPOSE needs a port");
-  for (const written of given) {
-    const port = /^([0-9]+)(?:\/(tcp|udp))?$/i.exec(written);
+  for (const { value, written } of given) {
+    const port = /^([0-9]+)(?:\/(tcp|udp))?$/i.exec(value);
     if (port === null) refuse(`EXPOSE ${written} is not supported; list each port as a number, with /tcp or /udp`);
     const number = Number(port[1]);
     if (number < 1 || number > 65535) refuse(`EXPOSE ${written}: a port is from 1 to 65535`);
   }
 }
 
+/** The longest a word may grow as its variables are expanded, as the API holds it. */
+const EXPANDED_MOST = 65_536;
+
+/**
+ * A word as expanded, and as the Dockerfile writes it. A refusal quotes only the written one: the expanded one may hold
+ * an ARG's or an ENV's value, which no message carries.
+ */
+type Word = { value: string; written: string };
+
 /**
  * Docker's word processing for COPY, ADD, ENV, WORKDIR, USER and EXPOSE: '...' taken as it is, "..." and bare text with
  * $VAR, ${VAR}, ${VAR:-default}, ${VAR-default}, ${VAR:+alternative} and ${VAR+alternative} replaced, \ escaping the
  * next character. With split, unquoted whitespace separates words; without, the input is one word.
  */
-function expandWords(input: string, lookup: (name: string) => string | undefined, split: boolean, refuse: (why: string) => never): string[] {
-  const words: string[] = [];
+function expandWords(input: string, lookup: (name: string) => string | undefined, split: boolean, refuse: (why: string) => never): Word[] {
+  const words: Word[] = [];
   let word = "";
   let inWord = false;
+  // Where the word being read starts in input, so that its written text can be kept beside its value.
+  let start = 0;
   let at = 0;
+
+  // A word is held to EXPANDED_MOST characters as it grows, as the API holds it: a variable that doubles itself line
+  // after line would otherwise build strings of a gigabyte in the caller's process before anything is sent.
+  const capped = (grown: string): string => {
+    if (grown.length > EXPANDED_MOST) {
+      refuse(`a word expands to more than ${EXPANDED_MOST} characters; no step of a build takes one so long`);
+    }
+    return grown;
+  };
 
   const variable = (): string => {
     at++;
@@ -381,7 +412,7 @@ function expandWords(input: string, lookup: (name: string) => string | undefined
         text += input[at + 1];
         at += 2;
       } else if (input[at] === "$") {
-        text += variable();
+        text = capped(text + variable());
       } else {
         text += input[at];
         at++;
@@ -395,12 +426,13 @@ function expandWords(input: string, lookup: (name: string) => string | undefined
   while (at < input.length) {
     const char = input[at]!;
     if (split && /\s/.test(char)) {
-      if (inWord) words.push(word);
+      if (inWord) words.push({ value: word, written: input.slice(start, at) });
       word = "";
       inWord = false;
       at++;
       continue;
     }
+    if (!inWord) start = at;
     inWord = true;
     if (char === "\\") {
       word += at + 1 < input.length ? input[at + 1] : char;
@@ -417,7 +449,7 @@ function expandWords(input: string, lookup: (name: string) => string | undefined
           word += input[at + 1];
           at += 2;
         } else if (input[at] === "$") {
-          word += variable();
+          word = capped(word + variable());
         } else {
           word += input[at];
           at++;
@@ -426,13 +458,13 @@ function expandWords(input: string, lookup: (name: string) => string | undefined
       if (at >= input.length) refuse('a " is not closed');
       at++;
     } else if (char === "$") {
-      word += variable();
+      word = capped(word + variable());
     } else {
       word += char;
       at++;
     }
   }
-  if (inWord) words.push(word);
+  if (inWord) words.push({ value: word, written: input.slice(start, at) });
   return words;
 }
 
