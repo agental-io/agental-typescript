@@ -2299,6 +2299,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/connections/apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The account's OAuth apps, and the address each must be registered with at its service as where the service sends the person back. */
+        get: operations["listConnectionApps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/connections/apps/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Keeps an OAuth app, in place of one of the same name. Its value is sealed by the caller to the key GET /v1/secrets/key publishes, for the account and this name, with the purpose connection-app and the service's token host as its host: JSON of clientId, clientSecret, and service (authorizeUrl, tokenUrl, hosts the token may go to, and clientAuth basic or post). An app with no secret is refused when a sign-in begins. */
+        put: operations["putConnectionApp"];
+        post?: never;
+        /** @description Deletes an app no connection signs in through. */
+        delete: operations["deleteConnectionApp"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The account's own connections, or with user, that user's. */
+        get: operations["listConnections"];
+        put?: never;
+        /** @description Begins a connection's sign-in on one of agental's servers: a new connection, or one of the same name signed in again. Open the answer's signIn.url in the browser where the person approves it: it sends that browser to the service's page, and only that browser can finish it, within 30 minutes. Ask GET /v1/connections/{id} until it is signed_in. The account's own connection's token is kept as the account secret named in name; with user, it is that user's connection, kept apart from the account's secrets, and send them the link yourself. Either is sealed, and renewed by agental before it expires. */
+        post: operations["connect"];
+        /** @description Deletes all of one of your users' connections, as DELETE /v1/connections/{id} does each: for a user who leaves your product. */
+        delete: operations["deleteUserConnections"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/connections/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description One connection. A sign-in under way is asked after on its server first, so this is what to ask until it is signed_in. */
+        get: operations["getConnection"];
+        put?: never;
+        post?: never;
+        /** @description Deletes a connection here: its token (for the account's own, its secret, taken off every template and sandbox that used it) and its refresh token. It is not ended at the service: end it there too. */
+        delete: operations["deleteConnection"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sandboxes/{id}/agents": {
         parameters: {
             query?: never;
@@ -4260,7 +4332,7 @@ export interface paths {
         get: operations["getImageBuild"];
         put?: never;
         post?: never;
-        /** @description Cancels the build while it is building: its sandbox is deleted, and it ends failed, cancelled, within a minute. Otherwise removes it, its files gone from agental's bucket and from every server that holds a copy, when nothing uses it: a sandbox, a snapshot, a snapshot's copy or an archive made from it, a template that pins it, or, while it is the image's current build, a template that names the image. Answers the build as it is then: one that ended ready as it was cancelled is answered ready, to be removed by a second delete. */
+        /** @description Removes a build that has ended, its files gone from agental's bucket and from every server that holds a copy, when nothing uses it: a sandbox, a snapshot, a snapshot's copy or an archive made from it, a template that pins it, or, while it is the image's current build, a template that names the image. A build still building is refused: cancel it first (POST /v1/images/{name}/builds/{number}/cancel). Answers the build as it is then. */
         delete: operations["deleteImageBuild"];
         options?: never;
         head?: never;
@@ -4278,6 +4350,23 @@ export interface paths {
         get: operations["getImageBuildLog"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/images/{name}/builds/{number}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Cancels a build while it is building: its sandbox is deleted, and it ends failed, cancelled, within a minute. A build that has ended is refused, and nothing that is built is ever deleted by this call: remove an ended build with DELETE /v1/images/{name}/builds/{number}. Answers the build as it is then: one that ended ready as it was cancelled is answered ready. */
+        post: operations["cancelImageBuild"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5074,6 +5163,25 @@ export interface components {
                 /** @description The roles it may join in; null or left out for any. */
                 roles?: string[] | null;
             }[];
+            /**
+             * @description The account's connections this sandbox uses, beside those its template uses, by name (GET /v1/connections): its commands find each under its name, holding a stand-in, from its first start, and the token goes only to its service. One that is not connected now refuses the create with 409 connection_missing, naming it. Takes the action secret.write and a key that reaches the whole account.
+             * @example [
+             *       "GITHUB_TOKEN"
+             *     ]
+             */
+            connections?: string[];
+            /**
+             * @description Your own id for the user this sandbox is made for (docs/connections.md): it is theirs for its whole life, and only their connections reach it, those userConnections names. Takes the action secret.write and a key that reaches the whole account.
+             * @example user_123
+             */
+            user?: string;
+            /**
+             * @description Which of user's connections it uses, by their names (GET /v1/connections?user=): its commands find each under its name, holding a stand-in, from its first start, and it acts as that user at the service. Where its template, connections or its own variables name one of the same name, the user's is the one it gets, and stays theirs, worth nothing, once it is signed out or removed. One the user has not connected refuses the create with 409 connection_missing, naming it, so you can send them to connect first.
+             * @example [
+             *       "GOOGLE_TOKEN"
+             *     ]
+             */
+            userConnections?: string[];
         };
         SpotInput: {
             /**
@@ -7313,7 +7421,7 @@ export interface components {
                  *       "exec"
                  *     ]
                  */
-                actions: ("sandbox.read" | "sandbox.create" | "sandbox.fork" | "sandbox.update" | "sandbox.auto-stop" | "sandbox.stop" | "sandbox.resume" | "sandbox.delete" | "sandbox.delete-own" | "exec" | "job.read" | "job.write" | "job.run" | "file.read" | "file.write" | "agent.prompt" | "ssh" | "desktop" | "host" | "network.write" | "secret.read" | "secret.write" | "tailscale.read" | "tailscale.write" | "email.read" | "email.send" | "email.manage" | "snapshot.read" | "snapshot.write" | "template.read" | "template.write" | "bucket.read" | "bucket.write" | "image.read" | "image.build" | "image.delete" | "guild.read" | "guild.write" | "guild.join" | "key.manage" | "account.read" | "account.admin" | "members.read" | "members.admin" | "*")[];
+                actions: ("sandbox.read" | "sandbox.create" | "sandbox.fork" | "sandbox.update" | "sandbox.auto-stop" | "sandbox.stop" | "sandbox.resume" | "sandbox.delete" | "sandbox.delete-own" | "exec" | "job.read" | "job.write" | "job.run" | "file.read" | "file.write" | "agent.prompt" | "ssh" | "desktop" | "host" | "network.write" | "secret.read" | "secret.write" | "tailscale.read" | "tailscale.write" | "email.read" | "email.send" | "email.manage" | "snapshot.read" | "snapshot.write" | "template.read" | "template.write" | "bucket.read" | "bucket.write" | "image.read" | "image.build" | "image.cancel" | "image.delete" | "guild.read" | "guild.write" | "guild.join" | "key.manage" | "account.read" | "account.admin" | "members.read" | "members.admin" | "*")[];
                 /** @description The sandboxes the key is limited to, together with templateIds. Empty, with templateIds also empty and madeOnly false, means every sandbox of the account. */
                 sandboxIds: string[];
                 /** @description True for a key that can reach only the sandboxes it created and their snapshots. */
@@ -7488,6 +7596,67 @@ export interface components {
             enc: string;
             /** @description The sealed value, base64url. */
             ct: string;
+        };
+        ConnectionApps: {
+            apps: components["schemas"]["ConnectionApp"][];
+            /** @description Register each app at its service with this as its redirect (callback) address. */
+            returnUrl: string;
+        };
+        /** @description An OAuth app a connection signs in through: never what its envelope holds, which agental's API cannot read. */
+        ConnectionApp: {
+            /** @example GITHUB_APP */
+            name: string;
+            /** @description The account's own connections that sign in through it. */
+            usedBy: string[];
+            /** @description How many of your users' connections sign in through it. */
+            endUsers: number;
+            /** @description Where your users' browsers may be sent on to once the service sent them back: these alone, as normalized. */
+            returnUrls: string[];
+            createdAt: string;
+            updatedAt: string;
+        };
+        Connections: {
+            connections: components["schemas"]["Connection"][];
+        };
+        /** @description A connection to an account at another service: never its token, which agental's API cannot read. */
+        Connection: {
+            /** @example conn_0123456789abcdef01234567 */
+            id: string;
+            /**
+             * @description The variable its sandboxes read: their commands find a stand-in under it. For the account's own, also the account secret its token is kept as, which templates and sandboxes use by name.
+             * @example GITHUB_TOKEN
+             */
+            name: string;
+            /**
+             * @description Your user it is, by your own id; null for the account's own connection.
+             * @example user_123
+             */
+            user: string | null;
+            /** @description The app it signs in through. */
+            app: string;
+            /**
+             * @description signing_in: a sign-in is under way, as signIn shows; one kept from before goes on working until it finishes. signed_out: the service ended it, or it expired, and it is signed in again.
+             * @enum {string}
+             */
+            state: "none" | "signing_in" | "signed_in" | "signed_out";
+            signIn: {
+                /** @description The link to open in the browser where the person will approve it: it sends that browser on to the service's page, and works once. Answered only to whoever began the sign-in, and null when it is asked after. */
+                url: string | null;
+                expiresAt: string;
+            } | null;
+            /** @description What it asks the service for. */
+            scopes: string[];
+            /** @description What the service said it granted; empty where it did not say. */
+            granted: string[];
+            /** @description Where its token goes: the hosts its service names. Nowhere else, and never into a sandbox. */
+            hosts: string[];
+            /** @description When its token stops working; agental renews it before then where the service gave a way to. Null for one good until revoked. */
+            expiresAt: string | null;
+            renewAfter: string | null;
+            /** @description Why it is signed out, or why the last sign-in or renewal did not finish. */
+            why: string | null;
+            signedInAt: string | null;
+            createdAt: string;
         };
         TemplateAgents: {
             agents: components["schemas"]["TemplateAgent"][];
@@ -7900,7 +8069,7 @@ export interface components {
              *       "exec"
              *     ]
              */
-            actions: ("sandbox.read" | "sandbox.create" | "sandbox.fork" | "sandbox.update" | "sandbox.auto-stop" | "sandbox.stop" | "sandbox.resume" | "sandbox.delete" | "sandbox.delete-own" | "exec" | "job.read" | "job.write" | "job.run" | "file.read" | "file.write" | "agent.prompt" | "ssh" | "desktop" | "host" | "network.write" | "secret.read" | "secret.write" | "tailscale.read" | "tailscale.write" | "email.read" | "email.send" | "email.manage" | "snapshot.read" | "snapshot.write" | "template.read" | "template.write" | "bucket.read" | "bucket.write" | "image.read" | "image.build" | "image.delete" | "guild.read" | "guild.write" | "guild.join" | "key.manage" | "account.read" | "account.admin" | "members.read" | "members.admin" | "*")[];
+            actions: ("sandbox.read" | "sandbox.create" | "sandbox.fork" | "sandbox.update" | "sandbox.auto-stop" | "sandbox.stop" | "sandbox.resume" | "sandbox.delete" | "sandbox.delete-own" | "exec" | "job.read" | "job.write" | "job.run" | "file.read" | "file.write" | "agent.prompt" | "ssh" | "desktop" | "host" | "network.write" | "secret.read" | "secret.write" | "tailscale.read" | "tailscale.write" | "email.read" | "email.send" | "email.manage" | "snapshot.read" | "snapshot.write" | "template.read" | "template.write" | "bucket.read" | "bucket.write" | "image.read" | "image.build" | "image.cancel" | "image.delete" | "guild.read" | "guild.write" | "guild.join" | "key.manage" | "account.read" | "account.admin" | "members.read" | "members.admin" | "*")[];
             /** @description The sandboxes the key is limited to, together with templateIds. Empty, with templateIds also empty and madeOnly false, means every sandbox of the account. */
             sandboxIds: string[];
             /** @description True for a key that can reach only the sandboxes it created and their snapshots. */
@@ -7930,7 +8099,7 @@ export interface components {
              */
             name: string;
             /**
-             * @description read-only: sandbox.read, file.read, job.read, snapshot.read, template.read, bucket.read, image.read, guild.read and account.read (which includes members.read); no secrets and no mail. full-sandbox: sandbox.read, sandbox.auto-stop, exec, file.read, file.write, agent.prompt, ssh, desktop, host, snapshot.read, snapshot.write, sandbox.stop, job.read, job.write and job.run. ci: full-sandbox without job.write, plus sandbox.create, sandbox.fork, sandbox.resume, sandbox.delete-own, image.read and image.build. admin: *, every action. Send either preset or actions, not both.
+             * @description read-only: sandbox.read, file.read, job.read, snapshot.read, template.read, bucket.read, image.read, guild.read and account.read (which includes members.read); no secrets and no mail. full-sandbox: sandbox.read, sandbox.auto-stop, exec, file.read, file.write, agent.prompt, ssh, desktop, host, snapshot.read, snapshot.write, sandbox.stop, job.read, job.write and job.run. ci: full-sandbox without job.write, plus sandbox.create, sandbox.fork, sandbox.resume, sandbox.delete-own, image.read, image.build and image.cancel. admin: *, every action. Send either preset or actions, not both.
              * @example ci
              * @enum {string}
              */
@@ -7942,7 +8111,7 @@ export interface components {
              *       "email.send"
              *     ]
              */
-            actions?: ("sandbox.read" | "sandbox.create" | "sandbox.fork" | "sandbox.update" | "sandbox.auto-stop" | "sandbox.stop" | "sandbox.resume" | "sandbox.delete" | "sandbox.delete-own" | "exec" | "job.read" | "job.write" | "job.run" | "file.read" | "file.write" | "agent.prompt" | "ssh" | "desktop" | "host" | "network.write" | "secret.read" | "secret.write" | "tailscale.read" | "tailscale.write" | "email.read" | "email.send" | "email.manage" | "snapshot.read" | "snapshot.write" | "template.read" | "template.write" | "bucket.read" | "bucket.write" | "image.read" | "image.build" | "image.delete" | "guild.read" | "guild.write" | "guild.join" | "key.manage" | "account.read" | "account.admin" | "members.read" | "members.admin" | "*")[];
+            actions?: ("sandbox.read" | "sandbox.create" | "sandbox.fork" | "sandbox.update" | "sandbox.auto-stop" | "sandbox.stop" | "sandbox.resume" | "sandbox.delete" | "sandbox.delete-own" | "exec" | "job.read" | "job.write" | "job.run" | "file.read" | "file.write" | "agent.prompt" | "ssh" | "desktop" | "host" | "network.write" | "secret.read" | "secret.write" | "tailscale.read" | "tailscale.write" | "email.read" | "email.send" | "email.manage" | "snapshot.read" | "snapshot.write" | "template.read" | "template.write" | "bucket.read" | "bucket.write" | "image.read" | "image.build" | "image.cancel" | "image.delete" | "guild.read" | "guild.write" | "guild.join" | "key.manage" | "account.read" | "account.admin" | "members.read" | "members.admin" | "*")[];
             /** @description Limits the key to these sandboxes, and the ones it creates. With templateIds, the key reaches only the sandboxes on those templates, so each sandbox here must be on one of them (400 sandbox_off_templates otherwise), and one moved to another template since leaves its reach. Every other sandbox, snapshot and route of the account returns 404 to it. */
             sandboxIds?: string[];
             /**
@@ -9805,6 +9974,12 @@ export interface components {
              * @enum {string}
              */
             onDelete: "keep" | "release";
+            /** @description How long a holder keeps a request to this role it took, 5 to 1440 minutes; null for the default, 30. */
+            claimMinutes: number | null;
+            /** @description How many messages a holder posts a minute, 1 to 60; null for the default, 6. */
+            postsPerMinute: number | null;
+            /** @description The roles a holder may post to, by to or toRole; null for everyone. A post to everyone, or to another role, is refused 403 post_not_allowed. An answer goes to its asker whatever this says. */
+            postsTo: string[] | null;
         };
         GuildFormField: {
             /**
@@ -9879,6 +10054,12 @@ export interface components {
                  * @enum {string}
                  */
                 onDelete?: "keep" | "release";
+                /** @description How long a holder keeps a request to this role it took, 5 to 1440 minutes; null for the default, 30. */
+                claimMinutes?: number | null;
+                /** @description How many messages a holder posts a minute, 1 to 60; null for the default, 6. */
+                postsPerMinute?: number | null;
+                /** @description The roles a holder may post to, by to or toRole; null for everyone. A post to everyone, or to another role, is refused 403 post_not_allowed. An answer goes to its asker whatever this says. */
+                postsTo?: string[] | null;
             }[];
             /** @description Up to 20 fields beside name and role. Left out, none. */
             form?: {
@@ -9923,6 +10104,12 @@ export interface components {
                  * @enum {string}
                  */
                 onDelete?: "keep" | "release";
+                /** @description How long a holder keeps a request to this role it took, 5 to 1440 minutes; null for the default, 30. */
+                claimMinutes?: number | null;
+                /** @description How many messages a holder posts a minute, 1 to 60; null for the default, 6. */
+                postsPerMinute?: number | null;
+                /** @description The roles a holder may post to, by to or toRole; null for everyone. A post to everyone, or to another role, is refused 403 post_not_allowed. An answer goes to its asker whatever this says. */
+                postsTo?: string[] | null;
             }[];
             /** @description The form, whole, in place of the one it has. */
             form?: {
@@ -10352,7 +10539,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description key_action_forbidden: the API key lacks an action the request needs: ssh for sshKeys, network.write for egress. Nothing was created. */
+            /** @description key_action_forbidden: the API key lacks an action the request needs: ssh for sshKeys, network.write for egress, guild.write for guilds, secret.write for connections and user. key_reach_limited: guilds, connections or user, from a key held to some sandboxes or templates. Nothing was created. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -10370,7 +10557,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description capacity_exceeded: no server in the region has room for it now; try again later. name_taken: one of your sandboxes has that name. account_limit_reached: your account holds as many sandboxes as it may at a time; delete one first. idempotency_conflict: the Idempotency-Key was used before with a different body. box_of_another_organization: the box named, or the one the snapshot is kept on, is a server another account joined. too_many_addresses: the template's rule and network.allow come to more than 100 addresses. spot_capacity_exceeded: a spot sandbox, and no server in the region has spare room for one now; try again later. spot_needs_top_up: spot sandboxes come with the account's first top-up. spot_keeps_no_memory: onTimeout stop_with_memory on a spot sandbox, which never keeps its memory. under_way: the snapshot it is made from cannot be used for a moment, as it is being moved or discarded; try again in a minute. snapshot_in_storage_only: the snapshot is kept in storage only (its kept is storage), and its copy cannot be restored now: no server in the region restores copies yet, or the copy was found gone. template_start_unavailable: to an API key held to some sandboxes, the template's start is a snapshot it does not reach, and it cannot make a sandbox now; send snapshotId null for a new machine. */
+            /** @description capacity_exceeded: no server in the region has room for it now; try again later. name_taken: one of your sandboxes has that name. account_limit_reached: your account holds as many sandboxes as it may at a time; delete one first. idempotency_conflict: the Idempotency-Key was used before with a different body. box_of_another_organization: the box named, or the one the snapshot is kept on, is a server another account joined. too_many_addresses: the template's rule and network.allow come to more than 100 addresses. spot_capacity_exceeded: a spot sandbox, and no server in the region has spare room for one now; try again later. spot_needs_top_up: spot sandboxes come with the account's first top-up. spot_keeps_no_memory: onTimeout stop_with_memory on a spot sandbox, which never keeps its memory. under_way: the snapshot it is made from cannot be used for a moment, as it is being moved or discarded; try again in a minute. snapshot_in_storage_only: the snapshot is kept in storage only (its kept is storage), and its copy cannot be restored now: no server in the region restores copies yet, or the copy was found gone. template_start_unavailable: to an API key held to some sandboxes, the template's start is a snapshot it does not reach, and it cannot make a sandbox now; send snapshotId null for a new machine. connection_missing: a connection it names, or one of user's it names in userConnections, is not connected now (GET /v1/connections). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -17217,7 +17404,7 @@ export interface operations {
                      */
                     url: string;
                     /**
-                     * @description The events to send, at most 20 entries: sandbox.created, sandbox.started, sandbox.stopped, sandbox.archived, sandbox.error, sandbox.moved, sandbox.deleted, sandbox.auto_stop_set, sandbox.labels_changed, sandbox.low_cpu, sandbox.upgraded (a spot sandbox made standard), sandbox.reclaim_chance (a spot sandbox's chance of being stopped crossed its warnAt), sandbox.lost (its only copy was on a server that failed for good), prompt.created, email.received, email.delivered, email.bounced, member.invited, member.joined, member.removed, member.role_changed, key.revoked, template.created, template.updated, template.secrets_changed (named, never with a value), template.labels_changed, template.deleted, and Headroom's limits.burst_started, limits.burst_ended, limits.refused, limits.running_count_reached, limits.budget_threshold and limits.budget_reached, which concern the organization rather than a sandbox, and a job's job.created, job.updated, job.deleted, job.run_started, job.run_finished, job.run_failed, job.recovered and job.paused, and the account's tailnet's tailscale.node_down (a sandbox's node found down, tried again within the hour) and tailscale.disconnected (the account disconnected its Tailscale client), and a guild's guild.message, guild.request_open (sent with its guild.message), guild.member_joined, guild.member_left, guild.paused and guild.resumed. A group name with .*, as limits.*, job.* or sandbox.*, means every event in the group, including ones added later; * alone means every event, the default. A * anywhere else, or a name that is not one of these, is rejected. An event has the same id in every webhook it is sent to, and sandbox.* and limits.* events are also sent as log records to the collector set with PUT /v1/telemetry.
+                     * @description The events to send, at most 20 entries: sandbox.created, sandbox.started, sandbox.stopped, sandbox.archived, sandbox.error, sandbox.moved, sandbox.deleted, sandbox.auto_stop_set, sandbox.labels_changed, sandbox.low_cpu, sandbox.upgraded (a spot sandbox made standard), sandbox.reclaim_chance (a spot sandbox's chance of being stopped crossed its warnAt), sandbox.lost (its only copy was on a server that failed for good), sandbox.restart_planned (agental will stop it no sooner than stopAt, at least a minute on, and start it again: to move it, or for a security fix), prompt.created, email.received, email.delivered, email.bounced, member.invited, member.joined, member.removed, member.role_changed, key.revoked, template.created, template.updated, template.secrets_changed (named, never with a value), template.labels_changed, template.deleted, and Headroom's limits.burst_started, limits.burst_ended, limits.refused, limits.running_count_reached, limits.budget_threshold and limits.budget_reached, which concern the organization rather than a sandbox, and a job's job.created, job.updated, job.deleted, job.run_started, job.run_finished, job.run_failed, job.recovered and job.paused, and the account's tailnet's tailscale.node_down (a sandbox's node found down, tried again within the hour) and tailscale.disconnected (the account disconnected its Tailscale client), and a guild's guild.message, guild.request_open (sent with its guild.message), guild.member_joined, guild.member_left, guild.paused and guild.resumed, and a connection's connection.connected, connection.signed_out (with why) and connection.removed, each naming the connection, its user for one of your users', and its app, never a token. A group name with .*, as limits.*, job.* or sandbox.*, means every event in the group, including ones added later; * alone means every event, the default. A * anywhere else, or a name that is not one of these, is rejected. An event has the same id in every webhook it is sent to, and sandbox.* and limits.* events are also sent as log records to the collector set with PUT /v1/telemetry.
                      * @example [
                      *       "sandbox.created",
                      *       "sandbox.error",
@@ -17432,7 +17619,7 @@ export interface operations {
                      */
                     url?: string;
                     /**
-                     * @description The events to send, at most 20 entries: sandbox.created, sandbox.started, sandbox.stopped, sandbox.archived, sandbox.error, sandbox.moved, sandbox.deleted, sandbox.auto_stop_set, sandbox.labels_changed, sandbox.low_cpu, sandbox.upgraded (a spot sandbox made standard), sandbox.reclaim_chance (a spot sandbox's chance of being stopped crossed its warnAt), sandbox.lost (its only copy was on a server that failed for good), prompt.created, email.received, email.delivered, email.bounced, member.invited, member.joined, member.removed, member.role_changed, key.revoked, template.created, template.updated, template.secrets_changed (named, never with a value), template.labels_changed, template.deleted, and Headroom's limits.burst_started, limits.burst_ended, limits.refused, limits.running_count_reached, limits.budget_threshold and limits.budget_reached, which concern the organization rather than a sandbox, and a job's job.created, job.updated, job.deleted, job.run_started, job.run_finished, job.run_failed, job.recovered and job.paused, and the account's tailnet's tailscale.node_down (a sandbox's node found down, tried again within the hour) and tailscale.disconnected (the account disconnected its Tailscale client), and a guild's guild.message, guild.request_open (sent with its guild.message), guild.member_joined, guild.member_left, guild.paused and guild.resumed. A group name with .*, as limits.*, job.* or sandbox.*, means every event in the group, including ones added later; * alone means every event, the default. A * anywhere else, or a name that is not one of these, is rejected. An event has the same id in every webhook it is sent to, and sandbox.* and limits.* events are also sent as log records to the collector set with PUT /v1/telemetry.
+                     * @description The events to send, at most 20 entries: sandbox.created, sandbox.started, sandbox.stopped, sandbox.archived, sandbox.error, sandbox.moved, sandbox.deleted, sandbox.auto_stop_set, sandbox.labels_changed, sandbox.low_cpu, sandbox.upgraded (a spot sandbox made standard), sandbox.reclaim_chance (a spot sandbox's chance of being stopped crossed its warnAt), sandbox.lost (its only copy was on a server that failed for good), sandbox.restart_planned (agental will stop it no sooner than stopAt, at least a minute on, and start it again: to move it, or for a security fix), prompt.created, email.received, email.delivered, email.bounced, member.invited, member.joined, member.removed, member.role_changed, key.revoked, template.created, template.updated, template.secrets_changed (named, never with a value), template.labels_changed, template.deleted, and Headroom's limits.burst_started, limits.burst_ended, limits.refused, limits.running_count_reached, limits.budget_threshold and limits.budget_reached, which concern the organization rather than a sandbox, and a job's job.created, job.updated, job.deleted, job.run_started, job.run_finished, job.run_failed, job.recovered and job.paused, and the account's tailnet's tailscale.node_down (a sandbox's node found down, tried again within the hour) and tailscale.disconnected (the account disconnected its Tailscale client), and a guild's guild.message, guild.request_open (sent with its guild.message), guild.member_joined, guild.member_left, guild.paused and guild.resumed, and a connection's connection.connected, connection.signed_out (with why) and connection.removed, each naming the connection, its user for one of your users', and its app, never a token. A group name with .*, as limits.*, job.* or sandbox.*, means every event in the group, including ones added later; * alone means every event, the default. A * anywhere else, or a name that is not one of these, is rejected. An event has the same id in every webhook it is sent to, and sandbox.* and limits.* events are also sent as log records to the collector set with PUT /v1/telemetry.
                      * @example [
                      *       "sandbox.created",
                      *       "sandbox.error",
@@ -20645,6 +20832,502 @@ export interface operations {
             };
         };
     };
+    listConnectionApps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The apps. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionApps"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description key_reach_limited: the key is held to some sandboxes or templates, and connections are the whole account's. key_action_forbidden: the key may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    putConnectionApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Letters, digits and _, not starting with a digit, at most 128. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    sealed: components["schemas"]["SealedEnvelope"];
+                    /**
+                     * @description Where your users' browsers may be sent on to once the service sent them back (POST /v1/connections returnUrl): https, or http on localhost, matched as written once normalized (scheme and host in lower case, a default port left out). Left out, the ones it had are kept.
+                     * @example [
+                     *       "https://app.example.com/connected"
+                     *     ]
+                     */
+                    returnUrls?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description The app. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionApp"];
+                };
+            };
+            /** @description invalid_request: the name, the envelope or a return address is not one. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description key_reach_limited: the key is held to some sandboxes or templates, and connections are the whole account's. key_action_forbidden: the key may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description unknown_key: the envelope is sealed to a key not published now. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteConnectionApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Letters, digits and _, not starting with a digit, at most 128. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description key_reach_limited: the key is held to some sandboxes or templates, and connections are the whole account's. key_action_forbidden: the key may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description app_in_use: a connection signs in through it. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listConnections: {
+        parameters: {
+            query?: {
+                /** @description Your own id for one of your users: their connections alone. */
+                user?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Its connections. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Connections"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description key_reach_limited: the key is held to some sandboxes or templates, and connections are the whole account's. key_action_forbidden: the key may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    connect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description The variable its sandboxes read the token from, and the account secret it is kept as.
+                     * @example GITHUB_TOKEN
+                     */
+                    name: string;
+                    /** @description The app to sign in through. */
+                    app: string;
+                    /**
+                     * @description What to ask the service for, in its own words.
+                     * @default []
+                     * @example [
+                     *       "repo"
+                     *     ]
+                     */
+                    scopes?: string[];
+                    /**
+                     * @description Your own id for one of your users: the connection is theirs, and only a sandbox made for them uses it.
+                     * @example user_123
+                     */
+                    user?: string;
+                    /**
+                     * @description Where to send the browser once the service sent it back, with connection (its id) and connected (true or false) added: one of the app's returnUrls. Left out, agental's own page says how it went.
+                     * @example https://app.example.com/connected
+                     */
+                    returnUrl?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The connection, its sign-in under way. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Connection"];
+                };
+            };
+            /** @description invalid_request: the name, a scope or the user is not one, or the name is a coding agent's. return_url_not_listed: the app does not list that returnUrl. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description key_reach_limited: the key is held to some sandboxes or templates, and connections are the whole account's. key_action_forbidden: the key may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description app_not_found: the account has no app of that name. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description secret_exists: the account keeps a secret of that name of its own. app_differs: the connection of that name signs in through another app. app_refused: the server could not take the app (sealed for another name, purpose or host, or with no secret). name_taken: the name cannot be used for this user. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description sign_in_unavailable: no server can run a sign-in now. sign_in_failed: it was not begun. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteUserConnections: {
+        parameters: {
+            query: {
+                /** @description Your own id for the user. */
+                user: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description How many were deleted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        removed: number;
+                    };
+                };
+            };
+            /** @description invalid_request: the user is not one. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description key_reach_limited: the key is held to some sandboxes or templates, and connections are the whole account's. key_action_forbidden: the key may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The connection. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Connection"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description key_reach_limited: the key is held to some sandboxes or templates, and connections are the whole account's. key_action_forbidden: the key may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description key_reach_limited: the key is held to some sandboxes or templates, and connections are the whole account's. key_action_forbidden: the key may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     listSandboxAgents: {
         parameters: {
             query?: never;
@@ -21730,7 +22413,7 @@ export interface operations {
                     "application/json": components["schemas"]["SecretVariable"];
                 };
             };
-            /** @description invalid_request: the name is not letters, digits and underscores, or is one agental sets itself; or the value is over 65,536 characters. claude_subscription_token: the name is CLAUDE_CODE_OAUTH_TOKEN, a Claude subscription's sign-in, which Anthropic's terms forbid agental to store; sign in with /login inside the sandbox, or use ANTHROPIC_API_KEY. value_not_sealed: hosts were sent with the value as it is; a value kept out of the sandbox is one of the account's secrets, sealed before it is sent (POST /v1/secrets). invalid_host: on …/hosts, a host cannot be one, or there are none or more than 10, and the message says which and why. */
+            /** @description invalid_request: the name is not letters, digits and underscores, or is one agental sets itself; or the value is over 65,536 characters. claude_subscription_token: the name is CLAUDE_CODE_OAUTH_TOKEN, which would put a Claude subscription's sign-in in the sandbox; link it under Subscriptions (POST /v1/subscriptions/claude/sign-in) and pick it for Claude on the template, or use ANTHROPIC_API_KEY. value_not_sealed: hosts were sent with the value as it is; a value kept out of the sandbox is one of the account's secrets, sealed before it is sent (POST /v1/secrets). invalid_host: on …/hosts, a host cannot be one, or there are none or more than 10, and the message says which and why. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -21854,7 +22537,7 @@ export interface operations {
                     "application/json": components["schemas"]["HiddenVariable"];
                 };
             };
-            /** @description invalid_request: the name is not letters, digits and underscores, or is one agental sets itself; or the value is over 65,536 characters. claude_subscription_token: the name is CLAUDE_CODE_OAUTH_TOKEN, a Claude subscription's sign-in, which Anthropic's terms forbid agental to store; sign in with /login inside the sandbox, or use ANTHROPIC_API_KEY. value_not_sealed: hosts were sent with the value as it is; a value kept out of the sandbox is one of the account's secrets, sealed before it is sent (POST /v1/secrets). invalid_host: on …/hosts, a host cannot be one, or there are none or more than 10, and the message says which and why. */
+            /** @description invalid_request: the name is not letters, digits and underscores, or is one agental sets itself; or the value is over 65,536 characters. claude_subscription_token: the name is CLAUDE_CODE_OAUTH_TOKEN, which would put a Claude subscription's sign-in in the sandbox; link it under Subscriptions (POST /v1/subscriptions/claude/sign-in) and pick it for Claude on the template, or use ANTHROPIC_API_KEY. value_not_sealed: hosts were sent with the value as it is; a value kept out of the sandbox is one of the account's secrets, sealed before it is sent (POST /v1/secrets). invalid_host: on …/hosts, a host cannot be one, or there are none or more than 10, and the message says which and why. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -22126,7 +22809,7 @@ export interface operations {
                     "application/json": components["schemas"]["AccountSecret"];
                 };
             };
-            /** @description invalid_request: the name or envelope is not one the API takes, and the message says which. invalid_host: a host cannot be one, or there are none or more than 10. claude_subscription_token: the name is CLAUDE_CODE_OAUTH_TOKEN. */
+            /** @description invalid_request: the name or envelope is not one the API takes, and the message says which. invalid_host: a host cannot be one, or there are none or more than 10. claude_subscription_token: the name is CLAUDE_CODE_OAUTH_TOKEN, where the account's Claude sign-in is kept: link one under Subscriptions. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -23074,7 +23757,7 @@ export interface operations {
                     "application/json": components["schemas"]["SecretVariable"];
                 };
             };
-            /** @description invalid_request: the name is not letters, digits and underscores, or is one agental sets itself; or the value is over 65,536 characters. claude_subscription_token: the name is CLAUDE_CODE_OAUTH_TOKEN, a Claude subscription's sign-in, which Anthropic's terms forbid agental to store; sign in with /login inside the sandbox, or use ANTHROPIC_API_KEY. value_not_sealed: hosts were sent with the value as it is; a value kept out of the sandbox is one of the account's secrets, sealed before it is sent (POST /v1/secrets). invalid_host: on …/hosts, a host cannot be one, or there are none or more than 10, and the message says which and why. */
+            /** @description invalid_request: the name is not letters, digits and underscores, or is one agental sets itself; or the value is over 65,536 characters. claude_subscription_token: the name is CLAUDE_CODE_OAUTH_TOKEN, which would put a Claude subscription's sign-in in the sandbox; link it under Subscriptions (POST /v1/subscriptions/claude/sign-in) and pick it for Claude on the template, or use ANTHROPIC_API_KEY. value_not_sealed: hosts were sent with the value as it is; a value kept out of the sandbox is one of the account's secrets, sealed before it is sent (POST /v1/secrets). invalid_host: on …/hosts, a host cannot be one, or there are none or more than 10, and the message says which and why. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -23198,7 +23881,7 @@ export interface operations {
                     "application/json": components["schemas"]["HiddenVariable"];
                 };
             };
-            /** @description invalid_request: the name is not letters, digits and underscores, or is one agental sets itself; or the value is over 65,536 characters. claude_subscription_token: the name is CLAUDE_CODE_OAUTH_TOKEN, a Claude subscription's sign-in, which Anthropic's terms forbid agental to store; sign in with /login inside the sandbox, or use ANTHROPIC_API_KEY. value_not_sealed: hosts were sent with the value as it is; a value kept out of the sandbox is one of the account's secrets, sealed before it is sent (POST /v1/secrets). invalid_host: on …/hosts, a host cannot be one, or there are none or more than 10, and the message says which and why. */
+            /** @description invalid_request: the name is not letters, digits and underscores, or is one agental sets itself; or the value is over 65,536 characters. claude_subscription_token: the name is CLAUDE_CODE_OAUTH_TOKEN, which would put a Claude subscription's sign-in in the sandbox; link it under Subscriptions (POST /v1/subscriptions/claude/sign-in) and pick it for Claude on the template, or use ANTHROPIC_API_KEY. value_not_sealed: hosts were sent with the value as it is; a value kept out of the sandbox is one of the account's secrets, sealed before it is sent (POST /v1/secrets). invalid_host: on …/hosts, a host cannot be one, or there are none or more than 10, and the message says which and why. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -23470,7 +24153,7 @@ export interface operations {
                     "application/json": components["schemas"]["AccountSecret"];
                 };
             };
-            /** @description invalid_request: the name or envelope is not one the API takes, and the message says which. invalid_host: a host cannot be one, or there are none or more than 10. claude_subscription_token: the name is CLAUDE_CODE_OAUTH_TOKEN. */
+            /** @description invalid_request: the name or envelope is not one the API takes, and the message says which. invalid_host: a host cannot be one, or there are none or more than 10. claude_subscription_token: the name is CLAUDE_CODE_OAUTH_TOKEN, where the account's Claude sign-in is kept: link one under Subscriptions. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -23665,7 +24348,7 @@ export interface operations {
                     "application/json": components["schemas"]["AccountSecret"];
                 };
             };
-            /** @description invalid_request: the name or envelope is not one the API takes, and the message says which. invalid_host: a host cannot be one, or there are none or more than 10. claude_subscription_token: the name is CLAUDE_CODE_OAUTH_TOKEN. */
+            /** @description invalid_request: the name or envelope is not one the API takes, and the message says which. invalid_host: a host cannot be one, or there are none or more than 10. claude_subscription_token: the name is CLAUDE_CODE_OAUTH_TOKEN, where the account's Claude sign-in is kept: link one under Subscriptions. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -23782,7 +24465,7 @@ export interface operations {
                     "application/json": components["schemas"]["AccountSecret"];
                 };
             };
-            /** @description invalid_request: the name or envelope is not one the API takes, and the message says which. invalid_host: a host cannot be one, or there are none or more than 10. claude_subscription_token: the name is CLAUDE_CODE_OAUTH_TOKEN. */
+            /** @description invalid_request: the name or envelope is not one the API takes, and the message says which. invalid_host: a host cannot be one, or there are none or more than 10. claude_subscription_token: the name is CLAUDE_CODE_OAUTH_TOKEN, where the account's Claude sign-in is kept: link one under Subscriptions. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -29790,7 +30473,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The build, cancelled or removed. */
+            /** @description The build, removed. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -29817,7 +30500,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description image_in_use: something uses the build, listed in usedBy; nothing was removed. image_not_built_here: the image has no builds on your own servers. */
+            /** @description image_in_use: something uses the build, listed in usedBy; nothing was removed. build_under_way: the build is still building: cancel it first. image_not_built_here: the image has no builds on your own servers. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -29875,6 +30558,61 @@ export interface operations {
                 };
             };
             /** @description image_not_built_here: the image has no builds on your own servers. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    cancelImageBuild: {
+        parameters: {
+            query?: {
+                /** @description Which home's build of that number: hosted, on agental's servers, when left out. own, your organization's own servers, has no builds yet. */
+                home?: "hosted" | "own";
+            };
+            header?: never;
+            path: {
+                /** @description The image's name, your organization's own. */
+                name: string;
+                /** @description The build's number, from 1. */
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The build as it is after the cancel: cancelled, or as it ended if it ended first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImageBuild"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description image_not_found: your organization has no image of that name. not_found: the image has no build of that number. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description build_ended: the build has ended, and there is nothing to cancel. image_not_built_here: the image has no builds on your own servers. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -30809,7 +31547,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description not_your_identity: as names an identity you do not hold. */
+            /** @description not_your_identity: as names an identity you do not hold. post_not_allowed: its role posts to some roles alone. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -30827,7 +31565,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description posting_too_fast: 6 messages a minute from one sender. guild_messages_limit: 10,000 a day for the organization's guilds. */
+            /** @description posting_too_fast: 6 messages a minute from one sender, or its role's postsPerMinute. guild_messages_limit: 10,000 a day for the organization's guilds. */
             429: {
                 headers: {
                     [name: string]: unknown;
