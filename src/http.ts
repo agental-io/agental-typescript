@@ -1,5 +1,6 @@
 import { AgentalError, ApiError, ConnectionError, ProxyError } from "./errors.js";
 import type { WebSocketConstructor } from "./terminal.js";
+import type { ImageUsers } from "./types.js";
 import { VERSION } from "./version.js";
 
 export const DEFAULT_BASE_URL = "https://agental.io";
@@ -252,6 +253,16 @@ export class Http {
     }
   }
 
+  /**
+   * A PUT of bytes to an address that is not the API's: a part of an image's context, to the address in agental's
+   * bucket that the API signed for it. Sent with the fetch the client was given, with nothing of the key, and never sent
+   * again by itself: the caller decides that. The address is a credential until it expires, so it is never put in an
+   * error here.
+   */
+  async putOutside(url: string, bytes: Uint8Array, signal?: AbortSignal): Promise<Response> {
+    return await this.fetch(url, { method: "PUT", body: bytes as NonNullable<RequestInit["body"]>, ...(signal ? { signal } : {}) });
+  }
+
   /** The JSON a request was answered with, and the status and headers it came with. */
   async json<T>(call: Call): Promise<{ status: number; body: T; headers: Headers }> {
     const response = await this.send(call);
@@ -366,8 +377,11 @@ async function errorOf(response: Response): Promise<AgentalError> {
   const body = parsed(await response.text().catch(() => ""));
   const error = body && typeof body === "object" ? (body as { error?: unknown }).error : null;
   if (error && typeof error === "object") {
-    const { code, message, regionsWithRoom, feeMicros, retryAfterSeconds, refusedLastHour, limitsUrl, offset } = error as {
+    const { code, message, regionsWithRoom, feeMicros, retryAfterSeconds, refusedLastHour, limitsUrl, offset, line, instruction, usedBy } = error as {
       offset?: unknown;
+      line?: unknown;
+      instruction?: unknown;
+      usedBy?: unknown;
       code?: unknown;
       message?: unknown;
       regionsWithRoom?: unknown;
@@ -384,6 +398,9 @@ async function errorOf(response: Response): Promise<AgentalError> {
         ...(typeof refusedLastHour === "number" ? { refusedLastHour } : {}),
         ...(typeof limitsUrl === "string" ? { limitsUrl } : {}),
         ...(typeof offset === "number" ? { offset } : {}),
+        ...(typeof line === "number" || line === null ? { line } : {}),
+        ...(typeof instruction === "string" || instruction === null ? { instruction } : {}),
+        ...(usedBy !== null && typeof usedBy === "object" ? { usedBy: usedBy as ImageUsers } : {}),
       };
       return new ApiError(response.status, code, message, regions, refusal);
     }

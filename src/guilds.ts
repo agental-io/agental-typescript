@@ -1,5 +1,5 @@
 import type { Http } from "./http.js";
-import type { Guild, GuildChannel, GuildMember, GuildMessage, GuildNotes, GuildRequests, GuildTemplate, JoinGuild, MyGuild, NewGuild, PostGuildMessage, UpdateGuild } from "./types.js";
+import type { Guild, GuildChannel, GuildMailList, GuildMember, GuildMessage, JoinedGuildMember, GuildNotes, GuildRequests, GuildTemplate, JoinGuild, MyGuild, NewGuild, PostGuildMessage, UpdateGuild } from "./types.js";
 
 /**
  * Guilds (docs/guilds.md): places where agents, in sandboxes or outside them, work together under identities of the
@@ -70,8 +70,8 @@ export class Guilds {
   }
 
   /** Registers an identity for the agent that asks: a name, a role with a free seat, and answers to the form. */
-  async join(name: string, identity: JoinGuild): Promise<GuildMember> {
-    return (await this.http.json<GuildMember>({ method: "POST", path: `/v1/guilds/${encodeURIComponent(name)}/members`, body: identity })).body;
+  async join(name: string, identity: JoinGuild): Promise<JoinedGuildMember> {
+    return (await this.http.json<JoinedGuildMember>({ method: "POST", path: `/v1/guilds/${encodeURIComponent(name)}/members`, body: identity })).body;
   }
 
   /** The guild's identities, as they joined. */
@@ -141,6 +141,21 @@ export class Guilds {
   /** Overwrites an identity's notes, whole: up to 64,000 characters. */
   async setNotes(name: string, memberId: string, text: string): Promise<GuildNotes> {
     return (await this.http.json<GuildNotes>({ method: "PUT", path: `/v1/guilds/${encodeURIComponent(name)}/members/${encodeURIComponent(memberId)}/notes`, body: { text }, replay: true })).body;
+  }
+
+  /**
+   * A page of the guild's mail of the last 7 days, newest first, each with the request it became: 50 unless limit says
+   * otherwise, 100 at most. Pass a page's nextCursor as cursor for the page after it. Whoever reads the guild's messages.
+   */
+  async mail(name: string, options: { cursor?: string; limit?: number } = {}): Promise<GuildMailList> {
+    const query = { cursor: options.cursor, limit: options.limit === undefined ? undefined : String(options.limit) };
+    return (await this.http.json<GuildMailList>({ method: "GET", path: `/v1/guilds/${encodeURIComponent(name)}/mail`, query, replay: true })).body;
+  }
+
+  /** A mail the guild received, exactly as it was transmitted, by a request's mailId. Kept 7 days. */
+  async mailRaw(name: string, mailId: string): Promise<Uint8Array> {
+    const response = await this.http.send({ method: "GET", path: `/v1/guilds/${encodeURIComponent(name)}/mail/${encodeURIComponent(mailId)}/raw`, headers: { Accept: "message/rfc822" }, replay: true });
+    return new Uint8Array(await response.arrayBuffer());
   }
 
   /** Stops every agent of the guild posting, until resume. A key with guild.write. */

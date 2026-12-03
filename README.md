@@ -337,9 +337,28 @@ console.log((await sandbox.template()).upToDate); // false
 await template.apply(); // every running sandbox on it, or apply([sandbox.id])
 ```
 
-`setStart({ size: "medium", ttlSeconds: 7200 })` has the template's sandboxes run for two hours after each start. `snapshotId` left out or `null` is a new machine. `ttlSeconds` left out stays as it was, and `null` is the deployment's default. Sandboxes made before keep their size, their disk and their time limit.
+`setStart({ size: "medium", ttlSeconds: 7200 })` has the template's sandboxes run for two hours after each start. `snapshotId` left out or `null` is a new machine; `image` starts them from one of your images (see below). `ttlSeconds` left out stays as it was, and `null` is the deployment's default. Sandboxes made before keep their size, their disk and their time limit.
 
 Values are read one at a time with `secrets.get(name)` and `secrets.readFile(path)`; `variables()` and `files()` give names and paths only. `sandbox.setTemplate(other)` puts a sandbox on another template, which it has from its next command. A template that sandboxes are on cannot be deleted.
+
+## Your own images
+
+Build an image from a Dockerfile that starts `FROM agental` (or `FROM agental:full`), and make sandboxes from it. The folder is packed without what its `.dockerignore` leaves out and without `.git`, uploaded straight to agental's bucket, and built in a sandbox of your own, charged as one. `images.build()` reads files, so it needs Node 20.16 or later (it is only tested on Node); the other calls work in a browser too.
+
+```ts
+const build = await agental.images.build({ name: "my-app", dir: ".", args: { NODE_ENV: "production" } });
+for await (const text of build.follow()) process.stdout.write(text); // its log, until it ends
+if (build.state !== "ready") throw new Error(build.info.failure?.message);
+
+const sandbox = await agental.sandboxes.create({ image: "my-app" }); // its current build; "my-app@3" pins build 3
+await template.setStart({ size: "medium", image: "my-app" }); // every sandbox of the template starts from it
+```
+
+- `build()` makes the image where there is none, and answers the build as it starts. A Dockerfile line agental does not build is refused before anything is sent, as an `ApiError` `dockerfile_unsupported` with its `line`; a build of the image already under way, as `build_under_way`. `dockerfile` names another Dockerfile, as `docker build -f` does.
+- `args` are the `ARG` values: given to the steps, kept nowhere, and shown as `***` in the log where a step prints one of 6 or more characters.
+- Each `COPY` and `ADD` is sent with a hash of what it copies, so a build starts from the last step an earlier one left unchanged.
+- `build.wait()` answers it once it has ended, ready or failed; `wait({ onOutput })` hands out its log meanwhile. A signal stops the following, never the build: `build.cancel()` does that.
+- `images.list()`, `get(name)` (its builds, and what uses it), `create(name)`, `delete(name)`; `images.builds(name)` and `images.getBuild(name, number)` for a build, with `refresh()`, `logs({ from })` and `delete()` once it has ended. A delete of something in use is refused with `image_in_use`, whose `usedBy` says what holds it.
 
 ## Keep a secret out of the sandbox
 

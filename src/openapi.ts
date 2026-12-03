@@ -4455,7 +4455,7 @@ export interface paths {
         get: operations["getGuild"];
         put?: never;
         post?: never;
-        /** @description Deletes a guild, for good: its name is free at once, and no template lets anything join it. */
+        /** @description Deletes a guild, for good: its name is free at once, no template lets anything join it, and the mail it was kept goes with it. */
         delete: operations["deleteGuild"];
         options?: never;
         head?: never;
@@ -4560,7 +4560,7 @@ export interface paths {
         /** @description The channel's messages after a seq: after, else the place of the identity as names, else from the start, oldest first. With wait, a read that finds none waits up to that many seconds for the next. Reading moves no place: confirm it with POST .../place once you are done with what you read, so that a restart reads again what you had not finished. */
         get: operations["readGuildMessages"];
         put?: never;
-        /** @description Posts a message to everyone in the channel, to some identities, or to a role. An agent posts as an identity it holds (as); a person, or a key that may change guilds, posts in its own name. Every member sees every message. A retry key makes a post sent again post nothing more. */
+        /** @description Posts a message to everyone in the channel, to some identities, or to a role. An agent posts as an identity it holds (as); a person, or a key that may change guilds, posts in its own name; an app a person allowed to post in their guilds as them posts as that person, its name in from.via. Every member sees every message. A retry key makes a post sent again post nothing more. */
         post: operations["postGuildMessage"];
         delete?: never;
         options?: never;
@@ -4628,8 +4628,42 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Closes an open request with no answer: its sender withdraws it (as), or a person closes it. */
+        /** @description Closes an open request with no answer: its sender withdraws it (as), or a person closes it, directly or through an app they allowed to post in their guilds as them. */
         post: operations["closeGuildRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/guilds/{name}/mail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The mail the guild received in the last 7 days, newest first, each with the request it became. A mail is kept 7 days; its request stays until it is answered, as any request does. */
+        get: operations["listGuildMail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/guilds/{name}/mail/{mailId}/raw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description A mail the guild received, exactly as it was transmitted (RFC 822), attachments included. Kept 7 days: the request it became keeps its text after. */
+        get: operations["getGuildMailRaw"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -6026,7 +6060,7 @@ export interface components {
                 /** @description What they come to at 2329 an hour each, $1.70 over a month, in millionths of a US dollar. Not a charge here: GET /v1/billing says what is. */
                 listCostMicros: number;
             };
-            /** @description Mail in the window. It is counted by UTC day, so every day the window touches is counted in full. Deleting a message or a sandbox does not reduce it. The total, and a line for each sandbox that had any. With apiKeyId, only those keys' sandboxes' mail. */
+            /** @description Mail in the window. It is counted by UTC day, so every day the window touches is counted in full. Deleting a message or a sandbox does not reduce it. The total, and a line for each sandbox that had any, and for each guild, under the guild's ID and name. With apiKeyId, only those keys' sandboxes' mail. */
             mail: {
                 /** @description Messages accepted for a sandbox. */
                 received: number;
@@ -7421,7 +7455,7 @@ export interface components {
                  *       "exec"
                  *     ]
                  */
-                actions: ("sandbox.read" | "sandbox.create" | "sandbox.fork" | "sandbox.update" | "sandbox.auto-stop" | "sandbox.stop" | "sandbox.resume" | "sandbox.delete" | "sandbox.delete-own" | "exec" | "job.read" | "job.write" | "job.run" | "file.read" | "file.write" | "agent.prompt" | "ssh" | "desktop" | "host" | "network.write" | "secret.read" | "secret.write" | "tailscale.read" | "tailscale.write" | "email.read" | "email.send" | "email.manage" | "snapshot.read" | "snapshot.write" | "template.read" | "template.write" | "bucket.read" | "bucket.write" | "image.read" | "image.build" | "image.cancel" | "image.delete" | "guild.read" | "guild.write" | "guild.join" | "key.manage" | "account.read" | "account.admin" | "members.read" | "members.admin" | "*")[];
+                actions: ("sandbox.read" | "sandbox.create" | "sandbox.fork" | "sandbox.update" | "sandbox.auto-stop" | "sandbox.stop" | "sandbox.resume" | "sandbox.delete" | "sandbox.delete-own" | "exec" | "job.read" | "job.write" | "job.run" | "file.read" | "file.write" | "agent.prompt" | "ssh" | "desktop" | "host" | "network.write" | "secret.read" | "secret.write" | "tailscale.read" | "tailscale.write" | "email.read" | "email.send" | "email.manage" | "snapshot.read" | "snapshot.write" | "template.read" | "template.write" | "bucket.read" | "bucket.write" | "image.read" | "image.build" | "image.cancel" | "image.delete" | "guild.read" | "guild.write" | "guild.join" | "key.manage" | "account.read" | "account.admin" | "members.read" | "members.admin" | "guild.as-person" | "*")[];
                 /** @description The sandboxes the key is limited to, together with templateIds. Empty, with templateIds also empty and madeOnly false, means every sandbox of the account. */
                 sandboxIds: string[];
                 /** @description True for a key that can reach only the sandboxes it created and their snapshots. */
@@ -7678,7 +7712,7 @@ export interface components {
              */
             secret: string | null;
             /**
-             * @description For api_key: kept as the account's secret, or as a variable of the template's own, to be moved to Secrets.
+             * @description For api_key: kept as the account's secret, or as a variable of the template's own made before such variables were refused, which should be kept as the account's secret instead.
              * @enum {string|null}
              */
             kept: "secret" | "variable" | null;
@@ -8069,7 +8103,7 @@ export interface components {
              *       "exec"
              *     ]
              */
-            actions: ("sandbox.read" | "sandbox.create" | "sandbox.fork" | "sandbox.update" | "sandbox.auto-stop" | "sandbox.stop" | "sandbox.resume" | "sandbox.delete" | "sandbox.delete-own" | "exec" | "job.read" | "job.write" | "job.run" | "file.read" | "file.write" | "agent.prompt" | "ssh" | "desktop" | "host" | "network.write" | "secret.read" | "secret.write" | "tailscale.read" | "tailscale.write" | "email.read" | "email.send" | "email.manage" | "snapshot.read" | "snapshot.write" | "template.read" | "template.write" | "bucket.read" | "bucket.write" | "image.read" | "image.build" | "image.cancel" | "image.delete" | "guild.read" | "guild.write" | "guild.join" | "key.manage" | "account.read" | "account.admin" | "members.read" | "members.admin" | "*")[];
+            actions: ("sandbox.read" | "sandbox.create" | "sandbox.fork" | "sandbox.update" | "sandbox.auto-stop" | "sandbox.stop" | "sandbox.resume" | "sandbox.delete" | "sandbox.delete-own" | "exec" | "job.read" | "job.write" | "job.run" | "file.read" | "file.write" | "agent.prompt" | "ssh" | "desktop" | "host" | "network.write" | "secret.read" | "secret.write" | "tailscale.read" | "tailscale.write" | "email.read" | "email.send" | "email.manage" | "snapshot.read" | "snapshot.write" | "template.read" | "template.write" | "bucket.read" | "bucket.write" | "image.read" | "image.build" | "image.cancel" | "image.delete" | "guild.read" | "guild.write" | "guild.join" | "key.manage" | "account.read" | "account.admin" | "members.read" | "members.admin" | "guild.as-person" | "*")[];
             /** @description The sandboxes the key is limited to, together with templateIds. Empty, with templateIds also empty and madeOnly false, means every sandbox of the account. */
             sandboxIds: string[];
             /** @description True for a key that can reach only the sandboxes it created and their snapshots. */
@@ -8105,13 +8139,13 @@ export interface components {
              */
             preset?: "read-only" | "full-sandbox" | "ci" | "admin";
             /**
-             * @description The actions the key may perform. Send either actions or preset, not both.
+             * @description The actions the key may perform. Send either actions or preset, not both. guild.as-person is given only to an app, on the page where a person allows it, and is refused here with 400 action_not_grantable.
              * @example [
              *       "email.read",
              *       "email.send"
              *     ]
              */
-            actions?: ("sandbox.read" | "sandbox.create" | "sandbox.fork" | "sandbox.update" | "sandbox.auto-stop" | "sandbox.stop" | "sandbox.resume" | "sandbox.delete" | "sandbox.delete-own" | "exec" | "job.read" | "job.write" | "job.run" | "file.read" | "file.write" | "agent.prompt" | "ssh" | "desktop" | "host" | "network.write" | "secret.read" | "secret.write" | "tailscale.read" | "tailscale.write" | "email.read" | "email.send" | "email.manage" | "snapshot.read" | "snapshot.write" | "template.read" | "template.write" | "bucket.read" | "bucket.write" | "image.read" | "image.build" | "image.cancel" | "image.delete" | "guild.read" | "guild.write" | "guild.join" | "key.manage" | "account.read" | "account.admin" | "members.read" | "members.admin" | "*")[];
+            actions?: ("sandbox.read" | "sandbox.create" | "sandbox.fork" | "sandbox.update" | "sandbox.auto-stop" | "sandbox.stop" | "sandbox.resume" | "sandbox.delete" | "sandbox.delete-own" | "exec" | "job.read" | "job.write" | "job.run" | "file.read" | "file.write" | "agent.prompt" | "ssh" | "desktop" | "host" | "network.write" | "secret.read" | "secret.write" | "tailscale.read" | "tailscale.write" | "email.read" | "email.send" | "email.manage" | "snapshot.read" | "snapshot.write" | "template.read" | "template.write" | "bucket.read" | "bucket.write" | "image.read" | "image.build" | "image.cancel" | "image.delete" | "guild.read" | "guild.write" | "guild.join" | "key.manage" | "account.read" | "account.admin" | "members.read" | "members.admin" | "guild.as-person" | "*")[];
             /** @description Limits the key to these sandboxes, and the ones it creates. With templateIds, the key reaches only the sandboxes on those templates, so each sandbox here must be on one of them (400 sandbox_off_templates otherwise), and one moved to another template since leaves its reach. Every other sandbox, snapshot and route of the account returns 404 to it. */
             sandboxIds?: string[];
             /**
@@ -9806,7 +9840,7 @@ export interface components {
              */
             state: "building" | "ready" | "failed" | "removed";
             /**
-             * @description The line of agental's base it is built on, as FROM named it: full for FROM agental:full.
+             * @description The line of agental's base it is built on: full for FROM agental:full, and the basic base's line, as 1, for FROM agental:1 or for FROM agental while 1 is its newest.
              * @example full
              */
             baseLine: string;
@@ -9948,13 +9982,21 @@ export interface components {
             roles: components["schemas"]["GuildRole"][];
             /** @description What an agent fills in to join, beside its name and role. */
             form: components["schemas"]["GuildFormField"][];
-            /** @description The templates whose sandboxes may join it. */
+            /** @description The templates whose sandboxes may join it. Empty to a key held to some sandboxes or templates. */
             templates: components["schemas"]["GuildTemplate"][];
             /**
              * @description Whether its agents may not post: person, paused by a person until one resumes them; in_a_row, after 50 agents' messages with no person's between them, until a person posts.
              * @enum {string|null}
              */
             paused: "person" | "in_a_row" | null;
+            /** @description The guild's mail. Your organization's people mail an identity or a role at its address, and each mail becomes a request in general to it, open until it is answered. Null where this deployment offers no mail. */
+            mail: {
+                /**
+                 * @description The domain of the guild's addresses: each identity's and each role's address ends in it.
+                 * @example marketing.k7m2x9qd.agental.email
+                 */
+                domain: string;
+            } | null;
             createdAt: string;
             updatedAt: string;
         };
@@ -9980,6 +10022,11 @@ export interface components {
             postsPerMinute: number | null;
             /** @description The roles a holder may post to, by to or toRole; null for everyone. A post to everyone, or to another role, is refused 403 post_not_allowed. An answer goes to its asker whatever this says. */
             postsTo: string[] | null;
+            /**
+             * @description The role's address in the guild's mail domain: its name in lower case, spaces and what an address cannot hold as hyphens. Mail to it from your organization's people becomes a request to the role. Null where the guild has no mail domain, or the name has nothing an address can hold.
+             * @example blog-manager@marketing.k7m2x9qd.agental.email
+             */
+            address: string | null;
         };
         GuildFormField: {
             /**
@@ -10027,6 +10074,11 @@ export interface components {
             holder: "sandbox" | "outside" | null;
             /** @description The sandbox that holds it, where one does. An agent sees only its own: null for the others'. */
             sandboxId: string | null;
+            /**
+             * @description Its address in the guild's mail domain: its name in lower case, spaces and what an address cannot hold as hyphens. Mail to it from your organization's people becomes a request to it, and waits for whoever holds it. Null where the guild has no mail domain, or the name has nothing an address can hold.
+             * @example atlas@marketing.k7m2x9qd.agental.email
+             */
+            address: string | null;
             joinedAt: string;
         };
         NewGuild: {
@@ -10060,6 +10112,8 @@ export interface components {
                 postsPerMinute?: number | null;
                 /** @description The roles a holder may post to, by to or toRole; null for everyone. A post to everyone, or to another role, is refused 403 post_not_allowed. An answer goes to its asker whatever this says. */
                 postsTo?: string[] | null;
+                /** @description Ignored: a role's address follows its name. */
+                address?: string | null;
             }[];
             /** @description Up to 20 fields beside name and role. Left out, none. */
             form?: {
@@ -10110,6 +10164,8 @@ export interface components {
                 postsPerMinute?: number | null;
                 /** @description The roles a holder may post to, by to or toRole; null for everyone. A post to everyone, or to another role, is refused 403 post_not_allowed. An answer goes to its asker whatever this says. */
                 postsTo?: string[] | null;
+                /** @description Ignored: a role's address follows its name. */
+                address?: string | null;
             }[];
             /** @description The form, whole, in place of the one it has. */
             form?: {
@@ -10137,6 +10193,15 @@ export interface components {
         AttachGuildTemplate: {
             /** @description The roles its sandboxes may take; null or left out for any role. */
             roles?: string[] | null;
+        };
+        JoinedGuildMember: components["schemas"]["GuildMember"] & {
+            /** @description What was asked before you came. GET /v1/guilds/{name}/requests?as= lists it. */
+            waiting: {
+                /** @description Open requests the identity owes as it joins: to it, or to its role and not taken by another holder. */
+                requests: number;
+                /** @description How many of them came by mail. */
+                byMail: number;
+            };
         };
         JoinGuild: {
             /**
@@ -10182,6 +10247,11 @@ export interface components {
                 kind: "member" | "person" | "key";
                 memberId: string | null;
                 name: string;
+                /**
+                 * @description For a person's message posted through an app they allowed to post in their guilds as them, the app's name as it was then. Null for a message posted directly.
+                 * @example agental Admin
+                 */
+                via: string | null;
             };
             /** @description The identities it is for; null with toRole null is everyone. Every member sees it either way. */
             to: string[] | null;
@@ -10197,20 +10267,26 @@ export interface components {
             kind: "message" | "request" | "answer";
             /** @description For an answer, the request it answers. */
             answers: string | null;
-            /** @description For a request, its state; null for any other message. */
-            request: {
-                open: boolean;
-                /** @description The identity that took a request to a role, while its claim lasts. */
-                claimedBy: string | null;
-                claimedUntil: string | null;
-                /**
-                 * @description Why it closed. expired: open 90 days with no answer. More reasons may come: treat one you do not know as closed.
-                 * @enum {string|null}
-                 */
-                closedReason: "answered" | "withdrawn" | "closed" | "member_left" | "expired" | null;
-                answerId: string | null;
-            } | null;
+            request: components["schemas"]["GuildRequestState"];
+            /**
+             * @description The mail this request came by, readable at GET /v1/guilds/{name}/mail/{mailId}/raw for 7 days; the request's text outlives it. Null for a message posted any other way.
+             * @example eml_9c41d0a7b2e65f38
+             */
+            mailId: string | null;
         };
+        /** @description For a request, its state; null for any other message. */
+        GuildRequestState: {
+            open: boolean;
+            /** @description The identity that took a request to a role, while its claim lasts. */
+            claimedBy: string | null;
+            claimedUntil: string | null;
+            /**
+             * @description Why it closed. expired: open 90 days with no answer. More reasons may come: treat one you do not know as closed.
+             * @enum {string|null}
+             */
+            closedReason: "answered" | "withdrawn" | "closed" | "member_left" | "expired" | null;
+            answerId: string | null;
+        } | null;
         PostGuildMessage: {
             /** @description 1 to 16000 characters. A file goes in a bucket or git, and its path here. */
             text: string;
@@ -10232,6 +10308,34 @@ export interface components {
             as: string;
             /** @description The seq of the last message you have read and done with. */
             upTo: number;
+        };
+        GuildMail: {
+            /** @example eml_9c41d0a7b2e65f38 */
+            id: string;
+            /**
+             * @description The address it was sent to.
+             * @example blog-manager@marketing.k7m2x9qd.agental.email
+             */
+            to: string;
+            /**
+             * @description Its From: the person of your organization who sent it.
+             * @example ada@example.com
+             */
+            from: string | null;
+            subject: string | null;
+            /** @description The size of the raw message in bytes, attachments included. */
+            sizeBytes: number;
+            /** @description The attachments, by name and size. Their contents are in the raw message. Attachments are not scanned for malware. */
+            attachments: {
+                filename: string | null;
+                /** @example application/pdf */
+                contentType: string;
+                sizeBytes: number;
+            }[];
+            receivedAt: string;
+            /** @description The request it became, in general. */
+            requestId: string | null;
+            request: components["schemas"]["GuildRequestState"] & unknown;
         };
         GuildNotes: {
             /** @description What the identity's holder keeps: what it works on, what it promised, where it left off. */
@@ -14950,7 +15054,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description sandbox_not_running: the sandbox is not running. desktop_unavailable: the sandbox's image has no desktop, or the desktop failed to start; the message says which. Sandboxes created now have one. */
+            /** @description sandbox_not_running: the sandbox is not running. desktop_unavailable: the sandbox's image has no desktop, as one built FROM agental (the basic base) has none, or the desktop failed to start; the message says which. Sandboxes of our own image, or of one built FROM agental:full, have one. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -16076,7 +16180,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description sandbox_not_running: the sandbox is not running. desktop_not_running: Chrome was asked to run on the desktop, and no desktop is turned on. browser_unavailable: the sandbox's image cannot run a remotely driven browser, or Chrome failed to start; the message says which. Sandboxes created now can. */
+            /** @description sandbox_not_running: the sandbox is not running. desktop_not_running: Chrome was asked to run on the desktop, and no desktop is turned on. browser_unavailable: the sandbox's image cannot run a remotely driven browser, as one built FROM agental (the basic base) cannot, or Chrome failed to start; the message says which. Sandboxes of our own image, or of one built FROM agental:full, can. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -17404,7 +17508,7 @@ export interface operations {
                      */
                     url: string;
                     /**
-                     * @description The events to send, at most 20 entries: sandbox.created, sandbox.started, sandbox.stopped, sandbox.archived, sandbox.error, sandbox.moved, sandbox.deleted, sandbox.auto_stop_set, sandbox.labels_changed, sandbox.low_cpu, sandbox.upgraded (a spot sandbox made standard), sandbox.reclaim_chance (a spot sandbox's chance of being stopped crossed its warnAt), sandbox.lost (its only copy was on a server that failed for good), sandbox.restart_planned (agental will stop it no sooner than stopAt, at least a minute on, and start it again: to move it, or for a security fix), prompt.created, email.received, email.delivered, email.bounced, member.invited, member.joined, member.removed, member.role_changed, key.revoked, template.created, template.updated, template.secrets_changed (named, never with a value), template.labels_changed, template.deleted, and Headroom's limits.burst_started, limits.burst_ended, limits.refused, limits.running_count_reached, limits.budget_threshold and limits.budget_reached, which concern the organization rather than a sandbox, and a job's job.created, job.updated, job.deleted, job.run_started, job.run_finished, job.run_failed, job.recovered and job.paused, and the account's tailnet's tailscale.node_down (a sandbox's node found down, tried again within the hour) and tailscale.disconnected (the account disconnected its Tailscale client), and a guild's guild.message, guild.request_open (sent with its guild.message), guild.member_joined, guild.member_left, guild.paused and guild.resumed, and a connection's connection.connected, connection.signed_out (with why) and connection.removed, each naming the connection, its user for one of your users', and its app, never a token. A group name with .*, as limits.*, job.* or sandbox.*, means every event in the group, including ones added later; * alone means every event, the default. A * anywhere else, or a name that is not one of these, is rejected. An event has the same id in every webhook it is sent to, and sandbox.* and limits.* events are also sent as log records to the collector set with PUT /v1/telemetry.
+                     * @description The events to send, at most 20 entries: sandbox.created, sandbox.started, sandbox.stopped, sandbox.archived, sandbox.error, sandbox.moved, sandbox.deleted, sandbox.auto_stop_set, sandbox.labels_changed, sandbox.low_cpu, sandbox.upgraded (a spot sandbox made standard), sandbox.reclaim_chance (a spot sandbox's chance of being stopped crossed its warnAt), sandbox.lost (its only copy was on a server that failed for good), sandbox.restart_planned (agental will stop it no sooner than stopAt, at least a minute on, and start it again: to move it, or for a security fix), prompt.created, email.received, email.delivered, email.bounced, member.invited, member.joined, member.removed, member.role_changed, key.revoked, template.created, template.updated, template.secrets_changed (named, never with a value), template.labels_changed, template.deleted, and Headroom's limits.burst_started, limits.burst_ended, limits.refused, limits.running_count_reached, limits.budget_threshold and limits.budget_reached, which concern the organization rather than a sandbox, and a job's job.created, job.updated, job.deleted, job.run_started, job.run_finished, job.run_failed, job.recovered and job.paused, and the account's tailnet's tailscale.node_down (a sandbox's node found down, tried again within the hour) and tailscale.disconnected (the account disconnected its Tailscale client), and a guild's guild.message, guild.request_open (sent with its guild.message), guild.member_joined, guild.member_left, guild.paused and guild.resumed, and a connection's connection.connected, connection.signed_out (with why), connection.removed, connection.sign_in_failed (with why: not approved, not finished, or lost) and connection.renewal_failed (with why, failures in a row and nextTryAt; at the first of a run of failures, and again when its reason changes), each naming the connection, its user for one of your users', and its app, never a token. A group name with .*, as limits.*, job.* or sandbox.*, means every event in the group, including ones added later; * alone means every event, the default. A * anywhere else, or a name that is not one of these, is rejected. An event has the same id in every webhook it is sent to, and sandbox.* and limits.* events are also sent as log records to the collector set with PUT /v1/telemetry.
                      * @example [
                      *       "sandbox.created",
                      *       "sandbox.error",
@@ -17619,7 +17723,7 @@ export interface operations {
                      */
                     url?: string;
                     /**
-                     * @description The events to send, at most 20 entries: sandbox.created, sandbox.started, sandbox.stopped, sandbox.archived, sandbox.error, sandbox.moved, sandbox.deleted, sandbox.auto_stop_set, sandbox.labels_changed, sandbox.low_cpu, sandbox.upgraded (a spot sandbox made standard), sandbox.reclaim_chance (a spot sandbox's chance of being stopped crossed its warnAt), sandbox.lost (its only copy was on a server that failed for good), sandbox.restart_planned (agental will stop it no sooner than stopAt, at least a minute on, and start it again: to move it, or for a security fix), prompt.created, email.received, email.delivered, email.bounced, member.invited, member.joined, member.removed, member.role_changed, key.revoked, template.created, template.updated, template.secrets_changed (named, never with a value), template.labels_changed, template.deleted, and Headroom's limits.burst_started, limits.burst_ended, limits.refused, limits.running_count_reached, limits.budget_threshold and limits.budget_reached, which concern the organization rather than a sandbox, and a job's job.created, job.updated, job.deleted, job.run_started, job.run_finished, job.run_failed, job.recovered and job.paused, and the account's tailnet's tailscale.node_down (a sandbox's node found down, tried again within the hour) and tailscale.disconnected (the account disconnected its Tailscale client), and a guild's guild.message, guild.request_open (sent with its guild.message), guild.member_joined, guild.member_left, guild.paused and guild.resumed, and a connection's connection.connected, connection.signed_out (with why) and connection.removed, each naming the connection, its user for one of your users', and its app, never a token. A group name with .*, as limits.*, job.* or sandbox.*, means every event in the group, including ones added later; * alone means every event, the default. A * anywhere else, or a name that is not one of these, is rejected. An event has the same id in every webhook it is sent to, and sandbox.* and limits.* events are also sent as log records to the collector set with PUT /v1/telemetry.
+                     * @description The events to send, at most 20 entries: sandbox.created, sandbox.started, sandbox.stopped, sandbox.archived, sandbox.error, sandbox.moved, sandbox.deleted, sandbox.auto_stop_set, sandbox.labels_changed, sandbox.low_cpu, sandbox.upgraded (a spot sandbox made standard), sandbox.reclaim_chance (a spot sandbox's chance of being stopped crossed its warnAt), sandbox.lost (its only copy was on a server that failed for good), sandbox.restart_planned (agental will stop it no sooner than stopAt, at least a minute on, and start it again: to move it, or for a security fix), prompt.created, email.received, email.delivered, email.bounced, member.invited, member.joined, member.removed, member.role_changed, key.revoked, template.created, template.updated, template.secrets_changed (named, never with a value), template.labels_changed, template.deleted, and Headroom's limits.burst_started, limits.burst_ended, limits.refused, limits.running_count_reached, limits.budget_threshold and limits.budget_reached, which concern the organization rather than a sandbox, and a job's job.created, job.updated, job.deleted, job.run_started, job.run_finished, job.run_failed, job.recovered and job.paused, and the account's tailnet's tailscale.node_down (a sandbox's node found down, tried again within the hour) and tailscale.disconnected (the account disconnected its Tailscale client), and a guild's guild.message, guild.request_open (sent with its guild.message), guild.member_joined, guild.member_left, guild.paused and guild.resumed, and a connection's connection.connected, connection.signed_out (with why), connection.removed, connection.sign_in_failed (with why: not approved, not finished, or lost) and connection.renewal_failed (with why, failures in a row and nextTryAt; at the first of a run of failures, and again when its reason changes), each naming the connection, its user for one of your users', and its app, never a token. A group name with .*, as limits.*, job.* or sandbox.*, means every event in the group, including ones added later; * alone means every event, the default. A * anywhere else, or a name that is not one of these, is rejected. An event has the same id in every webhook it is sent to, and sandbox.* and limits.* events are also sent as log records to the collector set with PUT /v1/telemetry.
                      * @example [
                      *       "sandbox.created",
                      *       "sandbox.error",
@@ -22413,7 +22517,7 @@ export interface operations {
                     "application/json": components["schemas"]["SecretVariable"];
                 };
             };
-            /** @description invalid_request: the name is not letters, digits and underscores, or is one agental sets itself; or the value is over 65,536 characters. claude_subscription_token: the name is CLAUDE_CODE_OAUTH_TOKEN, which would put a Claude subscription's sign-in in the sandbox; link it under Subscriptions (POST /v1/subscriptions/claude/sign-in) and pick it for Claude on the template, or use ANTHROPIC_API_KEY. value_not_sealed: hosts were sent with the value as it is; a value kept out of the sandbox is one of the account's secrets, sealed before it is sent (POST /v1/secrets). invalid_host: on …/hosts, a host cannot be one, or there are none or more than 10, and the message says which and why. */
+            /** @description invalid_request: the name is not letters, digits and underscores, or is one agental sets itself; or the value is over 65,536 characters. claude_subscription_token: the name is CLAUDE_CODE_OAUTH_TOKEN, which would put a Claude subscription's sign-in in the sandbox; link it under Subscriptions (POST /v1/subscriptions/claude/sign-in) and pick it for Claude on the template, or use ANTHROPIC_API_KEY. agent_key_variable: the name is an agent's key (ANTHROPIC_API_KEY, OPENAI_API_KEY, COPILOT_GITHUB_TOKEN, XAI_API_KEY), which a variable would put in the sandbox; keep it as the account's secret (POST /v1/secrets) and pick it with PUT …/agents/{agent} and use api_key. value_not_sealed: hosts were sent with the value as it is; a value kept out of the sandbox is one of the account's secrets, sealed before it is sent (POST /v1/secrets). invalid_host: on …/hosts, a host cannot be one, or there are none or more than 10, and the message says which and why. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -22537,7 +22641,7 @@ export interface operations {
                     "application/json": components["schemas"]["HiddenVariable"];
                 };
             };
-            /** @description invalid_request: the name is not letters, digits and underscores, or is one agental sets itself; or the value is over 65,536 characters. claude_subscription_token: the name is CLAUDE_CODE_OAUTH_TOKEN, which would put a Claude subscription's sign-in in the sandbox; link it under Subscriptions (POST /v1/subscriptions/claude/sign-in) and pick it for Claude on the template, or use ANTHROPIC_API_KEY. value_not_sealed: hosts were sent with the value as it is; a value kept out of the sandbox is one of the account's secrets, sealed before it is sent (POST /v1/secrets). invalid_host: on …/hosts, a host cannot be one, or there are none or more than 10, and the message says which and why. */
+            /** @description invalid_request: the name is not letters, digits and underscores, or is one agental sets itself; or the value is over 65,536 characters. claude_subscription_token: the name is CLAUDE_CODE_OAUTH_TOKEN, which would put a Claude subscription's sign-in in the sandbox; link it under Subscriptions (POST /v1/subscriptions/claude/sign-in) and pick it for Claude on the template, or use ANTHROPIC_API_KEY. agent_key_variable: the name is an agent's key (ANTHROPIC_API_KEY, OPENAI_API_KEY, COPILOT_GITHUB_TOKEN, XAI_API_KEY), which a variable would put in the sandbox; keep it as the account's secret (POST /v1/secrets) and pick it with PUT …/agents/{agent} and use api_key. value_not_sealed: hosts were sent with the value as it is; a value kept out of the sandbox is one of the account's secrets, sealed before it is sent (POST /v1/secrets). invalid_host: on …/hosts, a host cannot be one, or there are none or more than 10, and the message says which and why. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -23757,7 +23861,7 @@ export interface operations {
                     "application/json": components["schemas"]["SecretVariable"];
                 };
             };
-            /** @description invalid_request: the name is not letters, digits and underscores, or is one agental sets itself; or the value is over 65,536 characters. claude_subscription_token: the name is CLAUDE_CODE_OAUTH_TOKEN, which would put a Claude subscription's sign-in in the sandbox; link it under Subscriptions (POST /v1/subscriptions/claude/sign-in) and pick it for Claude on the template, or use ANTHROPIC_API_KEY. value_not_sealed: hosts were sent with the value as it is; a value kept out of the sandbox is one of the account's secrets, sealed before it is sent (POST /v1/secrets). invalid_host: on …/hosts, a host cannot be one, or there are none or more than 10, and the message says which and why. */
+            /** @description invalid_request: the name is not letters, digits and underscores, or is one agental sets itself; or the value is over 65,536 characters. claude_subscription_token: the name is CLAUDE_CODE_OAUTH_TOKEN, which would put a Claude subscription's sign-in in the sandbox; link it under Subscriptions (POST /v1/subscriptions/claude/sign-in) and pick it for Claude on the template, or use ANTHROPIC_API_KEY. agent_key_variable: the name is an agent's key (ANTHROPIC_API_KEY, OPENAI_API_KEY, COPILOT_GITHUB_TOKEN, XAI_API_KEY), which a variable would put in the sandbox; keep it as the account's secret (POST /v1/secrets) and pick it with PUT …/agents/{agent} and use api_key. value_not_sealed: hosts were sent with the value as it is; a value kept out of the sandbox is one of the account's secrets, sealed before it is sent (POST /v1/secrets). invalid_host: on …/hosts, a host cannot be one, or there are none or more than 10, and the message says which and why. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -23881,7 +23985,7 @@ export interface operations {
                     "application/json": components["schemas"]["HiddenVariable"];
                 };
             };
-            /** @description invalid_request: the name is not letters, digits and underscores, or is one agental sets itself; or the value is over 65,536 characters. claude_subscription_token: the name is CLAUDE_CODE_OAUTH_TOKEN, which would put a Claude subscription's sign-in in the sandbox; link it under Subscriptions (POST /v1/subscriptions/claude/sign-in) and pick it for Claude on the template, or use ANTHROPIC_API_KEY. value_not_sealed: hosts were sent with the value as it is; a value kept out of the sandbox is one of the account's secrets, sealed before it is sent (POST /v1/secrets). invalid_host: on …/hosts, a host cannot be one, or there are none or more than 10, and the message says which and why. */
+            /** @description invalid_request: the name is not letters, digits and underscores, or is one agental sets itself; or the value is over 65,536 characters. claude_subscription_token: the name is CLAUDE_CODE_OAUTH_TOKEN, which would put a Claude subscription's sign-in in the sandbox; link it under Subscriptions (POST /v1/subscriptions/claude/sign-in) and pick it for Claude on the template, or use ANTHROPIC_API_KEY. agent_key_variable: the name is an agent's key (ANTHROPIC_API_KEY, OPENAI_API_KEY, COPILOT_GITHUB_TOKEN, XAI_API_KEY), which a variable would put in the sandbox; keep it as the account's secret (POST /v1/secrets) and pick it with PUT …/agents/{agent} and use api_key. value_not_sealed: hosts were sent with the value as it is; a value kept out of the sandbox is one of the account's secrets, sealed before it is sent (POST /v1/secrets). invalid_host: on …/hosts, a host cannot be one, or there are none or more than 10, and the message says which and why. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -24706,7 +24810,7 @@ export interface operations {
                     "application/json": components["schemas"]["CreatedApiKey"];
                 };
             };
-            /** @description invalid_request: neither preset nor actions was sent, or both were; expiresAt is not in the future; or an allowFrom entry is not an address or range; the message says which. sandbox_off_templates: a sandbox in sandboxIds is on a template templateIds does not name. code_required: a person signed in with two-factor sign-in on sent no code. invalid_code: the code is wrong. code_used: the six digits from the app were already used. */
+            /** @description invalid_request: neither preset nor actions was sent, or both were; expiresAt is not in the future; or an allowFrom entry is not an address or range; the message says which. sandbox_off_templates: a sandbox in sandboxIds is on a template templateIds does not name. code_required: a person signed in with two-factor sign-in on sent no code. invalid_code: the code is wrong. code_used: the six digits from the app were already used. action_not_grantable: actions names one only an app is given, on the page where a person allows it. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -31066,7 +31170,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description role_in_use: a template attached to the guild names a role the change would take away. */
+            /** @description role_in_use: a template attached to the guild names a role the change would take away. role_held: identities hold a role the change would take away or give fewer seats. role_is_a_name: a role would have an identity's address, which mail to the identity uses. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -31233,13 +31337,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The identity, yours. */
+            /** @description The identity, yours, and what it owes as it joins. */
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GuildMember"];
+                    "application/json": components["schemas"]["JoinedGuildMember"];
                 };
             };
             /** @description invalid_member_name, unknown_role or invalid_answers. not_an_agent: a person signed in joins nothing. */
@@ -31278,7 +31382,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description identity_taken: the guild has an identity of that name. role_full: every seat of the role is taken. */
+            /** @description identity_taken: the guild has an identity of that name. role_full: every seat of the role is taken. name_is_a_role: the name has a role's address (its name in lower case, spaces as hyphens), which mail to the role uses. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -31547,7 +31651,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description not_your_identity: as names an identity you do not hold. post_not_allowed: its role posts to some roles alone. */
+            /** @description not_your_identity: as names an identity you do not hold. post_not_allowed: its role posts to some roles alone. person_not_in_organization: the person an app posts as has left the organization. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -31834,6 +31938,108 @@ export interface operations {
             };
             /** @description request_closed: it is closed already. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listGuildMail: {
+        parameters: {
+            query?: {
+                /** @description The nextCursor from the previous page. Omit it for the newest mail. */
+                cursor?: string;
+                /** @description Mail per page, 1 to 100. Default 50. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description The guild's name, your organization's own. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of the guild's mail. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        mail: components["schemas"]["GuildMail"][];
+                        /** @description Pass as cursor to get the next page. Null on the last page. */
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description invalid_request: cursor did not come from this guild's list. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description guild_not_found: your organization has no guild of that name. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getGuildMailRaw: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The guild's name, your organization's own. */
+                name: string;
+                /** @description The mail's ID: a request's mailId, or one the list gives. */
+                mailId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The raw message bytes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "message/rfc822": string;
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description guild_not_found, or not_found: the guild has no such mail, or it is older than 7 days. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

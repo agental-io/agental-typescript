@@ -258,9 +258,11 @@ export class Template {
    * region: null is the account's default, and left out it stays as it was. spot, as
    * { onReclaim: "delete" }, makes sandboxes made from it spot unless their create says
    * otherwise: null makes standard ones, and left out it stays as it was. Sandboxes made before
-   * keep their size, their disk, their time limit, their region and spot.
+   * keep their size, their disk, their time limit, their region and spot. image is one of your images
+   * (agental.images) for them to start from: "my-app" follows its current build, "my-app@7" pins build 7. Not with a
+   * snapshotId; left out it stays as it was, unless a snapshotId is sent, which takes its place; null is our own image.
    */
-  async setStart(start: { size: Size; snapshotId?: string | null; ttlSeconds?: number | null; region?: string | null; spot?: SpotOptions | null }): Promise<TemplateStart> {
+  async setStart(start: { size: Size; snapshotId?: string | null; image?: string | null; ttlSeconds?: number | null; region?: string | null; spot?: SpotOptions | null }): Promise<TemplateStart> {
     const set = (await this.http.json<TemplateStart>({ method: "PUT", path: `${this.path}/start`, body: start, replay: true })).body;
     this.info = { ...this.info, start: set };
     return set;

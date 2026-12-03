@@ -3,6 +3,7 @@ import { AccountSecrets } from "./secrets.js";
 import { Subscriptions } from "./subscriptions.js";
 import { Tailscale } from "./tailscale.js";
 import { Guilds } from "./guilds.js";
+import { Images } from "./images.js";
 import { CREATE_TIMEOUT_MS, Email, iso, made, makeSandbox, Sandbox, type CreateOptions } from "./sandbox.js";
 import { Templates } from "./template.js";
 import type {
@@ -529,6 +530,7 @@ class Sandboxes {
       ...(options.size ? { size: options.size } : {}),
       ...(options.region === undefined ? {} : Array.isArray(options.region) ? { regions: options.region } : { region: options.region }),
       ...(options.snapshotId !== undefined ? { snapshotId: options.snapshotId } : {}),
+      ...(options.image !== undefined ? { image: options.image } : {}),
       ...(options.ttlSeconds !== undefined ? { ttlSeconds: options.ttlSeconds } : {}),
       ...(options.onTimeout !== undefined ? { onTimeout: options.onTimeout } : {}),
       ...(options.network ? { network: options.network } : {}),
@@ -887,6 +889,8 @@ export class Agental {
   readonly snapshots: Snapshots;
   /** What sandboxes are made as and held to: a start, the variables and files every sandbox on one gets, and what it may reach. */
   readonly templates: Templates;
+  /** Your organization's images, built from a Dockerfile that starts FROM agental, for sandboxes and templates to start from. */
+  readonly images: Images;
   /** The account's API keys: what each may do, which sandboxes and templates it reaches, until when, and from where. */
   readonly apiKeys: ApiKeys;
   /** The account's secrets, sealed here before they are sent so that only agental's servers can open them: templates and sandboxes use them. */
@@ -914,6 +918,7 @@ export class Agental {
     this.sandboxes = new Sandboxes(this.http);
     this.snapshots = new Snapshots(this.http);
     this.templates = new Templates(this.http);
+    this.images = new Images(this.http);
     this.apiKeys = new ApiKeys(this.http);
     this.secrets = new AccountSecrets(this.http);
     this.subscriptions = new Subscriptions(this.http);

@@ -8,6 +8,7 @@ export { AccountSecrets, type AccountSecret } from "./secrets.js";
 export { Subscriptions, type AgentChoice, type AgentUse, type Subscription, type SubscriptionAgent } from "./subscriptions.js";
 export { Tailscale } from "./tailscale.js";
 export { Guilds } from "./guilds.js";
+export { ImageBuild, Images, type ImageBuildOptions } from "./images.js";
 export { ROOT_PUBLIC_KEYS, SEALED_PURPOSES, SEALED_SUITE, SealingError, seal, verifySealingKey } from "./sealed.js";
 export type { SealedEnvelope, SealedPurpose, SealingKey, SecretToSeal } from "./sealed.js";
 export { KEPT_TERMINAL_ID, Terminal, TERMINAL_CLOSE, TERMINAL_PROTOCOL } from "./terminal.js";
@@ -64,6 +65,9 @@ export type {
   GuildMessage,
   PostGuildMessage,
   GuildNotes,
+  GuildMail,
+  GuildMailList,
+  JoinedGuildMember,
   GuildRequests,
   TemplateTailnet,
   TemplateTailnetInput,
@@ -78,6 +82,11 @@ export type {
   FolderEntry,
   HiddenVariable,
   HostRoute,
+  Image,
+  ImageBuildInfo,
+  ImageBuildLog,
+  ImageDetail,
+  ImageUsers,
   OrganizationSiteAnalytics,
   SiteAnalytics,
   Invite,

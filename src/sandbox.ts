@@ -111,6 +111,12 @@ export interface CreateOptions extends BurstOptions {
    */
   snapshotId?: string | null;
   /**
+   * Make the sandbox from one of your images (agental.images): "my-app" for its current build, "my-app@7" for build 7.
+   * Not with snapshotId. Left out, the template's start says; null makes it from our own image whatever it says.
+   * ApiError image_not_found for a name none of your images has, image_not_ready while no build of it is ready.
+   */
+  image?: string | null;
+  /**
    * How many seconds it runs after each start before it is stopped, 60 at the least. Left
    * out, the template's start says, and where that says none, the deployment's default.
    * null is the deployment's default, whatever the template says. Over maxTtlSeconds of

@@ -1,3 +1,5 @@
+import type { ImageUsers } from "./types.js";
+
 /** Every error this SDK throws is one of these. */
 export class AgentalError extends Error {
   constructor(message: string, options?: ErrorOptions) {
@@ -21,9 +23,27 @@ export class ApiError extends AgentalError {
      * any other error.
      */
     readonly regionsWithRoom?: string[],
-    refusal?: { feeMicros?: number; retryAfterSeconds?: number | null; refusedLastHour?: number; limitsUrl?: string; offset?: number },
+    refusal?: {
+      feeMicros?: number;
+      retryAfterSeconds?: number | null;
+      refusedLastHour?: number;
+      limitsUrl?: string;
+      offset?: number;
+      line?: number | null;
+      instruction?: string | null;
+      usedBy?: ImageUsers;
+    },
   ) {
     super(message);
+    if (refusal?.line !== undefined) {
+      this.line = refusal.line;
+    }
+    if (refusal?.instruction !== undefined) {
+      this.instruction = refusal.instruction;
+    }
+    if (refusal?.usedBy !== undefined) {
+      this.usedBy = refusal.usedBy;
+    }
     if (refusal?.offset !== undefined) {
       this.offset = refusal.offset;
     }
@@ -46,6 +66,18 @@ export class ApiError extends AgentalError {
    * would have cost, in millionths of a US dollar. Undefined on any other error.
    */
   readonly feeMicros?: number;
+
+  /**
+   * On dockerfile_unsupported: the Dockerfile's line refused, from 1, or null for the whole file. Undefined on any
+   * other error.
+   */
+  readonly line?: number | null;
+
+  /** On dockerfile_unsupported: the instruction refused, upper case, or null for the whole file. Undefined on any other error. */
+  readonly instruction?: string | null;
+
+  /** On image_in_use: what holds the image or build, which has to go first. Undefined on any other error. */
+  readonly usedBy?: ImageUsers;
 
   /** On a write of a command's stdin refused with stdin_offset: the offset to send from. Undefined on any other error. */
   readonly offset?: number;

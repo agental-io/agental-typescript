@@ -73,6 +73,15 @@ export type GuildMessage = Schemas["GuildMessage"];
 export type PostGuildMessage = Schemas["PostGuildMessage"];
 /** An identity's notes. */
 export type GuildNotes = Schemas["GuildNotes"];
+/** An identity as it was just joined, with what was asked of it before it came. */
+export type JoinedGuildMember = Schemas["JoinedGuildMember"];
+/** A mail a guild received, with the request it became. */
+export type GuildMail = Schemas["GuildMail"];
+/** A page of a guild's mail, newest first. */
+export interface GuildMailList {
+  mail: GuildMail[];
+  nextCursor: string | null;
+}
 /** The open requests an identity owes and waits on, or every open request. */
 export interface GuildRequests {
   owed: GuildMessage[];
@@ -314,7 +323,10 @@ export type WebhookDelivery = Webhook["deliveries"][number];
 export type ApiKey = Schemas["ApiKey"];
 /** A key just made, with its secret in secret. The secret is given this once, and only its hash is kept. */
 export type CreatedApiKey = Schemas["CreatedApiKey"];
-/** Something a key may be made to do, such as sandbox.read, exec or email.send, or "*" for everything, now and later. */
+/**
+ * Something a key may do, such as sandbox.read, exec or email.send, or "*" for everything, now and later. guild.as-person
+ * is held only by an app a person allowed to post in their guilds as them: createApiKey is refused it (400 action_not_grantable).
+ */
 export type ApiKeyAction = ApiKey["actions"][number];
 /** A named set of actions a key can be made with: read-only, full-sandbox, ci or admin. */
 export type ApiKeyPreset = NonNullable<ApiKey["preset"]>;
@@ -357,3 +369,14 @@ export type CoreDays = Schemas["CoreDays"];
 export type CoreDay = CoreDays["days"][number];
 /** Whether a new sandbox goes to agental's servers when none of the organization's own has room under overPercent. */
 export type Offload = Schemas["Offload"];
+
+/** One of your organization's images, built from a Dockerfile: its current build in each home, and the one under way. */
+export type Image = Schemas["Image"];
+/** An image as images.get() reads it: with every build's number and state, newest first, and what holds it. */
+export type ImageDetail = Schemas["ImageDetail"];
+/** What holds an image or a build: while anything does, it is not deleted. On ApiError image_in_use, as usedBy. */
+export type ImageUsers = Schemas["ImageUsers"];
+/** One build of an image: its state, base, steps (each its instruction, line and hash, never its text) and why it failed. */
+export type ImageBuildInfo = Schemas["ImageBuild"];
+/** A part of a build's log: output from `from`, and `next` to read on from. */
+export type ImageBuildLog = Schemas["ImageBuildLog"];
