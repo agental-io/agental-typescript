@@ -96,11 +96,14 @@ export class Secrets {
 
   /**
    * Uses one of the account's secrets (agental.secrets.set): its commands see a stand-in under
-   * the secret's name, and the proxy on its server puts the value in on HTTPS requests to its
-   * hosts. Refused with name_taken where a variable of its own has the name.
+   * the secret's name, or under options.as, and the proxy on its server puts the value in on
+   * HTTPS requests to its hosts. With as, two templates can each give their sandboxes a GH_TOKEN,
+   * each from a secret of its own. Refused with name_taken where a variable of its own, or
+   * another secret, has the name, and with agent_choice for a coding agent's sign-in or key.
    */
-  async use(name: string): Promise<AccountSecret> {
-    return (await this.http.json<AccountSecret>({ method: "PUT", path: `${this.path}/${encodeURIComponent(name)}`, replay: true })).body;
+  async use(name: string, options: { as?: string } = {}): Promise<AccountSecret> {
+    const body = options.as === undefined ? {} : { body: { as: options.as } };
+    return (await this.http.json<AccountSecret>({ method: "PUT", path: `${this.path}/${encodeURIComponent(name)}`, ...body, replay: true })).body;
   }
 
   /** Stops using one of the account's secrets. The secret is kept. */

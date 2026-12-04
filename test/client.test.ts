@@ -3167,6 +3167,24 @@ test("offload is read, and turned on with how busy the organization's own server
   assert.deepEqual(sent[2]?.body, { enabled: false });
 });
 
+test("what offload sent is listed since a time, newest first, with how many in all", async () => {
+  const listed = { since: "2026-11-27T00:00:00.000Z", count: 1, sent: [{ sandboxId: "sbx_one", name: "build-1", size: "small", region: "eu", overPercent: 80, sentAt: "2026-12-02T10:00:00.000Z" }] };
+  const { agental, sent } = scripted(json(200, listed), json(200, listed));
+  assert.deepEqual(await agental.offload.sent(), listed);
+  assert.deepEqual([sent[0]?.method, sent[0]?.path], ["GET", "/v1/offload/sent"]);
+  await agental.offload.sent({ since: new Date("2026-11-01T00:00:00.000Z"), limit: 10 });
+  assert.deepEqual(sent[1]?.path, "/v1/offload/sent?since=2026-11-01T00%3A00%3A00.000Z&limit=10");
+});
+
+test("offload's load is asked for over a time, with the lines to count, as one comma-separated list", async () => {
+  const load = { since: "2026-11-27T00:00:00.000Z", until: "2026-12-04T00:00:00.000Z", everyMinutes: 15, servers: 1, points: [], lines: [{ overPercent: 80, crossings: 2, minutesOver: 40 }], method: "How." };
+  const { agental, sent } = scripted(json(200, load), json(200, load));
+  assert.deepEqual(await agental.offload.load(), load);
+  assert.deepEqual(sent[0]?.path, "/v1/offload/load");
+  await agental.offload.load({ since: new Date("2026-12-01T00:00:00.000Z"), everyMinutes: 60, lines: [70, 80] });
+  assert.deepEqual(sent[1]?.path, "/v1/offload/load?since=2026-12-01T00%3A00%3A00.000Z&everyMinutes=60&lines=70%2C80");
+});
+
 test("the update window is read, set with its hours left out, and taken away with null", async () => {
   const window = { day: "sunday", hour: 2, timeZone: "Europe/Berlin", hours: 4 };
   const { agental, sent } = scripted(json(200, { window: null, nextStart: null }), json(200, { window, nextStart: "2026-12-06T01:00:00.000Z" }), json(200, { window: null, nextStart: null }));
@@ -3516,4 +3534,27 @@ test("the organization's SSH keys are listed, let in to every template or picked
   assert.deepEqual([sent[4]?.method, sent[4]?.body], ["PUT", { templates: ["tpl_1", "tpl_2"] }]);
   assert.deepEqual(await agental.sshKeys.remove("key_0"), []);
   assert.deepEqual([sent[5]?.method, sent[5]?.path], ["DELETE", "/v1/ssh-keys/key_0"]);
+});
+
+test("an organization's own size is made, listed and retired by its name", async () => {
+  const made = { name: "build-64", vcpu: 16, memoryMb: 65536, diskGb: 200, custom: true, where: "agental", units: 32, priceMicrosPerHour: 324000, retiredAt: null, createdAt: "2026-12-04T00:00:00Z" };
+  const catalog = { region: "eu", regions: ["eu"], used: 0, vmIsolation: true, sizes: [{ name: "small", vcpu: 2, memoryMb: 4096, diskGb: 40 }, made] };
+  const { agental, sent } = scripted(json(201, made), json(200, catalog), json(200, { ...made, retiredAt: "2026-12-05T00:00:00Z" }));
+
+  const size = await agental.createSize({ name: "build-64", vcpus: 16, memoryGb: 64, diskGb: 200, where: "agental" });
+  assert.deepEqual([sent[0]?.method, sent[0]?.path, sent[0]?.body], ["POST", "/v1/sizes", { name: "build-64", vcpus: 16, memoryGb: 64, diskGb: 200, where: "agental" }]);
+  assert.equal(size.priceMicrosPerHour, 324000);
+
+  const own = (await agental.sizes()).sizes.filter((each) => "custom" in each);
+  assert.deepEqual(own.map((each) => each.name), ["build-64"]);
+
+  const retired = await agental.retireSize("build-64");
+  assert.deepEqual([sent[2]?.method, sent[2]?.path], ["DELETE", "/v1/sizes/build-64"]);
+  assert.equal(retired.retiredAt, "2026-12-05T00:00:00Z");
+});
+
+test("a size made is not sent again after a failing host, since a second try would find its name taken", async () => {
+  const { agental, sent } = scripted(refusal(500, "host_error"));
+  await assert.rejects(agental.createSize({ name: "build-64", vcpus: 16, memoryGb: 64, diskGb: 200 }), (error: unknown) => error instanceof ApiError && error.code === "host_error");
+  assert.equal(sent.length, 1);
 });

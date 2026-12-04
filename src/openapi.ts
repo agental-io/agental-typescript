@@ -2764,7 +2764,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** @description The template uses one of the account's secrets (POST /v1/secrets): its commands see a stand-in under the secret's name, and the proxy puts the value in on HTTPS requests to its hosts. Using it again changes nothing. A sandbox on the template takes the change when it next starts, or when POST /v1/templates/{id}/apply names it. */
+        /** @description The template uses one of the account's secrets (POST /v1/secrets): its commands see a stand-in under the secret's name, or under as, and the proxy puts the value in on HTTPS requests to its hosts. With as, two templates can each give their sandboxes a GH_TOKEN, each from a secret of its own. Using it again changes nothing; again with another as, its commands see it under that one from then on, and no longer under the one before. The body is optional: { "as": "GH_TOKEN" }, where as is not a coding agent's sign-in or key (those are picked with …/agents/{agent}) nor a variable agental sets itself. A sandbox on the template takes the change when it next starts, or when POST /v1/templates/{id}/apply names it. */
         put: operations["useTemplateSecret"];
         post?: never;
         /** @description The template uses the account's secret no more. The secret is kept. A sandbox on the template takes the change when it next starts, or when POST /v1/templates/{id}/apply names it. */
@@ -2995,7 +2995,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** @description The sandbox uses one of the account's secrets (POST /v1/secrets): its commands see a stand-in under the secret's name, and the proxy puts the value in on HTTPS requests to its hosts. Using it again changes nothing. It is used from the sandbox's next command, without a restart. Where the sandbox's template names the same one, the sandbox's own is used. */
+        /** @description The sandbox uses one of the account's secrets (POST /v1/secrets): its commands see a stand-in under the secret's name, or under as, and the proxy puts the value in on HTTPS requests to its hosts. With as, two templates can each give their sandboxes a GH_TOKEN, each from a secret of its own. Using it again changes nothing; again with another as, its commands see it under that one from then on, and no longer under the one before. The body is optional: { "as": "GH_TOKEN" }, where as is not a coding agent's sign-in or key (those are picked with …/agents/{agent}) nor a variable agental sets itself. It is used from the sandbox's next command, without a restart. Where the sandbox's template names the same one, the sandbox's own is used. */
         put: operations["useSandboxSecret"];
         post?: never;
         /** @description The sandbox uses the account's secret no more. The secret is kept. It is used from the sandbox's next command, without a restart. Where the sandbox's template names the same one, the sandbox's own is used. */
@@ -3914,6 +3914,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/offload/sent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The sandboxes offload made on agental's servers because the organization's own were busy, newest first, with when, their size and the line in force. Each is a hosted sandbox from then on, billed from credits as one. A create that named a hosted region is not among them: it was not offloaded. */
+        get: operations["listOffloadSent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/offload/load": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description How busy the organization's own servers were together, as offload reads them, from the readings kept 15 days: the fleet's load over time, and for each line how many times and for how long it was at or over it, as offload would have been crossed whether it was on or not. method says how it is worked out. */
+        get: operations["getOffloadLoad"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/update-window": {
         parameters: {
             query?: never;
@@ -4450,7 +4484,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** @description Says no to the renewal of the Enterprise contract's term, or takes the no back. The term renews by itself for twelve months at the same prices unless either side says no by the 60th day before it ends (clause 8 of the agreement); after that day it is decided. Each change is mailed to the organization's owners. The same again changes nothing. */
+        /** @description Says no to the renewal of the Enterprise contract's term, or takes the no back. The term renews by itself for twelve months, at the same prices or at new ones written with the same notice, unless either side says no by the 60th day before it ends (clause 8 of the agreement); after that day it is decided. Each change is mailed to the organization's owners. The same again changes nothing. */
         put: operations["setEnterpriseRenewal"];
         post?: never;
         delete?: never;
@@ -7703,7 +7737,7 @@ export interface components {
                 /** @description The waits by reason, the longest in all first. */
                 byReason: {
                     /**
-                     * @description Why each last waited. pool_full: a bigger pool would have started it sooner. no_room: agental's servers were full, which no setting of yours changes. Null: no runner was refused it, and its time went on its sandbox starting.
+                     * @description Why each last waited. pool_full: a bigger pool would have started it sooner; only waits since the pool's size last changed are listed, and those before it count in the totals alone. no_room: agental's servers were full, which no setting of yours changes. Null: no runner was refused it, and its time went on its sandbox starting.
                      * @enum {string|null}
                      */
                     reason: "pool_full" | "out_of_credit" | "hosted_limit" | "payment_needed" | "burst_budget" | "running_limit" | "account_limit" | "github_unreachable" | "no_room" | "could_not_start" | null;
@@ -8446,7 +8480,7 @@ export interface components {
         /** @description One of the account's secrets: never its value, which the API cannot read. */
         AccountSecret: {
             /**
-             * @description The secret's name: the variable the commands of a template or sandbox that uses it see.
+             * @description The secret's name: the variable the commands of a template or sandbox that uses it see, unless it uses it under another (usedAs).
              * @example OPENAI_API_KEY
              */
             name: string;
@@ -8464,6 +8498,13 @@ export interface components {
                 templates: string[];
                 sandboxes: string[];
             };
+            /** @description Those of usedBy that use it under a variable of another name (PUT …/secrets/{name} with as), and that variable. One that uses it under its own name is not here. */
+            usedAs: {
+                /** @enum {string} */
+                kind: "template" | "sandbox";
+                id: string;
+                variable: string;
+            }[];
             /** @description The running sandboxes that use it whose server did not open it, as each server said at the API's last look (once a minute), and why: they send its stand-in as it is. Empty when every one opened it, and until the API's first look after it starts. Never a value. */
             refused: {
                 sandboxId: string;
@@ -9728,11 +9769,66 @@ export interface components {
              * @example 80
              */
             overPercent: number;
+            /**
+             * @description When it was last turned on or off or its line moved. Null where it never was, or was last changed before this was kept (December 2026).
+             * @example 2026-11-18T09:12:00.000Z
+             */
+            changedAt: string | null;
+            /**
+             * @description The member who changed it then, as their userId (GET /v1/organizations/{id}/members names them). Null where changedAt is, or for a key that belongs to no account.
+             * @example usr_0123456789abcdef
+             */
+            changedBy: string | null;
+            /** @description The API key it was changed with, or null where a person signed in changed it. */
+            changedByKey: string | null;
         };
         SetOffload: {
             enabled: boolean;
             /** @description Left out, it stays as it was: 80 to begin with. */
             overPercent?: number;
+        };
+        OffloadSent: {
+            since: string;
+            /** @description How many sandboxes offload sent to agental's servers since then, whether or not all are listed. */
+            count: number;
+            sent: components["schemas"]["OffloadSentSandbox"][];
+        };
+        OffloadSentSandbox: {
+            sandboxId: string;
+            /** @description Its name when it was made. */
+            name: string;
+            size: string;
+            /** @description The hosted region it was made in. */
+            region: string;
+            /** @description The line every server of yours was at or over: offload's, or agental's own limit for servers where that is lower. */
+            overPercent: number;
+            /** @description When it was made there. */
+            sentAt: string;
+        };
+        OffloadLoad: {
+            since: string;
+            until: string;
+            everyMinutes: number;
+            /** @description How many servers of yours there are now: the readings of each are counted. A server removed takes its readings with it. */
+            servers: number;
+            points: components["schemas"]["OffloadLoadPoint"][];
+            lines: components["schemas"]["OffloadLineCrossings"][];
+            /** @description How it was worked out, and what it leaves out, in words. */
+            method: string;
+        };
+        OffloadLoadPoint: {
+            from: string;
+            /** @description The fleet's load at the busiest minute of the point. Null where no server was read in it. */
+            loadPercent: number | null;
+            /** @description How many of its minutes some server of yours was read in. */
+            minutesRead: number;
+        };
+        OffloadLineCrossings: {
+            overPercent: number;
+            /** @description How many times the fleet went at or over the line: each run of minutes over it counts once. */
+            crossings: number;
+            /** @description How many minutes in all it was at or over the line. */
+            minutesOver: number;
         };
         UpdateWindow: {
             /** @description The weekly window, by the wall clock of its time zone: it may run past midnight. Null: the servers take a new agent at once. */
@@ -10369,7 +10465,7 @@ export interface components {
                 } | null;
                 /** @description The term's renewal (clause 8 of the agreement). */
                 renewal: {
-                    /** @description Whether the term renews by itself for twelve months at the same prices when it ends. */
+                    /** @description Whether the term renews by itself for twelve months when it ends: at the same prices, or at those priceChange says. */
                     renews: boolean;
                     /** @description The last day either side says no to the renewal, 60 days before endsOn. Until then the owner turns it on or off; after it, it is decided. */
                     sayNoBy: string;
@@ -10378,6 +10474,17 @@ export interface components {
                     /** @description The last day of the term a renewal gives, where it renews. Null where it ends with its term. */
                     renewsTo: string | null;
                 };
+                /** @description New prices at the term's renewal, written with 60 days' notice (clause 8 of the agreement, BILL-ENT-7). Null where it renews at the same prices, or does not renew. */
+                priceChange: {
+                    /** @description The first day the new prices hold, UTC: the renewed term's first day. */
+                    from: string;
+                    /** @description The price of a physical core joined for a month from that day. */
+                    dollarsPerCoreMonth: number;
+                    /** @description The monthly minimum from the subscription's first month from that day. */
+                    minimumDollars: number;
+                    /** @description Whether the renewal at these prices is decided: the last day to say no has passed. Until then the owner may still say no to the renewal. */
+                    decided: boolean;
+                } | null;
                 /** @description The last day of a contract left early: from the day after, nothing new is made or started on its servers, and the minimum is owed for each month left of the term (afterEnd). Null where it was not. */
                 endedEarlyOn: string | null;
             } | null;
@@ -24310,7 +24417,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description secret_exists: the account has a secret of that name. too_many_secrets: it keeps 100 at most. unknown_key: no envelope is sealed to a key GET /v1/secrets/key publishes now. hosts_widened: a host is not among those it goes to now, and sending it somewhere new needs its value. name_taken: the template or sandbox has a variable of its own of that name. */
+            /** @description secret_exists: the account has a secret of that name. too_many_secrets: it keeps 100 at most. unknown_key: no envelope is sealed to a key GET /v1/secrets/key publishes now. hosts_widened: a host is not among those it goes to now, and sending it somewhere new needs its value. name_taken: the template or sandbox has a variable of its own of that name, or uses another secret under it. agent_choice: a coding agent's sign-in or key, used under a name other than its own, or a secret used under one of theirs. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -25654,7 +25761,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description secret_exists: the account has a secret of that name. too_many_secrets: it keeps 100 at most. unknown_key: no envelope is sealed to a key GET /v1/secrets/key publishes now. hosts_widened: a host is not among those it goes to now, and sending it somewhere new needs its value. name_taken: the template or sandbox has a variable of its own of that name. */
+            /** @description secret_exists: the account has a secret of that name. too_many_secrets: it keeps 100 at most. unknown_key: no envelope is sealed to a key GET /v1/secrets/key publishes now. hosts_widened: a host is not among those it goes to now, and sending it somewhere new needs its value. name_taken: the template or sandbox has a variable of its own of that name, or uses another secret under it. agent_choice: a coding agent's sign-in or key, used under a name other than its own, or a secret used under one of theirs. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -25849,7 +25956,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description secret_exists: the account has a secret of that name. too_many_secrets: it keeps 100 at most. unknown_key: no envelope is sealed to a key GET /v1/secrets/key publishes now. hosts_widened: a host is not among those it goes to now, and sending it somewhere new needs its value. name_taken: the template or sandbox has a variable of its own of that name. */
+            /** @description secret_exists: the account has a secret of that name. too_many_secrets: it keeps 100 at most. unknown_key: no envelope is sealed to a key GET /v1/secrets/key publishes now. hosts_widened: a host is not among those it goes to now, and sending it somewhere new needs its value. name_taken: the template or sandbox has a variable of its own of that name, or uses another secret under it. agent_choice: a coding agent's sign-in or key, used under a name other than its own, or a secret used under one of theirs. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -25966,7 +26073,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description secret_exists: the account has a secret of that name. too_many_secrets: it keeps 100 at most. unknown_key: no envelope is sealed to a key GET /v1/secrets/key publishes now. hosts_widened: a host is not among those it goes to now, and sending it somewhere new needs its value. name_taken: the template or sandbox has a variable of its own of that name. */
+            /** @description secret_exists: the account has a secret of that name. too_many_secrets: it keeps 100 at most. unknown_key: no envelope is sealed to a key GET /v1/secrets/key publishes now. hosts_widened: a host is not among those it goes to now, and sending it somewhere new needs its value. name_taken: the template or sandbox has a variable of its own of that name, or uses another secret under it. agent_choice: a coding agent's sign-in or key, used under a name other than its own, or a secret used under one of theirs. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -29399,6 +29506,114 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Offload"];
+                };
+            };
+            /** @description invalid_request. code_required, invalid_code or code_used: two-factor sign-in is on, and this needs a code. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description role_required: only an owner or an admin of the organization does this. enterprise_required: the organization has no Enterprise contract in its pilot or active. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listOffloadSent: {
+        parameters: {
+            query?: {
+                /** @description From when. Left out: 7 days ago. They are kept as long as the organization's history is (its retention setting). */
+                since?: string;
+                /** @description How many to list, newest first: 1 to 500, 100 left out. count says how many there were in all. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What offload sent since then. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OffloadSent"];
+                };
+            };
+            /** @description invalid_request. code_required, invalid_code or code_used: two-factor sign-in is on, and this needs a code. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description role_required: only an owner or an admin of the organization does this. enterprise_required: the organization has no Enterprise contract in its pilot or active. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getOffloadLoad: {
+        parameters: {
+            query?: {
+                /** @description From when. Readings are kept 15 days: an earlier time is answered from where they begin. Left out: 7 days before until. */
+                since?: string;
+                /** @description Up to when. Left out: now. */
+                until?: string;
+                /** @description How many minutes a point covers: 1, 5, 15 or 60. Left out: 1 for a day or less, 5 for up to 5 days, 15 past that. The crossings are counted by the minute whatever it is. */
+                everyMinutes?: number;
+                /** @description The lines to count crossings of, as 70,80: up to 10, each 1 to 99. Left out: 70, 75, 80, 85, 90 and the line offload is set to. */
+                lines?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The fleet's load, oldest first, and the crossings of each line. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OffloadLoad"];
                 };
             };
             /** @description invalid_request. code_required, invalid_code or code_used: two-factor sign-in is on, and this needs a code. */

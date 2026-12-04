@@ -191,6 +191,10 @@ export type Me = operations["getMe"]["responses"][200]["content"]["application/j
 export type Operation = Schemas["Operation"];
 /** The sizes on offer and the room there is. */
 export type Catalog = Schemas["Catalog"];
+/** One of your organization's own sizes: its name, vCPUs, memory and disk, where it runs, its price an hour on agental's servers, and whether it is retired. */
+export type CustomSize = Schemas["CustomSize"];
+/** What a size of your own is made of: POST /v1/sizes. */
+export type NewCustomSize = Schemas["NewCustomSize"];
 /** A region sandboxes can be made in: what it is called, where its servers are, and the sizes it has room for now. */
 export type Region = Schemas["Region"];
 export type Usage = Schemas["Usage"];
@@ -387,6 +391,12 @@ export type CoreDays = Schemas["CoreDays"];
 export type CoreDay = CoreDays["days"][number];
 /** Whether a new sandbox goes to agental's servers when none of the organization's own has room under overPercent. */
 export type Offload = Schemas["Offload"];
+/** The sandboxes offload sent to agental's servers since a time, newest first, and how many in all. */
+export type OffloadSent = Schemas["OffloadSent"];
+/** One sandbox offload sent to agental's servers. */
+export type OffloadSentSandbox = OffloadSent["sent"][number];
+/** How busy the organization's own servers were together, and how often each line was crossed. */
+export type OffloadLoad = Schemas["OffloadLoad"];
 /** When the organization's own servers take a new agent: a weekly window, by the wall clock of its time zone, or null for at once. */
 export type UpdateWindow = Schemas["UpdateWindow"];
 

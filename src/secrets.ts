@@ -11,6 +11,8 @@ export interface AccountSecret {
   /** The ids of the keys it is sealed to. */
   sealedTo: string[];
   usedBy: { templates: string[]; sandboxes: string[] };
+  /** Those of usedBy that use it under a variable of another name, and that variable. Absent from an API before it. */
+  usedAs?: Array<{ kind: "template" | "sandbox"; id: string; variable: string }>;
   /** The running sandboxes whose server did not open it, and why: they send its stand-in as it is. */
   refused: Array<{ sandboxId: string; why: string }>;
   createdAt: string;

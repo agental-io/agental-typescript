@@ -19,6 +19,8 @@ import type {
   PlanReplay,
   LimitsRange,
   Catalog,
+  CustomSize,
+  NewCustomSize,
   CoreDays,
   HostRoute,
   OrganizationSiteAnalytics,
@@ -50,6 +52,8 @@ import type {
   ServerToJoin,
   Snapshot,
   Offload,
+  OffloadLoad,
+  OffloadSent,
   UpdateWindow,
   Team,
   TeamRole,
@@ -896,6 +900,28 @@ class OffloadSetting {
   async set(setting: { enabled: boolean; overPercent?: number }): Promise<Offload> {
     return (await this.http.json<Offload>({ method: "PUT", path: "/v1/offload", body: setting, replay: true })).body;
   }
+
+  /**
+   * The sandboxes offload made on agental's servers because the organization's own were busy,
+   * newest first, with when, their size and the line in force; count is how many in all. since is
+   * a Date or an ISO time in UTC; left out, 7 days ago. limit is 1 to 500, 100 left out.
+   */
+  async sent(window: { since?: string | Date; limit?: number } = {}): Promise<OffloadSent> {
+    const query = { since: iso(window.since), limit: window.limit?.toString() };
+    return (await this.http.json<OffloadSent>({ method: "GET", path: "/v1/offload/sent", query, replay: true })).body;
+  }
+
+  /**
+   * How busy the organization's own servers were together, as offload reads them, from the
+   * readings kept 15 days: the fleet's load in points, and for each line how many times and
+   * minutes it was at or over it. since and until are Dates or ISO times in UTC; without since,
+   * the 7 days before until; without until, now. lines left out are 70 to 90 by 5 and the line
+   * offload is set to. method says how it is worked out.
+   */
+  async load(window: { since?: string | Date; until?: string | Date; everyMinutes?: 1 | 5 | 15 | 60; lines?: number[] } = {}): Promise<OffloadLoad> {
+    const query = { since: iso(window.since), until: iso(window.until), everyMinutes: window.everyMinutes?.toString(), lines: window.lines?.join(",") };
+    return (await this.http.json<OffloadLoad>({ method: "GET", path: "/v1/offload/load", query, replay: true })).body;
+  }
 }
 
 /**
@@ -1030,6 +1056,26 @@ export class Agental {
   /** The sizes on offer, the regions, and how many of your sandboxes are creating, running or stopped. */
   async sizes(): Promise<Catalog> {
     return (await this.http.json<Catalog>({ method: "GET", path: "/v1/sizes", replay: true })).body;
+  }
+
+  /**
+   * Makes a size of your organization's own, used by its name wherever a size is asked. On an
+   * Enterprise contract, by an owner or an admin. memoryGb is whole GiB, diskGb at least 20; where
+   * left out is both when your organization has a server of its own, agental's otherwise. A size
+   * never changes: a different shape is a new size, under a new name.
+   */
+  async createSize(size: NewCustomSize): Promise<CustomSize> {
+    // Not replayed: a second try after a lost answer would be refused as size_name_taken.
+    return (await this.http.json<CustomSize>({ method: "POST", path: "/v1/sizes", body: size })).body;
+  }
+
+  /**
+   * Retires one of your organization's sizes: nothing new takes it from now, and what was made with
+   * it keeps it. Its name stays taken. Refused as size_in_use while a template or a job makes
+   * sandboxes of it.
+   */
+  async retireSize(name: string): Promise<CustomSize> {
+    return (await this.http.json<CustomSize>({ method: "DELETE", path: `/v1/sizes/${encodeURIComponent(name)}`, replay: true })).body;
   }
 
   /** What applies to every account here: how many sandboxes, how long one runs, whether ports get public addresses. */
