@@ -292,7 +292,7 @@ function buildFolder(): string {
  * The API and the bucket for one build: the image not there, a context answered in parts of partBytes, each part's PUT
  * answered with its ETag (or what failPart says for its first try), and the build's log in pieces, then ready.
  */
-function buildStand(options: { partBytes: number; failPart?: (number: number, tries: number) => Response | null; image?: Response } = { partBytes: 4096 }) {
+function buildStand(options: { partBytes: number; failPart?: (number: number, tries: number) => Response | null; image?: Response; started?: Response } = { partBytes: 4096 }) {
   const parts = new Map<number, Uint8Array>();
   const tries = new Map<number, number>();
   const logs = [log("--> step 1 of 3: ARG, line 2\n", 0, "building"), log("built\n", 29, "building"), log("done\n", 35, "ready"), log("", 40, "ready")];
@@ -321,7 +321,9 @@ function buildStand(options: { partBytes: number; failPart?: (number: number, tr
       case "POST /v1/images/my-app/contexts/imc_1/complete":
         return json(200, { id: "imc_1", image: "my-app", bytes: declared, state: "waiting", createdAt: "", expiresAt: "" });
       case "POST /v1/images/my-app/builds":
-        return json(202, buildInfo());
+        return options.started ?? json(202, buildInfo());
+      case "DELETE /v1/images/my-app/contexts/imc_1":
+        return json(200, { id: "imc_1", image: "my-app", bytes: declared, state: "dropped", createdAt: "", expiresAt: "" });
       case "GET /v1/images/my-app/builds/1/log":
         return json(200, logs.shift() ?? log("", 40, "ready"));
       case "GET /v1/images/my-app/builds/1":
@@ -397,6 +399,24 @@ test("a part the bucket fails with a 5xx is sent again; one it refuses fails the
     false,
     "no build was started",
   );
+  assert.ok(
+    refused.asked.some((one) => `${one.method} ${one.url.pathname}` === "DELETE /v1/images/my-app/contexts/imc_1"),
+    "the context is dropped, so that it no longer counts towards what may wait",
+  );
+});
+
+test("a build refused after its context was uploaded drops the context, and the refusal is what is thrown", async () => {
+  const dir = buildFolder();
+  const { agental, asked } = buildStand({ partBytes: 4096, started: refusal(402, "billing_required") });
+  await assert.rejects(agental.images.build({ name: "my-app", dir }), (error: unknown) => error instanceof ApiError && error.code === "billing_required");
+  const api = asked.filter((one) => one.url.host === "api.test").map((one) => `${one.method} ${one.url.pathname}`);
+  assert.deepEqual(api.slice(-2), ["POST /v1/images/my-app/builds", "DELETE /v1/images/my-app/contexts/imc_1"]);
+});
+
+test("a build that succeeds drops nothing", async () => {
+  const { agental, asked } = buildStand({ partBytes: 4096 });
+  await agental.images.build({ name: "my-app", dir: buildFolder() });
+  assert.equal(asked.some((one) => one.method === "DELETE"), false);
 });
 
 test("a build under way, or a Dockerfile the API would refuse, is refused before anything is uploaded", async () => {

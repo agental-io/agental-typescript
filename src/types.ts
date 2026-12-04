@@ -22,7 +22,7 @@ export interface BulkActionItem {
 }
 export type SandboxStatus = SandboxInfo["status"];
 /**
- * When a running sandbox is to be stopped, how many seconds that is from now, and what
+ * When a running sandbox's time limit is to run out, how many seconds that is from now, and what
  * decided it: ttl for its last start and ttlSeconds, account for a move by one of its
  * account's keys or the console, sandbox for a move by the sandbox itself.
  */

@@ -4,6 +4,9 @@ import { sleep, type Http } from "./http.js";
 import { copyHash, listContext, nodeModules, packContext, type PackedContext } from "./image-context.js";
 import type { Image, ImageBuildInfo, ImageBuildLog, ImageDetail } from "./types.js";
 
+/** How long dropping a given-up build's context may take before it is left to expire. */
+const DROP_TIMEOUT_MS = 10_000;
+
 /** How many times a part of a context is sent before the upload is given up, as the agental command sends it. */
 const PART_TRIES = 3;
 /** How long one part's PUT may take: 64 MiB at about 1 Mbit/s. It is tried again after it. */
@@ -262,27 +265,39 @@ export class Images {
     const upload = (
       await this.http.json<{ context: { id: string }; parts: ContextPart[] }>({ method: "POST", path: `${imagePath(name)}/contexts`, body: { bytes }, ...(signal ? { signal } : {}) })
     ).body;
-    const sent = await this.upload(context, upload.parts, bytes, signal);
-    await this.http.send({
-      method: "POST",
-      path: `${imagePath(name)}/contexts/${encodeURIComponent(upload.context.id)}/complete`,
-      body: { etags: sent.etags },
-      ...(signal ? { signal } : {}),
-    });
-    const started = await this.http.json<ImageBuildInfo>({
-      method: "POST",
-      path: `${imagePath(name)}/builds`,
-      body: {
-        contextId: upload.context.id,
-        contextHash: sent.sha256,
-        dockerfile,
-        ...(context.dockerfile === "Dockerfile" ? {} : { dockerfilePath: context.dockerfile }),
-        ...(Object.keys(args).length === 0 ? {} : { args }),
-        copyHashes,
-      },
-      ...(signal ? { signal } : {}),
-    });
-    return new ImageBuild(this.http, started.body);
+    const contextPath = `${imagePath(name)}/contexts/${encodeURIComponent(upload.context.id)}`;
+    try {
+      const sent = await this.upload(context, upload.parts, bytes, signal);
+      await this.http.send({ method: "POST", path: `${contextPath}/complete`, body: { etags: sent.etags }, ...(signal ? { signal } : {}) });
+      const started = await this.http.json<ImageBuildInfo>({
+        method: "POST",
+        path: `${imagePath(name)}/builds`,
+        body: {
+          contextId: upload.context.id,
+          contextHash: sent.sha256,
+          dockerfile,
+          ...(context.dockerfile === "Dockerfile" ? {} : { dockerfilePath: context.dockerfile }),
+          ...(Object.keys(args).length === 0 ? {} : { args }),
+          copyHashes,
+        },
+        ...(signal ? { signal } : {}),
+      });
+      return new ImageBuild(this.http, started.body);
+    } catch (error) {
+      await this.dropContext(contextPath);
+      throw error;
+    }
+  }
+
+  /**
+   * Lets go of a context no build took, when the build is given up (aborted, a part that failed, a build refused), so that
+   * it stops counting towards contexts_waiting now instead of when it expires a day later. Asked without the build's
+   * signal, which may be what gave it up. What it answers is left: the error that gave up the build is the one thrown,
+   * and a context not dropped is deleted when it expires; one a build took (409 context_in_use) is that build's.
+   */
+  private async dropContext(contextPath: string): Promise<void> {
+    // A few seconds at most: the build is given up already, perhaps for a network that stalled, and the context expires anyway.
+    await this.http.send({ method: "DELETE", path: contextPath, signal: AbortSignal.timeout(DROP_TIMEOUT_MS) }).catch(() => undefined);
   }
 
   /**

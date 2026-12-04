@@ -197,7 +197,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Returns one sandbox, with its status, size, template and when it is to be stopped. */
+        /** @description Returns one sandbox, with its status, size, template and when its time limit is to run out. */
         get: operations["getSandbox"];
         put?: never;
         post?: never;
@@ -368,12 +368,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Returns when a running sandbox is to be stopped, how many seconds that is from now, and what set it. A sandbox that is not running, or has no time limit, has autoStopAt null. */
+        /** @description Returns when a running sandbox's time limit is to run out (it is then deleted, unless onTimeout says stop or pause), how many seconds that is from now, and what set it. A sandbox that is not running, or has no time limit, has autoStopAt null. */
         get: operations["getSandboxAutoStop"];
-        /** @description Changes when a running sandbox stops, for the current run only: to a time (at), or a number of seconds from now (inSeconds), later or sooner. Its next start runs for ttlSeconds again. The last change wins, and a PATCH that changes ttlSeconds resets it to the last start plus ttlSeconds. The new stop is at least 60 seconds and at most maxTtlSeconds of GET /v1/policy from now; a sandbox keeps running for as long as something keeps moving its stop. Every change sends the event sandbox.auto_stop_set, which says who made it. The sandbox's own token (AGENTAL_SANDBOX_TOKEN) may call this. */
+        /** @description Changes when a running sandbox's time limit runs out, for the current run only: to a time (at), or a number of seconds from now (inSeconds), later or sooner. Its next start runs for ttlSeconds again. The last change wins, and a PATCH that changes ttlSeconds resets it to the last start plus ttlSeconds. The new time is at least 60 seconds and at most maxTtlSeconds of GET /v1/policy from now; a sandbox keeps running for as long as something keeps moving it. Every change sends the event sandbox.auto_stop_set, which says who made it. The sandbox's own token (AGENTAL_SANDBOX_TOKEN) may call this. */
         put: operations["setSandboxAutoStop"];
         post?: never;
-        /** @description Removes the sandbox's time limit, for the current run and every later start: it runs until something stops it. Its ttlSeconds is set to null, the deployment's default, and a stop moved for the current run is dropped. Works running or stopped. An API key needs sandbox.update; the sandbox's own token cannot call it, so an agent inside can move its stop but only its owner can remove the limit. */
+        /** @description Removes the sandbox's time limit, for the current run and every later start: it runs until something stops or deletes it. Its ttlSeconds is set to null, the deployment's default, and a time moved for the current run is dropped. Works running or stopped. An API key needs sandbox.update; the sandbox's own token cannot call it, so an agent inside can move its stop but only its owner can remove the limit. */
         delete: operations["clearSandboxAutoStop"];
         options?: never;
         head?: never;
@@ -3024,6 +3024,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ssh-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The organization's SSH public keys, each with the templates whose sandboxes it logs in to as root, in the order they were added. */
+        get: operations["listOrgSshKeys"];
+        put?: never;
+        /** @description Lets a public key log in as root to the organization's sandboxes on the templates given, or on every template, new ones too: it is put in each that runs now, and in the rest as they run, as they are made, started, brought back or rolled back. It does not turn SSH on. A template that lets the key in itself gives it up to this list, which then picks that template. A key the organization has already is answered as it is, its templates unchanged. At most 50 keys. A person signed in to the site with two-factor sign-in on must send code with a new key. */
+        post: operations["addOrgSshKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ssh-keys/{keyId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description One of the organization's SSH keys, with the templates whose sandboxes it logs in to. */
+        get: operations["getOrgSshKey"];
+        /** @description Changes the templates whose sandboxes the key logs in to. It is put in, and taken out of, the sandboxes that run now; the rest are put right before their SSH port is next opened, and a stopped sandbox's port that its server keeps is closed until then. */
+        put: operations["setOrgSshKeyTemplates"];
+        post?: never;
+        /** @description Removes a key from the organization: it logs in to none of its sandboxes. It is taken out of each that runs now; a stopped sandbox's port that its server keeps is closed now, and the key is taken out before the port is next opened. A sandbox made later from a start, fork or snapshot that still holds the key has it taken out before its port is opened. Letting the key in again on a template or one sandbox ends that. */
+        delete: operations["removeOrgSshKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sponsor-invites/{id}/public": {
         parameters: {
             query?: never;
@@ -3921,7 +3958,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Takes the server out of placement. Nothing on it is stopped or moved. */
+        /** @description Takes the server out of placement. Nothing on it is stopped. Where it has a bucket of your own set, each stopped sandbox on it is archived to that bucket, to come back on another of your servers at its next start; one with snapshots on the server, or stopped with its memory, stays, and stays says why. A running one goes once it is stopped. */
         post: operations["drainServer"];
         delete?: never;
         options?: never;
@@ -3957,6 +3994,23 @@ export interface paths {
         put?: never;
         /** @description Says a server is gone for good, once its agent has been away for 24 hours and it takes no new sandbox (drain it first). This cannot be undone. Its sandboxes are said lost and are made again nowhere; its agent's key stops working; what is on its disks stays there. Send its label to confirm. */
         post: operations["declareServerGone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/own-bucket/keys/{keyId}/lost": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Says your organization's key keyId is lost for good: no server of yours holds it any more and you have no copy. Every archive sealed under it is then lost, since nobody, agental included, can open it: each such sandbox is said lost at once, cannot be started, and waits for you to delete it. This cannot be undone. Refused while any of your servers still holds the key. */
+        post: operations["sayOwnKeyLost"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4365,6 +4419,23 @@ export interface paths {
         /** @description Completes a context's upload from its parts' ETags, and checks it is the size it was declared at. One at any other size is deleted and refused. An upload the bucket cannot complete stays open, to be completed again until it expires. */
         post: operations["completeImageContext"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/images/{name}/contexts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Lets go of a context no build has taken: its upload is stopped and what was sent deleted, and it stops counting towards contexts_waiting at once instead of when it expires. Call it when you give up on a build after asking for its context. One already gone is answered as it is. */
+        delete: operations["dropImageContext"];
         options?: never;
         head?: never;
         patch?: never;
@@ -5043,7 +5114,7 @@ export interface components {
             createdAt: string;
             updatedAt: string;
             stoppedAt: string | null;
-            /** @description Seconds the sandbox runs after a start before it is stopped. Stop keeps the disk. Null uses the deployment default. The count begins again at every start, the one that follows a move to another server included. PUT /v1/sandboxes/{id}/auto-stop moves the stop of the run under way. */
+            /** @description Seconds the sandbox runs after a start before its time limit acts: the sandbox is deleted unless onTimeout says stop or pause (see onTimeout). Null uses the deployment default. The count begins again at every start, the one that follows a move to another server included. PUT /v1/sandboxes/{id}/auto-stop moves the stop of the run under way. */
             ttlSeconds: number | null;
             /**
              * @description What its time limit does when it runs out: delete, stop and keep its disk, or pause, keeping its memory too, so that a resume carries on where it was. Sandboxes made before 18 November 2026 are stop.
@@ -5062,7 +5133,7 @@ export interface components {
                 /** @description The chance it is stopped in the next minute, 0 to 1, worked out each minute from how close its server is to its limits, how fast it has moved toward them over the last ten minutes, and where it stands in the order room is taken back in. A hint and not a promise: a burst of starts can stop it within seconds. sandbox.reclaim_chance is sent when it crosses warnAt, up or down. Null while it is not running, and until the first minute's pass. */
                 reclaimChance: number | null;
             } | null;
-            /** @description When this running sandbox will be stopped: the time PUT /v1/sandboxes/{id}/auto-stop set for the run under way, or else its last start plus ttlSeconds. Null when it is not running, or has no time limit: it then runs until it is stopped. */
+            /** @description When this running sandbox's time limit runs out: the time PUT /v1/sandboxes/{id}/auto-stop set for the run under way, or else its last start plus ttlSeconds. Null when it is not running, or has no time limit: it then runs until it is stopped. */
             autoStopAt: string | null;
             /** @description Stored only. This is not registered in DNS. */
             subdomain: string | null;
@@ -5265,7 +5336,7 @@ export interface components {
              */
             spot?: components["schemas"]["SpotInput"] | null;
             /**
-             * @description Seconds the sandbox runs after each start before it is stopped. Left out, it is what the template's start says, and where that says none, the deployment's default. Null is the deployment's default, whatever the template says. At most maxTtlSeconds of GET /v1/policy. PATCH /v1/sandboxes/{id} changes it later, and PUT /v1/sandboxes/{id}/auto-stop moves the stop of the run under way.
+             * @description Seconds the sandbox runs after each start before its time limit acts (it is deleted unless onTimeout says stop or pause). Left out, it is what the template's start says, and where that says none, the deployment's default. Null is the deployment's default, whatever the template says. At most maxTtlSeconds of GET /v1/policy. PATCH /v1/sandboxes/{id} changes it later, and PUT /v1/sandboxes/{id}/auto-stop moves the stop of the run under way.
              * @example 7200
              */
             ttlSeconds?: number | null;
@@ -5621,11 +5692,11 @@ export interface components {
             sandboxId: string;
             /** @enum {string} */
             status: "creating" | "running" | "stopped" | "error" | "deleted" | "restoring" | "migrating" | "paused";
-            /** @description When the sandbox is to be stopped. Null when it is not running, or has no time limit. */
+            /** @description When the sandbox's time limit is to run out. Null when it is not running, or has no time limit. */
             autoStopAt: string | null;
             /** @description Seconds from now until then. Null with autoStopAt. */
             secondsLeft: number | null;
-            /** @description Seconds each start runs before it is stopped, unless the stop is moved. Null is the deployment's default. */
+            /** @description Seconds each start runs before its time limit acts (it is deleted unless onTimeout says stop or pause), unless the time is moved. Null is the deployment's default. */
             ttlSeconds: number | null;
             /**
              * @description What decided autoStopAt. ttl: its last start and ttlSeconds. account: a PUT of this with one of its account's API keys, or the console. sandbox: a PUT of this by the sandbox itself. Null with autoStopAt.
@@ -8011,7 +8082,7 @@ export interface components {
              * @example my-app
              */
             image: string | null;
-            /** @description Seconds a sandbox made from the template runs after each start before it is stopped, when the create names none. Null is the deployment's default. */
+            /** @description Seconds a sandbox made from the template runs after each start before its time limit acts (it is deleted unless onTimeout says stop or pause), when the create names none. Null is the deployment's default. */
             ttlSeconds: number | null;
             /**
              * @description The region a sandbox made from the template is made in, when the create names no region and no snapshot of its own. Null is the account's default region.
@@ -8286,6 +8357,57 @@ export interface components {
         AccountSecrets: {
             secrets: components["schemas"]["AccountSecret"][];
         };
+        OrgSshKeys: {
+            keys: components["schemas"]["OrgSshKey"][];
+        };
+        /** @description One of the organization's SSH public keys: never more of it than its fingerprint. */
+        OrgSshKey: components["schemas"]["SshKey"] & {
+            /**
+             * @description The templates whose sandboxes the key logs in to, by id, or ["*"] for every template, new ones too.
+             * @example [
+             *       "*"
+             *     ]
+             */
+            templates: string[];
+            /** @description The id of the account that let it in. Null when it was let in by an API key of no person, or that account is gone. */
+            addedBy: string | null;
+            addedAt: string;
+        };
+        OrgSshKeyChange: {
+            key: components["schemas"]["OrgSshKey"];
+            /** @description The sandboxes the change could not reach now: running ones whose machine could not be asked, and stopped ones whose kept SSH port could not be closed. Each is put right before its SSH port is next opened. Empty when every one was. */
+            notReached: string[];
+        };
+        AddOrgSshKey: {
+            /** @description One OpenSSH public key line, as in an authorized_keys file: type, key in base64, and an optional comment. Never the private key. */
+            publicKey: string;
+            /**
+             * @description The templates whose sandboxes it logs in to, by id, or ["*"], the default, for every template, new ones too.
+             * @example [
+             *       "*"
+             *     ]
+             */
+            templates?: string[];
+            /**
+             * @description Required when the caller is a person signed in to the site with two-factor sign-in on and the key is new to the organization: the six digits the authenticator app shows now, or a backup code. The key gets root in every sandbox it reaches, so a stolen browser session cannot add one alone. Calls made with an API key need no code.
+             * @example 482913
+             */
+            code?: string;
+        };
+        SetOrgSshKeyTemplates: {
+            /**
+             * @description The templates whose sandboxes the key logs in to, by id, or ["*"] for every template, new ones too.
+             * @example [
+             *       "*"
+             *     ]
+             */
+            templates: string[];
+            /**
+             * @description Required when the caller is a person signed in to the site with two-factor sign-in on and the key would log in to a template's sandboxes it does not now: as for a new key.
+             * @example 482913
+             */
+            code?: string;
+        };
         CreatedApiKey: components["schemas"]["ApiKey"] & {
             /** @description The key itself. It is returned only this once; agental stores only its hash. */
             secret: string;
@@ -8408,7 +8530,7 @@ export interface components {
             signup: "open" | "invite";
             /** @description Sandboxes one account may hold at a time, stopped ones included, before it has saved a card or bought a plan. One that has, where plans are enforced, may hold any number, and runs as many at once as its plan's runningUnits. Null means no per-account limit. */
             sandboxesPerAccount: number | null;
-            /** @description Seconds a new sandbox runs after a start before it is stopped. Null means it is not stopped for age. */
+            /** @description Seconds a new sandbox runs after a start before its time limit acts: by default it is deleted with its disk, unless it was set to stop (disk kept) or pause (disk and memory kept). Null means its time limit does not act for age. */
             defaultTtlSeconds: number | null;
             /** @description Largest ttlSeconds a caller may set. Null means no ceiling. */
             maxTtlSeconds: number | null;
@@ -9257,6 +9379,27 @@ export interface components {
                 failed: number;
                 withSnapshots: number;
             };
+            /** @description The bucket of your own the server archives its sandboxes to, as it last said. Null where none is set: its sandboxes are then not archived, and stay on it, stopped. */
+            ownBucket: {
+                /** @description The bucket, by an id the server gives it (the SHA-256 of its store's host and its name). agental never holds its credentials. */
+                bucketId: string;
+                /** @description The ids of your organization's keys the server holds. The first is the one new archives are sealed under. agental never holds the keys. */
+                keyIds: string[];
+                /** @description When the server last tried the bucket. */
+                checkedAt: string;
+                /** @description Whether that try worked. A server whose bucket does not work archives nothing and brings nothing back. */
+                ok: boolean;
+                /** @description How your other servers are set otherwise: another bucket, none, or not this key. A sandbox archived from this server comes back only on a server that names its bucket and holds its key. Null where they all match. */
+                differs: string | null;
+            } | null;
+            /** @description While the server is drained: each stopped sandbox on it that is not archived to your bucket, and why. Empty otherwise. */
+            stays: {
+                sandboxId: string;
+                name: string;
+                why: string;
+                /** @description The snapshots on the server that keep it there, by id, where those are why. */
+                snapshots: string[];
+            }[];
             addedAt: string;
             /** @description Its agent's updates: see GET /v1/update-window. */
             update: {
@@ -9276,7 +9419,7 @@ export interface components {
                 /** @description The one-time token its agent joins with, shown this once. */
                 token: string;
                 expiresAt: string;
-                /** @description The line to run as root on the server, with the disk for sandboxes in place of /dev/DISK. SMT stays on unless --smt off is added to it, for a server whose sandboxes run code of your own customers. */
+                /** @description The line to run as root on the server. It names the disk for sandboxes where one was given, and has /dev/DISK in its place otherwise. SMT stays on unless --smt off is added to it, for a server whose sandboxes run code of your own customers. */
                 installCommand: string;
             };
         };
@@ -9286,6 +9429,11 @@ export interface components {
              * @example rack-2 server-01
              */
             label: string;
+            /**
+             * @description The disk for sandboxes, as a path under /dev. It has to hold nothing, no partition and nothing written on it: the line refuses one that does, and makes the sandboxes' pool on it. Left out, the line has /dev/DISK in its place, to be put in by hand. agental never runs the line.
+             * @example /dev/nvme1n1
+             */
+            disk?: string;
             /** @description For a person signed in with two-factor sign-in on: a code from the app, or a backup code. */
             code?: string;
         };
@@ -9415,7 +9563,12 @@ export interface components {
                 diskUsedPercent: number | null;
             }[];
         };
-        ServerCode: {
+        NewServerJoinToken: {
+            /**
+             * @description The disk for sandboxes, as a path under /dev. It has to hold nothing, no partition and nothing written on it: the line refuses one that does, and makes the sandboxes' pool on it. Left out, the line has /dev/DISK in its place, to be put in by hand. agental never runs the line.
+             * @example /dev/nvme1n1
+             */
+            disk?: string;
             /** @description For a person signed in with two-factor sign-in on: a code from the app, or a backup code. */
             code?: string;
         };
@@ -9427,6 +9580,14 @@ export interface components {
              * @example The machine's motherboard failed.
              */
             reason: string;
+            /** @description For a person signed in with two-factor sign-in on: a code from the app, or a backup code. */
+            code?: string;
+        };
+        OwnKeyLost: {
+            /** @description For a person signed in with two-factor sign-in on: a code from the app, or a backup code. */
+            code?: string;
+        };
+        ServerCode: {
             /** @description For a person signed in with two-factor sign-in on: a code from the app, or a backup code. */
             code?: string;
         };
@@ -10053,10 +10214,10 @@ export interface components {
             /** @description The packed context's size, in bytes, as it was declared: what its upload has to complete at. */
             bytes: number;
             /**
-             * @description uploading: its parts are being sent. waiting: uploaded at its size, for a build. used: a build took it. expired: no build took it within its day, and it is deleted. refused: it was completed at another size than it was declared, and it is deleted. removed: the build that took it ended, and it is deleted.
+             * @description uploading: its parts are being sent. waiting: uploaded at its size, for a build. used: a build took it. expired: no build took it within its day, and it is deleted. refused: it was completed at another size than it was declared, and it is deleted. removed: the build that took it ended, and it is deleted. dropped: you let it go before a build took it (DELETE), and it is deleted.
              * @enum {string}
              */
-            state: "uploading" | "waiting" | "used" | "expired" | "refused" | "removed";
+            state: "uploading" | "waiting" | "used" | "expired" | "refused" | "removed" | "dropped";
             createdAt: string;
             /** @description When it is deleted unless a build has taken it: a day after it was asked for. Its part addresses last until then. */
             expiresAt: string;
@@ -11767,7 +11928,7 @@ export interface operations {
                 "application/json": {
                     /** @description Its new name: lowercase letters, digits and hyphens, 1 to 63 characters, not starting or ending with a hyphen. Unique among your sandboxes. */
                     name?: string;
-                    /** @description Seconds the sandbox runs after each start before it is stopped, from 60 to maxTtlSeconds of GET /v1/policy. Null sets the deployment's default, which the response gives as the number. Omitted leaves the current value. Changed while it runs, its stop becomes its last start plus this, replacing a stop moved with PUT /v1/sandboxes/{id}/auto-stop. */
+                    /** @description Seconds the sandbox runs after each start before its time limit acts (it is deleted unless onTimeout says stop or pause), from 60 to maxTtlSeconds of GET /v1/policy. Null sets the deployment's default, which the response gives as the number. Omitted leaves the current value. Changed while it runs, its stop becomes its last start plus this, replacing a stop moved with PUT /v1/sandboxes/{id}/auto-stop. */
                     ttlSeconds?: number | null;
                     /**
                      * @description What its time limit does when it runs out: delete, stop and keep its disk, or pause, keeping its memory too (409 memory_needs_top_up before the account's first top-up). Omitted leaves it as it is.
@@ -12557,7 +12718,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description When it is to be stopped. */
+            /** @description When its time limit is to run out. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -12602,7 +12763,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description When it is to be stopped now. */
+            /** @description When its time limit is to run out now. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -12638,7 +12799,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description invalid_state: the sandbox is not running, or it reached its stop and is being stopped now. ttlSeconds says how long its next start runs. no_time_limit: the sandbox's own token asked, and the sandbox has no time limit: only its account gives it one. */
+            /** @description invalid_state: the sandbox is not running, or it reached its time limit and is being deleted, stopped or paused now. ttlSeconds says how long its next start runs. no_time_limit: the sandbox's own token asked, and the sandbox has no time limit: only its account gives it one. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -12661,7 +12822,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description When it is to be stopped now: never, unless the deployment has a default time limit of its own. */
+            /** @description When its time limit is to run out now: never, unless the deployment has a default time limit of its own. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -12688,7 +12849,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description invalid_state: it reached its stop and is being stopped now. */
+            /** @description invalid_state: it reached its time limit and is being deleted, stopped or paused now. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -23070,7 +23231,7 @@ export interface operations {
                      */
                     image?: string | null;
                     /**
-                     * @description Seconds a sandbox made from the template runs after each start before it is stopped. Null is the deployment's default, and left out it stays as it was. At most maxTtlSeconds of GET /v1/policy. Sandboxes made before keep their own.
+                     * @description Seconds a sandbox made from the template runs after each start before its time limit acts (deletes it, unless the sandbox is made with onTimeout). Null is the deployment's default, and left out it stays as it was. At most maxTtlSeconds of GET /v1/policy. Sandboxes made before keep their own.
                      * @example 7200
                      */
                     ttlSeconds?: number | null;
@@ -25404,6 +25565,355 @@ export interface operations {
             };
             /** @description Not found. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listOrgSshKeys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The keys. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgSshKeys"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description key_reach_limited: the API key is held to some sandboxes or templates, and the organization's SSH keys reach all of them. key_action_forbidden: the key lacks the ssh action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description ssh_endpoint_not_configured: this deployment does not offer SSH. GET /v1/policy reports it as ssh. Nothing was changed. */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    addOrgSshKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddOrgSshKey"];
+            };
+        };
+        responses: {
+            /** @description The key, and the running sandboxes it could not be put in now. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgSshKeyChange"];
+                };
+            };
+            /** @description invalid_request: publicKey is not one OpenSSH public key line, or templates is empty or puts "*" beside ids. code_required: a person signed in with two-factor sign-in on sent no code for a new key. invalid_code: the code is wrong. code_used: the six digits were already used. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description key_reach_limited: the API key is held to some sandboxes or templates, and the organization's SSH keys reach all of them. key_action_forbidden: the key lacks the ssh action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description too_many_ssh_keys: the organization keeps 50 keys already. Nothing was added. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description rate_limited: five wrong codes from this session in 15 minutes, on this call or any other that asks for one. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description ssh_endpoint_not_configured: this deployment does not offer SSH. GET /v1/policy reports it as ssh. Nothing was changed. */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getOrgSshKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The key's id, as the list gives it. */
+                keyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The key. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgSshKey"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description key_reach_limited: the API key is held to some sandboxes or templates, and the organization's SSH keys reach all of them. key_action_forbidden: the key lacks the ssh action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description ssh_endpoint_not_configured: this deployment does not offer SSH. GET /v1/policy reports it as ssh. Nothing was changed. */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setOrgSshKeyTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The key's id, as the list gives it. */
+                keyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetOrgSshKeyTemplates"];
+            };
+        };
+        responses: {
+            /** @description The key, and the sandboxes the change could not reach now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        key: components["schemas"]["OrgSshKey"];
+                        /** @description The sandboxes the change could not reach now: running ones whose machine could not be asked, and stopped ones whose kept SSH port could not be closed. Each is put right before its SSH port is next opened. Empty when every one was. */
+                        notReached: string[];
+                    };
+                };
+            };
+            /** @description invalid_request: templates is empty, or puts "*" beside ids. code_required: a person signed in with two-factor sign-in on sent no code for a change that lets the key in to more sandboxes. invalid_code: the code is wrong. code_used: the six digits were already used. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description key_reach_limited: the API key is held to some sandboxes or templates, and the organization's SSH keys reach all of them. key_action_forbidden: the key lacks the ssh action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description rate_limited: five wrong codes from this session in 15 minutes, on this call or any other that asks for one. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description ssh_endpoint_not_configured: this deployment does not offer SSH. GET /v1/policy reports it as ssh. Nothing was changed. */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    removeOrgSshKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The key's id, as the list gives it. */
+                keyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sandboxes the removal could not reach now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The sandboxes the change could not reach now: running ones whose machine could not be asked, and stopped ones whose kept SSH port could not be closed. Each is put right before its SSH port is next opened. Empty when every one was. */
+                        notReached: string[];
+                    };
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description key_reach_limited: the API key is held to some sandboxes or templates, and the organization's SSH keys reach all of them. key_action_forbidden: the key lacks the ssh action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description ssh_endpoint_not_configured: this deployment does not offer SSH. GET /v1/policy reports it as ssh. Nothing was changed. */
+            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -28778,7 +29288,7 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": components["schemas"]["ServerCode"];
+                "application/json": components["schemas"]["NewServerJoinToken"];
             };
         };
         responses: {
@@ -29028,6 +29538,70 @@ export interface operations {
                 };
             };
             /** @description box_not_lost: its agent is connected, it was heard from in the last 24 hours, it is still open, or a join token of its still works. box_declared_lost: it is being seen to already. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    sayOwnKeyLost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                keyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["OwnKeyLost"];
+            };
+        };
+        responses: {
+            /** @description The sandboxes said lost. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        sandboxesLost: string[];
+                    };
+                };
+            };
+            /** @description invalid_request. code_required, invalid_code or code_used: two-factor sign-in is on, and this needs a code. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description role_required: only an owner or an admin of the organization does this. enterprise_required: the organization has no Enterprise contract in its pilot or active. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description key_still_held: a server of yours still holds the key. servers_not_read: a server of yours has not been read since agental last started, so whether it holds the key is not known. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -31077,7 +31651,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description context_not_uploading: it was completed already, or refused, or has expired. */
+            /** @description context_not_uploading: it was completed already, or refused, dropped or expired. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -31097,6 +31671,67 @@ export interface operations {
             };
             /** @description context_size_mismatch: the upload is not the size declared, and is deleted. context_upload_incomplete: the bucket did not complete it, as when a part is missing or an ETag is wrong; it can be completed again. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description images_not_configured: this deployment keeps no image builds. */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    dropImageContext: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The image's name, your organization's own. */
+                name: string;
+                /** @description The context's ID. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Dropped, or already gone: its state says which. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImageContext"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description image_not_found: your organization has no image of that name. not_found: it has no such context. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description context_in_use: a build took it; it is deleted when that build ends. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -782,12 +782,13 @@ class Servers {
   /**
    * Adds a server by a label of your own, which no other server of the organization may have
    * (server_label_taken). It takes no sandbox until its agent joins: run join.installCommand as
-   * root on it, with the disk for sandboxes in place of /dev/DISK. The token is given this once,
-   * and the request is sent once, so a lost answer is not sent again: find the server by its
-   * label in list(), and give it another token with newJoinToken.
+   * root on it. disk is the disk for sandboxes, a path under /dev as /dev/nvme1n1, which has to hold
+   * nothing; the line names it, and without it has /dev/DISK in its place, to put in by hand.
+   * The token is given this once, and the request is sent once, so a lost answer is not sent
+   * again: find the server by its label in list(), and give it another token with newJoinToken.
    */
-  async add(label: string): Promise<ServerToJoin> {
-    return (await this.http.json<ServerToJoin>({ method: "POST", path: "/v1/servers", body: { label } })).body;
+  async add(label: string, options: { disk?: string } = {}): Promise<ServerToJoin> {
+    return (await this.http.json<ServerToJoin>({ method: "POST", path: "/v1/servers", body: { label, ...(options.disk === undefined ? {} : { disk: options.disk }) } })).body;
   }
 
   async get(id: string): Promise<Server> {
@@ -808,10 +809,11 @@ class Servers {
 
   /**
    * A new join token for a server that has not joined; one that has is refused with
-   * box_already_joined. The token it had stops working at once, so this is sent once.
+   * box_already_joined. The token it had stops working at once, so this is sent once. disk, as
+   * for add, is put in the install line.
    */
-  async newJoinToken(id: string): Promise<ServerToJoin> {
-    return (await this.http.json<ServerToJoin>({ method: "POST", path: `${this.path(id)}/join-token` })).body;
+  async newJoinToken(id: string, options: { disk?: string } = {}): Promise<ServerToJoin> {
+    return (await this.http.json<ServerToJoin>({ method: "POST", path: `${this.path(id)}/join-token`, ...(options.disk === undefined ? {} : { body: { disk: options.disk } }) })).body;
   }
 
   /** Takes a server out of placement: it takes no new sandbox. Nothing on it is stopped or moved. */
@@ -855,6 +857,17 @@ class Servers {
    */
   async coreDays(month?: string): Promise<CoreDays> {
     return (await this.http.json<CoreDays>({ method: "GET", path: "/v1/core-days", query: { month }, replay: true })).body;
+  }
+
+  /**
+   * Says the organization's key keyId, of its own bucket, is lost for good: no server of it holds
+   * the key any more, and there is no copy. Every archive sealed under it is then lost, since
+   * nobody, agental included, can open it: each such sandbox is said lost and cannot be started.
+   * This cannot be undone. Refused with key_still_held while a server still holds the key: a
+   * server's ownBucket.keyIds says which it holds.
+   */
+  async ownKeyLost(keyId: string): Promise<{ sandboxesLost: string[] }> {
+    return (await this.http.json<{ sandboxesLost: string[] }>({ method: "POST", path: `/v1/own-bucket/keys/${encodeURIComponent(keyId)}/lost`, body: {} })).body;
   }
 
   private path(id: string): string {

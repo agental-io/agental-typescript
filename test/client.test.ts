@@ -3042,11 +3042,24 @@ function server(changes: Partial<Server> = {}): Server {
     smt: { on: null, allowed: null },
     ksm: { on: null },
     holds: { creating: 0, running: 0, stopped: 0, failed: 0, withSnapshots: 0 },
+    ownBucket: null,
+    stays: [],
     addedAt: "2026-12-01T09:00:00.000Z",
     update: { runs: null, wanted: "0.2.64", waitingFor: null, urgent: false },
     ...changes,
   };
 }
+
+test("the disk for sandboxes is sent with an add or a new join token only when it is named", async () => {
+  const join = { token: "join_one", expiresAt: "2026-12-02T09:00:00.000Z", installCommand: "(echo AGENTAL_JOIN_TOKEN=join_one; curl -fsSL https://agental.io/server) | sudo bash -s -- --disk /dev/nvme1n1" };
+  const { agental, sent } = scripted(json(201, { server: server(), join }), json(200, { server: server(), join }), json(200, { server: server(), join }));
+  await agental.servers.add("rack-2 server-01", { disk: "/dev/nvme1n1" });
+  assert.deepEqual(sent[0]?.body, { label: "rack-2 server-01", disk: "/dev/nvme1n1" });
+  await agental.servers.newJoinToken("box_7c1e9a40b2d35f86", { disk: "/dev/nvme1n1" });
+  assert.deepEqual([sent[1]?.path, sent[1]?.body], ["/v1/servers/box_7c1e9a40b2d35f86/join-token", { disk: "/dev/nvme1n1" }]);
+  await agental.servers.newJoinToken("box_7c1e9a40b2d35f86");
+  assert.equal(sent[2]?.body, undefined);
+});
 
 test("an organization's own servers are listed, added, read, drained, declared gone and removed by calls of their own", async () => {
   const join = { token: "join_one", expiresAt: "2026-12-02T09:00:00.000Z", installCommand: "curl -fsSL https://agental.io/agent | sudo sh -s -- join_one /dev/DISK" };
@@ -3098,6 +3111,15 @@ test("an organization's own servers are listed, added, read, drained, declared g
   assert.equal((await agental.servers.remove("box_7c1e9a40b2d35f86")).uninstallCommand, "sudo agental-agent uninstall");
   assert.deepEqual([sent[7]?.method, sent[7]?.path, sent[7]?.body], ["DELETE", "/v1/servers/box_7c1e9a40b2d35f86", undefined]);
   assert.equal(sent.length, 8);
+});
+
+test("a server says its own bucket, and an organization key said lost is sent once, by its id, and refused while held", async () => {
+  const ownBucket = { bucketId: "a".repeat(64), keyIds: ["0123456789abcdef0123456789abcdef"], checkedAt: "2026-12-03T09:00:00.000Z", ok: true, differs: null };
+  const { agental, sent } = scripted(json(200, server({ ownBucket, stays: [] })), json(200, { sandboxesLost: ["sbx_1"] }), refusal(409, "key_still_held"));
+  assert.deepEqual((await agental.servers.get("box_7c1e9a40b2d35f86")).ownBucket, ownBucket);
+  assert.deepEqual(await agental.servers.ownKeyLost("0123456789abcdef0123456789abcdef"), { sandboxesLost: ["sbx_1"] });
+  assert.deepEqual([sent[1]?.method, sent[1]?.path, sent[1]?.body], ["POST", "/v1/own-bucket/keys/0123456789abcdef0123456789abcdef/lost", {}]);
+  await assert.rejects(agental.servers.ownKeyLost("0123456789abcdef0123456789abcdef"), (error: unknown) => error instanceof ApiError && error.status === 409 && error.code === "key_still_held");
 });
 
 test("a month's core-days are read for the month running now, or for the month named", async () => {

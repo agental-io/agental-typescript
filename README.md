@@ -209,7 +209,7 @@ Left out, `region` is the default one. Each region has `name`, `label`, `about`,
 
 ## When it stops
 
-A sandbox runs until it is stopped, unless it has a time limit: then it is stopped once it has run for that long since its last start, and its disk is kept. The limit is `ttlSeconds`, in seconds: give it when you make a sandbox, on a template's start, or later.
+A sandbox runs until it is stopped, unless it has a time limit: then it is deleted once it has run for that long since its last start, unless you set `onTimeout` to `'stop'` (its disk is kept) or `'pause'` (its memory too). The limit is `ttlSeconds`, in seconds: give it when you make a sandbox, on a template's start, or later.
 
 ```ts
 const sandbox = await agental.sandboxes.create({ ttlSeconds: 7200 }); // two hours after each start
@@ -698,7 +698,7 @@ On the Enterprise plan, sandboxes can run on servers of your own. An owner or an
 
 ```ts
 const { server, join } = await agental.servers.add("rack-2 server-01");
-join.installCommand; // run as root on the server, with the disk for sandboxes in place of /dev/DISK; given this once
+join.installCommand; // run as root on the server; given this once. add(label, { disk: "/dev/nvme1n1" }) names the disk for sandboxes in it, else it has /dev/DISK
 
 await agental.servers.list();
 await agental.servers.get(server.id); // its state, its agent, its cores, what it holds

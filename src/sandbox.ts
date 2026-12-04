@@ -1235,8 +1235,8 @@ export class Sandbox {
   }
 
   /**
-   * When it is to be stopped, how many seconds that is from now, and what decided it: its
-   * last start and ttlSeconds, or a move of the stop. autoStopAt is null when it is not
+   * When its time limit is to run out, how many seconds that is from now, and what decided it: its
+   * last start and ttlSeconds, or a move of that time. autoStopAt is null when it is not
    * running, or has no time limit. info.autoStopAt follows, without another read.
    */
   async autoStop(): Promise<SandboxAutoStop> {
