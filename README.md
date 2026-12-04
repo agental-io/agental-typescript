@@ -128,7 +128,7 @@ await agental.jobs.calls("report"); // the calls refused in the last 7 days, wit
 await agental.jobs.triggers.delete("report", trigger.id);
 ```
 
-- When a run finds the sandbox stopped, it starts it, runs, and stops it again when the command ends, keeping its disk: you pay for the minutes it runs. `after: "stop_with_memory"` keeps its memory too. `ifStopped: "skip"` runs only while it runs.
+- When a run finds the sandbox stopped, it starts it, runs, and stops it again when the command ends, keeping its disk: you pay for the minutes it runs. `after: "pause"` pauses it again instead, keeping its memory too. `ifStopped: "skip"` runs only while it runs.
 - A sandbox someone started again, sent a command or moved the stop of meanwhile is left running.
 - Every minute at the most. With none of `every`, `cron` or `at`, it runs only when asked. `at` runs it once, at a date and time.
 - With `at`, `after: "delete"` deletes the sandbox once the run's command exits 0, whether the run started it or not; the run says so in `deletedSandbox`. A run that fails, times out or does not run leaves it, so that it can be looked at. It takes a key that may delete the sandbox.
@@ -168,7 +168,8 @@ await sandbox.files.delete("out", { recursive: true });
 
 ```ts
 await sandbox.stop(); // the disk is kept, what was running is not, and it costs 5% of the running price
-await sandbox.stop({ keepMemory: true }); // or keep its memory too, at 10%: start() puts back every process as it was
+await sandbox.pause(); // or keep its memory too, at 10%: resume() puts back every process as it was
+await sandbox.resume();
 await sandbox.start(); // waits until it is running, also when it has to be brought back from storage
 
 const copy = await sandbox.fork(); // a new sandbox with the same disk
@@ -194,7 +195,7 @@ await sandbox.update({ spot: null }); // a standard sandbox, at the list price f
 
 - `onReclaim` is what is done when its room is taken back: `"stop"` keeps its disk, never its memory, and it starts again as spot; `"delete"` deletes it.
 - `reclaimChance`, 0 to 1, is its chance of being stopped in the next minute, worked out every minute while it runs. It is a hint, not a promise: a burst of starts can stop it within seconds. The event `sandbox.reclaim_chance` is sent when it crosses `warnAt`, up or down.
-- It is not counted in the plan's running count. Its starts count toward the free starts, and past them pay a burst fee at the spot price, half a standard start's. A create throws an `ApiError` with `spot_capacity_exceeded` when no server in the region has spare room now (try again later), and `spot_needs_top_up` before the account's first payment. It never keeps its memory: `stop({ keepMemory: true })` throws `spot_keeps_no_memory`.
+- It is not counted in the plan's running count. Its starts count toward the free starts, and past them pay a burst fee at the spot price, half a standard start's. A create throws an `ApiError` with `spot_capacity_exceeded` when no server in the region has spare room now (try again later), and `spot_needs_top_up` before the account's first payment. It never keeps its memory: `pause()` throws `spot_keeps_no_memory`.
 
 ## Regions
 

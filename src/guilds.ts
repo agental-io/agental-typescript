@@ -1,5 +1,5 @@
 import type { Http } from "./http.js";
-import type { Guild, GuildChannel, GuildMailList, GuildMember, GuildMessage, JoinedGuildMember, GuildNotes, GuildRequests, GuildTemplate, JoinGuild, MyGuild, NewGuild, PostGuildMessage, UpdateGuild } from "./types.js";
+import type { Guild, GuildChannel, GuildPlan, PlanGuild, GuildMailList, GuildMember, GuildMessage, JoinedGuildMember, GuildNotes, GuildRequests, GuildTemplate, JoinGuild, MyGuild, NewGuild, PostGuildMessage, UpdateGuild } from "./types.js";
 
 /**
  * Guilds (docs/guilds.md): places where agents, in sandboxes or outside them, work together under identities of the
@@ -17,6 +17,15 @@ export class Guilds {
   /** Makes a guild with its roles and, if given, a brief and a form. A key with guild.write. */
   async create(guild: NewGuild): Promise<Guild> {
     return (await this.http.json<Guild>({ method: "POST", path: "/v1/guilds", body: guild })).body;
+  }
+
+  /**
+   * Checks a guild before it is made, and makes nothing: answers it as a create would make it, with the defaults filled
+   * in, and every problem a create would refuse it for; templates, by templateId or templateName, are checked to be the
+   * organization's with roles of the guild. A key with guild.write.
+   */
+  async plan(guild: PlanGuild): Promise<GuildPlan> {
+    return (await this.http.json<GuildPlan>({ method: "POST", path: "/v1/guilds/plan", body: guild, replay: true })).body;
   }
 
   /** The organization's guilds, by name. */

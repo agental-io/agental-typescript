@@ -59,6 +59,10 @@ export type TailscaleIntegration = Schemas["TailscaleIntegration"];
 export type Guild = Schemas["Guild"];
 export type NewGuild = Schemas["NewGuild"];
 export type UpdateGuild = Schemas["UpdateGuild"];
+/** A guild to check before it is made: what a create takes, and the templates whose sandboxes would join it. */
+export type PlanGuild = Schemas["PlanGuild"];
+/** A guild as a create would make it, with every problem a create would refuse it for; ok when there are none. */
+export type GuildPlan = Schemas["GuildPlan"];
 export type GuildTemplate = Schemas["GuildTemplate"];
 /** An identity in a guild: its name, role, answers, and who holds it. */
 export type GuildMember = Schemas["GuildMember"];
@@ -149,6 +153,8 @@ export type Snapshot = Schemas["Snapshot"];
 export type SnapshotKept = Snapshot["kept"];
 /** A port of a sandbox, and the address it is reached at. */
 export type HostRoute = Schemas["HostRoute"];
+/** Who may open a site: anyone with its url, or only your organization's people and keys with site.open. */
+export type SiteAccess = "anyone" | "organization";
 export type SiteAnalytics = Schemas["SiteAnalytics"];
 export type OrganizationSiteAnalytics = Schemas["OrganizationSiteAnalytics"];
 /** Whether a sandbox has a desktop turned on, the size of its screen, and where it is watched. */
@@ -373,6 +379,8 @@ export type CoreDays = Schemas["CoreDays"];
 export type CoreDay = CoreDays["days"][number];
 /** Whether a new sandbox goes to agental's servers when none of the organization's own has room under overPercent. */
 export type Offload = Schemas["Offload"];
+/** When the organization's own servers take a new agent: a weekly window, by the wall clock of its time zone, or null for at once. */
+export type UpdateWindow = Schemas["UpdateWindow"];
 
 /** One of your organization's images, built from a Dockerfile: its current build in each home, and the one under way. */
 export type Image = Schemas["Image"];

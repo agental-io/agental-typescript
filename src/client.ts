@@ -48,6 +48,7 @@ import type {
   ServerToJoin,
   Snapshot,
   Offload,
+  UpdateWindow,
   Team,
   TeamRole,
   Telemetry,
@@ -168,7 +169,7 @@ function filterQuery(filter: SandboxFilter): Record<string, string | string[]> {
 /** What a job does to each sandbox, and how. */
 export type BulkActionType = "stop" | "start" | "archive" | "snapshot" | "auto-stop" | "labels" | "delete";
 export interface BulkActionOptions {
-  /** For stop: keep their memory too. */
+  /** For stop: keep their memory too, pausing them. */
   keepMemory?: boolean;
   /** For snapshot: its name. */
   name?: string;
@@ -880,6 +881,27 @@ class OffloadSetting {
 }
 
 /**
+ * When the organization's own servers take a new version of agental's agent: inside a weekly window,
+ * or at once with none. A security release reaches them outside it too. For an owner or an admin
+ * of an Enterprise organization.
+ */
+class UpdateWindowSetting {
+  constructor(private readonly http: Http) {}
+
+  async get(): Promise<UpdateWindow> {
+    return (await this.http.json<UpdateWindow>({ method: "GET", path: "/v1/update-window", replay: true })).body;
+  }
+
+  /**
+   * Sets the window: from hour (0 to 23, on the clock of timeZone, an IANA zone) on day, for hours
+   * (1 to 12, 4 left out). null takes it away, so that the servers take a new agent at once.
+   */
+  async set(window: { day: "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday"; hour: number; timeZone: string; hours?: number } | null): Promise<UpdateWindow> {
+    return (await this.http.json<UpdateWindow>({ method: "PUT", path: "/v1/update-window", body: { window }, replay: true })).body;
+  }
+}
+
+/**
  * The agental API.
  *
  * ```ts
@@ -916,6 +938,8 @@ export class Agental {
   readonly servers: Servers;
   /** Whether new sandboxes go to agental's servers when the organization's own are busy, and how busy that is. */
   readonly offload: OffloadSetting;
+  /** When the organization's own servers take a new agent: a weekly window, or at once. */
+  readonly updateWindow: UpdateWindowSetting;
   private readonly http: Http;
 
   constructor(options: AgentalOptions = {}) {
@@ -934,6 +958,7 @@ export class Agental {
     this.jobs = new Jobs(this.http);
     this.servers = new Servers(this.http);
     this.offload = new OffloadSetting(this.http);
+    this.updateWindow = new UpdateWindowSetting(this.http);
   }
 
   /** Every job's runs in the organization, the latest first: 100 unless limit says, at most 500; job (its id or name) and outcome narrow them. */

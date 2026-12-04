@@ -269,19 +269,14 @@ test("a command is a list as given, or a line of shell, and is never sent twice"
   assert.equal(sent.length, 6);
 });
 
-test("a stop sends no body, and keepMemory when it is asked for, and the sandbox says whether its memory was kept", async () => {
-  const { agental, sent } = scripted(
-    json(200, sandbox()),
-    json(200, sandbox({ status: "stopped", memoryKept: false })),
-    json(200, sandbox({ status: "stopped", memoryKept: true })),
-  );
+test("a stop sends no body, and keepMemory, pause()'s earlier spelling, is refused before anything is sent", async () => {
+  const { agental, sent } = scripted(json(200, sandbox()), json(200, sandbox({ status: "stopped", memoryKept: false })));
   const box = await agental.sandboxes.get("sbx_0123456789abcdef");
   await box.stop();
   assert.deepEqual([sent[1]?.method, sent[1]?.path, sent[1]?.body], ["POST", "/v1/sandboxes/sbx_0123456789abcdef/stop", undefined]);
   assert.equal(box.info.memoryKept, false);
-  await box.stop({ keepMemory: true });
-  assert.deepEqual([sent[2]?.method, sent[2]?.path, sent[2]?.body], ["POST", "/v1/sandboxes/sbx_0123456789abcdef/stop", { keepMemory: true }]);
-  assert.equal(box.info.memoryKept, true);
+  await assert.rejects(box.stop({ keepMemory: true } as never), /pause\(\) keeps the sandbox's memory/);
+  assert.equal(sent.length, 2, "a plain stop would have lost the memory the caller meant to keep");
 });
 
 test("a start sends no body, and withoutMemory when it is asked for, and the sandbox says its memory was let go", async () => {
@@ -331,7 +326,7 @@ test("a resize that restarts is sent once, with its burst cap, and throws when t
   assert.equal(box.status, "stopped");
 });
 
-test("a stop that keeps memory and is answered 202 reads the sandbox until it has stopped", async () => {
+test("a stop answered 202, sent while a pause still writes the memory, reads the sandbox until it has stopped", async () => {
   const op = { id: "op_1", type: "stop", status: "pending", sandboxId: "sbx_0123456789abcdef", error: null, createdAt: "2026-10-13T00:00:00.000Z", updatedAt: "2026-10-13T00:00:00.000Z" };
   const { agental, sent } = scripted(
     json(200, sandbox()),
@@ -340,7 +335,7 @@ test("a stop that keeps memory and is answered 202 reads the sandbox until it ha
     json(200, sandbox({ status: "stopped", memoryKept: true })),
   );
   const box = await agental.sandboxes.get("sbx_0123456789abcdef");
-  await box.stop({ keepMemory: true });
+  await box.stop();
   assert.equal(box.info.status, "stopped");
   assert.equal(box.info.memoryKept, true);
   assert.deepEqual(sent.map((one) => [one.method, one.path]), [
@@ -349,6 +344,44 @@ test("a stop that keeps memory and is answered 202 reads the sandbox until it ha
     ["GET", "/v1/operations/op_1"],
     ["GET", "/v1/sandboxes/sbx_0123456789abcdef"],
   ]);
+});
+
+test("pause and resume call their own routes, and a pause answered 202 reads the sandbox until it is paused", async () => {
+  const op = { id: "op_2", type: "stop", status: "pending", sandboxId: "sbx_0123456789abcdef", error: null, createdAt: "2026-12-03T00:00:00.000Z", updatedAt: "2026-12-03T00:00:00.000Z" };
+  const { agental, sent } = scripted(
+    json(200, sandbox()),
+    json(202, sandbox(), { "operation-id": "op_2" }),
+    json(200, { operation: op, sandbox: sandbox() }),
+    json(200, sandbox({ status: "paused", memoryKept: true })),
+    json(200, sandbox({ memoryKept: false, memoryLost: null }), { "agental-burst-fee": "0" }),
+    refusal(409, "not_paused"),
+  );
+  const box = await agental.sandboxes.get("sbx_0123456789abcdef");
+  await box.pause();
+  assert.deepEqual([sent[1]?.method, sent[1]?.path, sent[1]?.body], ["POST", "/v1/sandboxes/sbx_0123456789abcdef/pause", undefined]);
+  assert.deepEqual([box.info.status, box.info.memoryKept], ["paused", true]);
+
+  await box.resume({ maxBurstFeeMicros: 5000 });
+  assert.deepEqual([sent[4]?.method, sent[4]?.path, sent[4]?.body], ["POST", "/v1/sandboxes/sbx_0123456789abcdef/resume", undefined]);
+  assert.equal(sent[4]?.headers.get("agental-max-burst-fee"), "5000");
+  assert.equal(box.status, "running");
+
+  await assert.rejects(box.resume(), (error: unknown) => error instanceof ApiError && error.status === 409 && error.code === "not_paused");
+});
+
+test("a pause refused as of a disk-only sandbox, whose memory could not be kept, answers the sandbox and why", async () => {
+  const { agental } = scripted(
+    json(200, sandbox()),
+    refusal(409, "invalid_state"),
+    json(200, sandbox({ status: "stopped", memoryKept: false, memoryLost: "Its memory could not be kept." })),
+    refusal(409, "invalid_state"),
+    json(200, sandbox({ status: "stopped", memoryKept: false, memoryLost: null })),
+  );
+  const box = await agental.sandboxes.get("sbx_0123456789abcdef");
+  await box.pause();
+  assert.match(String(box.info.memoryLost), /could not be kept/);
+  // One that was stopped with its disk only all along, by someone else, is the refusal it was.
+  await assert.rejects(box.pause(), (error: unknown) => error instanceof ApiError && error.code === "invalid_state");
 });
 
 test("a request the API turned away as it restarted is sent again, a command too, as nothing was done with it", async () => {
@@ -620,6 +653,26 @@ test("a sandbox's sites are its public routes not taken away, added from a port 
   // An id that is not one of its sites, as a port reached only through the API, is refused and nothing is hidden.
   await assert.rejects(box.removeSite("rte_2"), (error: unknown) => error instanceof ApiError && error.code === "not_found");
   assert.equal(sent.length, 7);
+});
+
+test("a site is made private when added or later, only for a site of this sandbox, by its access", async () => {
+  const route = (id: string, port: number, changes: Record<string, unknown> = {}) => ({ id, sandboxId: "sbx_0123456789abcdef", port, title: `port-${port}`, public: true, hidden: false, url: `https://${id}.agental.site`, ...changes });
+  const routes = { routes: [route("rte_1", 3000), route("rte_2", 4000, { public: false, url: null })] };
+  const { agental, sent } = scripted(
+    json(200, sandbox()),
+    json(201, route("rte_3", 5173, { access: "organization" })),
+    json(200, routes),
+    json(200, route("rte_1", 3000, { access: "organization" })),
+    json(200, routes),
+  );
+  const box = await agental.sandboxes.get("sbx_0123456789abcdef");
+  assert.equal((await box.addSite(5173, { access: "organization" })).access, "organization");
+  assert.deepEqual(sent[1]?.body, { port: 5173, title: "port-5173", public: true, access: "organization" });
+  assert.equal((await box.setSiteAccess("rte_1", "organization")).access, "organization");
+  assert.deepEqual([sent[3]?.method, sent[3]?.path, sent[3]?.body], ["PUT", "/v1/host-routes/rte_1/access", { access: "organization" }]);
+  const count = sent.length + 1;
+  await assert.rejects(box.setSiteAccess("rte_2", "anyone"), (error: unknown) => error instanceof ApiError && error.code === "not_found");
+  assert.equal(sent.length, count, "nothing is changed for a port that is no site of this sandbox");
 });
 
 test("a site's analytics are read and switched only for a site of this sandbox, and informed is sent only when given", async () => {
@@ -1840,6 +1893,20 @@ test("a guild is made, attached, joined, listed, left and handed over by calls o
   );
 });
 
+test("a guild is planned with one call that makes nothing, and its problems come back as data, not as an error", async () => {
+  const plan = {
+    ok: false,
+    problems: [{ field: "templates[0]", code: "template_not_found", message: "Your organization has no template \"writers\"." }],
+    guild: { name: "shop", brief: "", roles: [{ name: "pm", seats: 1, onDelete: "keep", claimMinutes: null, postsPerMinute: null, postsTo: null }], form: [], templates: [] },
+  };
+  const { agental, sent } = scripted(json(200, plan));
+  const answered = await agental.guilds.plan({ name: "shop", roles: [{ name: "pm", seats: 1 }], templates: [{ templateName: "writers" }] });
+  assert.equal(answered.ok, false);
+  assert.equal(answered.problems[0]?.code, "template_not_found");
+  assert.equal(answered.guild.roles[0]?.onDelete, "keep");
+  assert.deepEqual(sent.map((one) => [one.method, one.path, one.body]), [["POST", "/v1/guilds/plan", { name: "shop", roles: [{ name: "pm", seats: 1 }], templates: [{ templateName: "writers" }] }]]);
+});
+
 test("a guild's messages are posted, read, confirmed, asked, taken, closed, noted and paused by calls of their own", async () => {
   const message = { id: "gms_1", seq: 1, channel: "general", from: { kind: "member", memberId: "gmb_1", name: "Atlas" }, to: null, toRole: "reviewer", text: "Review a1b2c3", createdAt: "t", kind: "request", answers: null, request: { open: true, claimedBy: null, claimedUntil: null, closedReason: null, answerId: null } };
   const guild = { id: "gld_1", name: "crew", brief: "", roles: [], form: [], templates: [], paused: "person", createdAt: "t", updatedAt: "t" };
@@ -2971,10 +3038,12 @@ function server(changes: Partial<Server> = {}): Server {
     agent: { state: "waiting", version: null, lastSeenAt: null, joinTokenExpiresAt: "2026-12-02T09:00:00.000Z" },
     publicAddress: null,
     cores: null,
+    pilotHold: null,
     smt: { on: null, allowed: null },
     ksm: { on: null },
     holds: { creating: 0, running: 0, stopped: 0, failed: 0, withSnapshots: 0 },
     addedAt: "2026-12-01T09:00:00.000Z",
+    update: { runs: null, wanted: "0.2.64", waitingFor: null, urgent: false },
     ...changes,
   };
 }
@@ -3070,6 +3139,17 @@ test("offload is read, and turned on with how busy the organization's own server
   // overPercent left out is not sent, and stays as it was.
   await agental.offload.set({ enabled: false });
   assert.deepEqual(sent[2]?.body, { enabled: false });
+});
+
+test("the update window is read, set with its hours left out, and taken away with null", async () => {
+  const window = { day: "sunday", hour: 2, timeZone: "Europe/Berlin", hours: 4 };
+  const { agental, sent } = scripted(json(200, { window: null, nextStart: null }), json(200, { window, nextStart: "2026-12-06T01:00:00.000Z" }), json(200, { window: null, nextStart: null }));
+  assert.deepEqual(await agental.updateWindow.get(), { window: null, nextStart: null });
+  assert.deepEqual([sent[0]?.method, sent[0]?.path], ["GET", "/v1/update-window"]);
+  assert.deepEqual(await agental.updateWindow.set({ day: "sunday", hour: 2, timeZone: "Europe/Berlin" }), { window, nextStart: "2026-12-06T01:00:00.000Z" });
+  assert.deepEqual([sent[1]?.method, sent[1]?.path, sent[1]?.body], ["PUT", "/v1/update-window", { window: { day: "sunday", hour: 2, timeZone: "Europe/Berlin" } }]);
+  await agental.updateWindow.set(null);
+  assert.deepEqual(sent[2]?.body, { window: null });
 });
 
 // Keys signed by the root key of the shared test vectors, not agental's, which the client trusts by default.

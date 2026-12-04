@@ -43,7 +43,9 @@ export interface SecretToSeal {
   /**
    * What the value is for, sealed with it: a box uses it for that alone. "variable", the default,
    * is a sandbox's variable put in on its hosts; "tailscale-oauth" an organization's Tailscale OAuth
-   * client secret, which a box mints node keys with and never puts in a sandbox's request.
+   * client secret, which a box mints node keys with and never puts in a sandbox's request;
+   * "connection-app" an OAuth app a box signs a connection in through, its client id and secret
+   * as JSON, sealed for the service's token host (docs/connections.md).
    */
   purpose?: SealedPurpose;
   /** When it was sealed, ISO 8601. Default now. */
@@ -51,7 +53,7 @@ export interface SecretToSeal {
 }
 
 /** The uses a value can be sealed for. */
-export const SEALED_PURPOSES = ["variable", "tailscale-oauth", "sign-in-code"] as const;
+export const SEALED_PURPOSES = ["variable", "tailscale-oauth", "sign-in-code", "connection-app"] as const;
 export type SealedPurpose = (typeof SEALED_PURPOSES)[number];
 
 /** A sealed value. Only `kid` and `suite` say anything in the clear. */

@@ -82,3 +82,9 @@ test("a value is sealed as a variable unless told otherwise, and never for an un
     SealingError,
   );
 });
+
+test("an OAuth app is sealed for connection-app, and a purpose the boxes do not know is refused", async () => {
+  const app = await seal(key, { ...secret, purpose: "connection-app" }, roots);
+  assert.equal(app.kid, key.kid);
+  await assert.rejects(seal(key, { ...secret, purpose: "connection" as never }, roots), /sealed for one of/);
+});

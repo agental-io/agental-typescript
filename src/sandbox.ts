@@ -16,6 +16,7 @@ import type {
   EmailMessageSummary,
   ExecResult,
   HostRoute,
+  SiteAccess,
   SiteAnalytics,
   KeptTerminal,
   Operation,
@@ -126,11 +127,11 @@ export interface CreateOptions extends BurstOptions {
   ttlSeconds?: number | null;
   /**
    * What its time limit does when it runs out: "delete" (the default) deletes it with its
-   * disk; "stop" stops it and keeps its disk; "stop_with_memory" keeps its memory too, so its
-   * next start carries on where it was (after the account's first top-up: before it, 409
+   * disk; "stop" stops it and keeps its disk; "pause" keeps its memory too, so resume()
+   * carries on where it was (after the account's first top-up: before it, 409
    * memory_needs_top_up). A stop() always keeps the disk.
    */
-  onTimeout?: "delete" | "stop" | "stop_with_memory";
+  onTimeout?: "delete" | "stop" | "pause";
   /**
    * Addresses it may reach on top of its template's outbound rule, from its first boot:
    * { allow: ["192.0.2.99", "198.51.100.0/24"] }. The rule itself is the template's, set
@@ -202,8 +203,8 @@ export interface CreateOptions extends BurstOptions {
 export interface SandboxChanges {
   name?: string;
   ttlSeconds?: number | null;
-  /** What its time limit does when it runs out: "delete", "stop" and keep its disk, or "stop_with_memory", keeping its memory too. */
-  onTimeout?: "delete" | "stop" | "stop_with_memory";
+  /** What its time limit does when it runs out: "delete", "stop" and keep its disk, or "pause", keeping its memory too. */
+  onTimeout?: "delete" | "stop" | "pause";
   /** Its own tags, in place of the ones it has. */
   tags?: string[];
   /** Merged into its own metadata. null takes a key away. */
@@ -242,14 +243,18 @@ export interface ResizeOptions {
 /** How to stop a sandbox. */
 export interface StopOptions {
   /**
-   * Keep its memory as well as its disk, free for 14 days like any stop, so that start() puts
-   * back every process as it was. The stop answers once the memory is written, about a
-   * second for every 2 to 3 GiB the sandbox has. info.memoryKept says whether it was.
+   * How long to wait, in ms, for a stop sent while a pause still writes the sandbox's memory:
+   * past a minute the API answers that it goes on, and this reads the sandbox until it has
+   * stopped. 600000 when left out.
    */
-  keepMemory?: boolean;
+  timeoutMs?: number;
+}
+
+/** How to pause a sandbox. */
+export interface PauseOptions {
   /**
-   * How long to wait for a stop that keeps memory, in ms: past a minute the API answers
-   * that it goes on, and this reads the sandbox until it has stopped. 600000 when left out.
+   * How long to wait for its memory to be written, in ms: past a minute the API answers that
+   * the pause goes on, and this reads the sandbox until it is paused. 600000 when left out.
    */
   timeoutMs?: number;
 }
@@ -1433,30 +1438,62 @@ export class Sandbox {
 
   /**
    * Stops it. The disk is kept, with everything on it, free for 14 days, then $0.05 a GB a
-   * month of what it stores, where that is charged. What was running is not, unless keepMemory: then start() puts it back, and
-   * info.memoryLost says why when it could not.
+   * month of what it stores, where that is charged. What was running is not: pause() keeps that too.
    */
   async stop(options: StopOptions = {}): Promise<this> {
-    const body = options.keepMemory ? { keepMemory: true } : undefined;
-    const answer = await this.http.json<SandboxInfo>({ method: "POST", path: `${this.path}/stop`, ...(body ? { body } : {}), replay: true });
+    // keepMemory was pause()'s earlier spelling. Taken as a plain stop it would lose the memory a caller meant to keep.
+    if ((options as { keepMemory?: unknown }).keepMemory !== undefined) {
+      throw new AgentalError("stop() no longer takes keepMemory: pause() keeps the sandbox's memory, and resume() carries on from it. Nothing was stopped.");
+    }
+    const answer = await this.http.json<SandboxInfo>({ method: "POST", path: `${this.path}/stop`, replay: true });
+    return await this.stoppedAfter(answer, "stop", options.timeoutMs);
+  }
+
+  /**
+   * Pauses it: it stops with its memory kept as well as its disk, and resume() carries on
+   * where it was, every process as it was. It answers once the memory is written, about a
+   * second for every 2 to 3 GiB the sandbox has. Free for 14 days, then $0.05 a GB a month of
+   * what it stores, its memory included. Before the account's first top-up it is refused with
+   * 409 memory_needs_top_up, and a spot sandbox with spot_keeps_no_memory; where the memory
+   * could not be kept after all, it is stopped with its disk only and info.memoryLost says why.
+   */
+  async pause(options: PauseOptions = {}): Promise<this> {
+    let answer: { status: number; headers: Headers; body: SandboxInfo };
+    try {
+      answer = await this.http.json<SandboxInfo>({ method: "POST", path: `${this.path}/pause`, replay: true });
+    } catch (error) {
+      // A pause sent again after one that ended with its disk only, its memory not kept, is refused as one of a sandbox
+      // stopped with its disk only. That pause happened: the sandbox, with memoryLost, is its answer.
+      if (!(error instanceof ApiError && error.code === "invalid_state")) {
+        throw error;
+      }
+      await this.refresh();
+      if (this.info.status !== "stopped" || !this.info.memoryLost) {
+        throw error;
+      }
+      return this;
+    }
+    return await this.stoppedAfter(answer, "pause", options.timeoutMs);
+  }
+
+  /** A stop or a pause answered 202 goes on while its memory is written: reads the sandbox until it has stopped or is paused. */
+  private async stoppedAfter(answer: { status: number; headers: Headers; body: SandboxInfo }, word: "stop" | "pause", timeoutMs = RESTORE_TIMEOUT_MS): Promise<this> {
     this.info = answer.body;
     if (answer.status !== 202) {
       return this;
     }
-    // Its memory is still being written, and the stop goes on: read it until it has stopped, which keeping its memory
-    // is shown as paused (an API from before paused says stopped).
+    // Keeping its memory, it is shown paused (an API from before paused says stopped).
     const operationId = answer.headers.get("operation-id");
-    const timeoutMs = options.timeoutMs ?? RESTORE_TIMEOUT_MS;
     const deadline = Date.now() + timeoutMs;
     while (this.info.status !== "stopped" && this.info.status !== "paused") {
       if (operationId) {
         const { operation } = (await this.http.json<{ operation: Operation }>({ method: "GET", path: `/v1/operations/${operationId}`, replay: true })).body;
         if (operation.status === "failed") {
-          throw new AgentalError(`Sandbox ${this.id} was not stopped: ${operation.error ?? "the stop failed"}`);
+          throw new AgentalError(`Sandbox ${this.id} was not ${word === "pause" ? "paused" : "stopped"}: ${operation.error ?? `the ${word} failed`}`);
         }
       }
       if (Date.now() + this.http.pollIntervalMs > deadline) {
-        throw new TimeoutError(`Sandbox ${this.id} was still writing its memory after ${timeoutMs} ms. The stop goes on.`);
+        throw new TimeoutError(`Sandbox ${this.id} was still writing its memory after ${timeoutMs} ms. The ${word} goes on.`);
       }
       await sleep(this.http.pollIntervalMs);
       await this.refresh();
@@ -1494,10 +1531,25 @@ export class Sandbox {
    * paid in burst fees is in burstFeeMicros afterwards.
    */
   async start(options: StartOptions = {}): Promise<this> {
+    return await this.started("start", options, options.withoutMemory ? { withoutMemory: true } : undefined);
+  }
+
+  /**
+   * Resumes it from a pause, and waits until it is running: every process carries on where it
+   * was. One stopped with its disk only is refused with 409 not_paused: start() starts it.
+   * Where its memory could not be put back, it runs from its disk and info.memoryLost says why.
+   * What it paid in burst fees is in burstFeeMicros afterwards.
+   */
+  async resume(options: WaitOptions & BurstOptions = {}): Promise<this> {
+    return await this.started("resume", options, undefined);
+  }
+
+  /** A start or a resume, sent once (a burst wait sends it again), then waited for unless wait is false. */
+  private async started(action: "start" | "resume", options: WaitOptions & BurstOptions, body: Record<string, unknown> | undefined): Promise<this> {
     const headers = burstHeaders(options);
     await burstWaited(options, async () => {
       try {
-        const answer = await this.http.json<SandboxInfo>({ method: "POST", path: `${this.path}/start`, headers, ...(options.withoutMemory ? { body: { withoutMemory: true } } : {}), replay: true });
+        const answer = await this.http.json<SandboxInfo>({ method: "POST", path: `${this.path}/${action}`, headers, ...(body ? { body } : {}), replay: true });
         this.info = answer.body;
         this.burstFeeMicros = burstFeeOf(answer.headers);
       } catch (error) {
@@ -1583,7 +1635,7 @@ export class Sandbox {
    * running on, with what it held in memory, under the copy's own address, machine id and SSH
    * host key. Its processes still hold this sandbox's environment, its token among them, until
    * they end. A running sandbox is paused while its memory is written, about a second for every
-   * 2 to 3 GiB; one stopped with `keepMemory` gives the memory it kept. Only on Firecracker
+   * 2 to 3 GiB; a paused one gives the memory it kept. Only on Firecracker
    * boxes: elsewhere it throws `501 driver_operation_unavailable`, and for a stopped sandbox
    * that kept no memory `409 invalid_state`. The copy is made in this sandbox's organization.
    */
@@ -1634,11 +1686,12 @@ export class Sandbox {
   }
 
   /**
-   * Gives a port an address. With public, the default, anyone can open its url without a
-   * key while the sandbox is running. What listens must listen on 0.0.0.0.
+   * Gives a port an address. With public, the default, it has a url while the sandbox is running: anyone can open it,
+   * or with access "organization" only your organization's people, signed in to agental, and keys with site.open sent
+   * in X-Agental-Key. What listens must listen on 0.0.0.0.
    */
-  async expose(port: number, options: { title?: string; public?: boolean } = {}): Promise<HostRoute> {
-    const body = { port, title: options.title ?? `port-${port}`, public: options.public ?? true };
+  async expose(port: number, options: { title?: string; public?: boolean; access?: SiteAccess } = {}): Promise<HostRoute> {
+    const body = { port, title: options.title ?? `port-${port}`, public: options.public ?? true, ...(options.access ? { access: options.access } : {}) };
     return (await this.http.json<HostRoute>({ method: "POST", path: `${this.path}/host`, body })).body;
   }
 
@@ -1653,9 +1706,22 @@ export class Sandbox {
     return (await this.routes()).filter((route) => route.public && !route.hidden);
   }
 
-  /** Gives a port a public url that anyone can open while the sandbox runs. What listens must listen on 0.0.0.0. */
-  async addSite(port: number, options: { title?: string } = {}): Promise<HostRoute> {
-    return await this.expose(port, { title: options.title || `port-${port}`, public: true });
+  /**
+   * Gives a port a url while the sandbox runs: anyone can open it, or with access "organization" only your
+   * organization's people, signed in, and keys with site.open. What listens must listen on 0.0.0.0.
+   */
+  async addSite(port: number, options: { title?: string; access?: SiteAccess } = {}): Promise<HostRoute> {
+    return await this.expose(port, { title: options.title || `port-${port}`, public: true, ...(options.access ? { access: options.access } : {}) });
+  }
+
+  /**
+   * Sets who may open a site, for every address of its port: anyone with the link, or only your organization's people
+   * and keys with site.open. Made private, what was open through it is cut; made public, its sign-ins end. Only one of
+   * this sandbox's sites: any other id is refused as not_found before anything changes.
+   */
+  async setSiteAccess(siteId: string, access: SiteAccess): Promise<HostRoute> {
+    await this.requireSite(siteId);
+    return (await this.http.json<HostRoute>({ method: "PUT", path: `/v1/host-routes/${encodeURIComponent(siteId)}/access`, body: { access }, replay: true })).body;
   }
 
   /**

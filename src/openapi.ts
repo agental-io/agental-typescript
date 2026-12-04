@@ -218,7 +218,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Starts a stopped sandbox and returns it running, with 200. It boots from its disk, so processes from before the stop are gone, unless it was stopped with keepMemory. A running sandbox is returned as it is. An archived sandbox returns 202 while its disk is brought back: read it until its status is running. So does one whose server is too full to start it: its disk moves through storage to a server in its region with room, and it starts there, for one start's burst fee. Where none has room, or it cannot move (it has snapshots, or was stopped with keepMemory), the start is refused with 409 and says why, and its disk stays as it is. */
+        /** @description Starts a stopped sandbox and returns it running, with 200. It boots from its disk, so processes from before the stop are gone; a paused one resumes, as POST /v1/sandboxes/{id}/resume does. A running sandbox is returned as it is. An archived sandbox returns 202 while its disk is brought back: read it until its status is running. So does one whose server is too full to start it: its disk moves through storage to a server in its region with room, and it starts there, for one start's burst fee. Where none has room, or it cannot move (it has snapshots, or is paused), the start is refused with 409 and says why, and its disk stays as it is. */
         post: operations["startSandbox"];
         delete?: never;
         options?: never;
@@ -235,7 +235,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Moves a stopped sandbox's disk off its server to storage now, and returns the sandbox with 202 while the move runs. Its next start brings the disk back, which takes longer than a plain start. A sandbox with snapshots kept on its server, or one stopped with keepMemory, is not archived. */
+        /** @description Moves a stopped sandbox's disk off its server to storage now, and returns the sandbox with 202 while the move runs. Its next start brings the disk back, which takes longer than a plain start. A sandbox with snapshots kept on its server, or a paused one, is not archived. */
         post: operations["archiveSandbox"];
         delete?: never;
         options?: never;
@@ -252,7 +252,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Stops a running sandbox and returns it stopped, with 200. Its disk is kept and every process ends, unless keepMemory is sent, which keeps its memory too. A stopped sandbox is free for 14 days after its stop, then $0.05 a GB a month of what it stores, until it is started or deleted. keepMemory on a spot sandbox is refused with 409 spot_keeps_no_memory, on every account. So is keepMemory on a sandbox running on an old version of the server software that is being retired (its metadata agental.memory-retires says the last day), with 409 memory_retiring: restart it instead. Until the account's first top-up, keepMemory is refused with 409 memory_needs_top_up, and a stop that would leave the account more than 5 stopped sandboxes with 409 stopped_sandboxes_limit; the sandbox goes on running. A stopped sandbox is returned as it is. The response header Stop-Id names the stop, for GET /v1/stops/{id}. */
+        /** @description Stops a running sandbox and returns it stopped, with 200. Its disk is kept and every process ends: to keep its memory too, pause it with POST /v1/sandboxes/{id}/pause instead. keepMemory, the way to that before pause, is refused with 400 invalid_request, and the sandbox goes on running. A stopped sandbox is free for 14 days after its stop, then $0.05 a GB a month of what it stores, until it is started or deleted. Until the account's first top-up, a stop that would leave the account more than 5 stopped sandboxes is refused with 409 stopped_sandboxes_limit; the sandbox goes on running. A stopped or paused sandbox is returned as it is. The response header Stop-Id names the stop, for GET /v1/stops/{id}. */
         post: operations["stopSandbox"];
         delete?: never;
         options?: never;
@@ -736,6 +736,23 @@ export interface paths {
         get: operations["getSiteAnalytics"];
         /** @description Turns one site's analytics on or off. Turning them off deletes its figures at once. */
         put: operations["setSiteAnalytics"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/host-routes/{id}/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Sets who may open a site, for every address of its port: anyone with the address, or organization, which puts agental's sign-in in front of it so only your organization's people and keys with site.open reach it. Made private, whatever was open through it is cut; made public, its sign-ins end. */
+        put: operations["setHostRouteAccess"];
         post?: never;
         delete?: never;
         options?: never;
@@ -3825,6 +3842,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/update-window": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description When the organization's own servers take a new version of agental's agent: inside a weekly window, or at once with none. A security release is taken at once, window or not. */
+        get: operations["getUpdateWindow"];
+        /** @description Sets the weekly window in which the organization's own servers take a new agent, or with window null takes it away, so that they take one at once. The agent updates while its sandboxes run on. A security release agental marks urgent is taken at once, outside the window too. */
+        put: operations["setUpdateWindow"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/servers/{id}": {
         parameters: {
             query?: never;
@@ -4511,6 +4546,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/guilds/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Checks a guild before it is made, and makes nothing: the body a create takes, and the templates its sandboxes would join from. It answers the guild as a create would make it, with the defaults filled in, and every problem a create or an attach would refuse it for, not only the first. For an agent designing a guild with a person: plan it, show the person the setup, and create it only once they say yes. */
+        post: operations["planGuild"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/guilds": {
         parameters: {
             query?: never;
@@ -5037,7 +5089,7 @@ export interface components {
             archivedAt: string | null;
             /** @description When the service last stopped the sandbox, while it was running, to move it to another server. It was stopped, moved and started again, so its disk is as it was and what was running in it then is gone: start that again. It is set also when the move could not be made and the sandbox was started again where it was. Null if it never happened. A move of a sandbox that was already stopped does not set it, and neither does a move of one while it runs, which stops nothing. */
             migratedAt: string | null;
-            /** @description True while it is stopped with its memory kept, by POST /v1/sandboxes/{id}/stop with keepMemory: a start puts back every process as it was, and its clock is set again. Its memory counts in what it stores, and so in its price once its free days are over, archived or not: where its server can, it is archived with its memory, and put back from the archive once. A snapshot put back while it is stopped lets the memory go. False whenever it is not stopped. */
+            /** @description True while it is paused (POST /v1/sandboxes/{id}/pause), stopped with its memory kept: a resume puts back every process as it was, and its clock is set again. Its memory counts in what it stores, and so in its price once its free days are over, archived or not: where its server can, it is archived with its memory, and put back from the archive once. A snapshot put back while it is stopped lets the memory go. False whenever it is not stopped. */
             memoryKept: boolean;
             /** @description Why the memory its last stop kept was not put back by its last start, which started it from its disk: as after an upgrade of the server it is on, which the memory cannot be put back across. Null when it was put back, or none was kept. */
             memoryLost: string | null;
@@ -5200,11 +5252,11 @@ export interface components {
              */
             templateId?: string;
             /**
-             * @description What its time limit does when it runs out. delete (the default): the sandbox is deleted, with its disk, and one whose create failed is deleted once its time limit has passed since it was created. stop: it is stopped and its disk kept, as a stop asked for keeps it. pause: it is paused, its memory kept too, as POST /v1/sandboxes/{id}/pause does, and a resume carries on where it was; for an account that has made its first top-up (before it, 409 memory_needs_top_up), where the deployment keeps memory (otherwise 501). stop_with_memory is pause's earlier name, taken as pause and answered as pause. A stop asked for always keeps the disk, whatever this says.
+             * @description What its time limit does when it runs out. delete (the default): the sandbox is deleted, with its disk, and one whose create failed is deleted once its time limit has passed since it was created. stop: it is stopped and its disk kept, as a stop asked for keeps it. pause: it is paused, its memory kept too, as POST /v1/sandboxes/{id}/pause does, and a resume carries on where it was; for an account that has made its first top-up (before it, 409 memory_needs_top_up), where the deployment keeps memory (otherwise 501). A stop asked for always keeps the disk, whatever this says.
              * @example stop
              * @enum {string}
              */
-            onTimeout?: "delete" | "stop" | "pause" | "stop_with_memory";
+            onTimeout?: "delete" | "stop" | "pause";
             /**
              * @description Make it a spot sandbox: half the list price, in room nobody else is paying for, taken back when a standard sandbox needs it. It is placed only on a server with spare room now (409 spot_capacity_exceeded when none in its region has), and is not counted in the plan's running count. It never keeps its memory at a stop. Comes with the account's first top-up (before it, 409 spot_needs_top_up). Left out, it is what the template's start says; null makes a standard sandbox, whatever the template says.
              * @example {
@@ -5543,7 +5595,7 @@ export interface components {
         };
         ExecRequest: {
             /**
-             * @description The program and its arguments, as an argv array of up to 64 strings. No shell runs it: for pipes, redirects or globs, send ["sh", "-c", "..."]. It runs as root, with the variables of the sandbox's template and its own in its environment, plus AGENTAL_SANDBOX_ID, the sandbox's ID, AGENTAL_API_URL, this API's address, AGENTAL_SANDBOX_TOKEN, a token for the current run that can read the sandbox, read and move its stop, and join the guilds it may join, and nothing else, and how it runs: AGENTAL_REGION, its region; AGENTAL_ON_TIMEOUT, what its time limit does (delete, stop, or stop_with_memory for pause); AGENTAL_SPOT, none, or what taking a spot sandbox's room back does (stop or delete).
+             * @description The program and its arguments, as an argv array of up to 64 strings. No shell runs it: for pipes, redirects or globs, send ["sh", "-c", "..."]. It runs as root, with the variables of the sandbox's template and its own in its environment, plus AGENTAL_SANDBOX_ID, the sandbox's ID, AGENTAL_API_URL, this API's address, AGENTAL_SANDBOX_TOKEN, a token for the current run that can read the sandbox, read and move its stop, and join the guilds it may join, and nothing else, and how it runs: AGENTAL_REGION, its region; AGENTAL_ON_TIMEOUT, what its time limit does (delete, stop or pause); AGENTAL_SPOT, none, or what taking a spot sandbox's room back does (stop or delete).
              * @example [
              *       "echo",
              *       "hello"
@@ -5674,7 +5726,7 @@ export interface components {
         };
         CommandStart: {
             /**
-             * @description The program and its arguments, as an argv array of up to 64 strings. No shell runs it: for pipes, redirects or globs, send ["sh", "-c", "..."]. It runs as root, with the variables of the sandbox's template and its own in its environment, plus AGENTAL_SANDBOX_ID, the sandbox's ID, AGENTAL_API_URL, this API's address, AGENTAL_SANDBOX_TOKEN, a token for the current run that can read the sandbox, read and move its stop, and join the guilds it may join, and nothing else, and how it runs: AGENTAL_REGION, its region; AGENTAL_ON_TIMEOUT, what its time limit does (delete, stop, or stop_with_memory for pause); AGENTAL_SPOT, none, or what taking a spot sandbox's room back does (stop or delete).
+             * @description The program and its arguments, as an argv array of up to 64 strings. No shell runs it: for pipes, redirects or globs, send ["sh", "-c", "..."]. It runs as root, with the variables of the sandbox's template and its own in its environment, plus AGENTAL_SANDBOX_ID, the sandbox's ID, AGENTAL_API_URL, this API's address, AGENTAL_SANDBOX_TOKEN, a token for the current run that can read the sandbox, read and move its stop, and join the guilds it may join, and nothing else, and how it runs: AGENTAL_REGION, its region; AGENTAL_ON_TIMEOUT, what its time limit does (delete, stop or pause); AGENTAL_SPOT, none, or what taking a spot sandbox's room back does (stop or delete).
              * @example [
              *       "echo",
              *       "hello"
@@ -5799,8 +5851,13 @@ export interface components {
             sandboxId: string;
             port: number;
             title: string;
-            /** @description True gives the port a public address, reported as url. False keeps it behind proxyPath and your token. */
+            /** @description True when the port has an address, reported as url; access says who may open it. False keeps it behind proxyPath and your token. */
             public: boolean;
+            /**
+             * @description Who may open the address: anyone with it, or only your organization's people, signed in to agental, and keys with site.open. Null for a port with no address.
+             * @enum {string|null}
+             */
+            access: "anyone" | "organization" | null;
             hidden: boolean;
             /** @description Path on this API that reaches the port. Needs your token. */
             proxyPath: string;
@@ -6876,10 +6933,10 @@ export interface components {
              */
             ifStopped?: "start" | "skip";
             /**
-             * @description What a run does to the sandbox after. stop, the default: a run that started it stops it again, keeping its disk. pause: a run that started it pauses it again, keeping its memory too, for an account that has made its first top-up (before it, 409 memory_needs_top_up); a paused sandbox is paused again either way. stop_with_memory is pause's earlier name, taken as pause. delete: for a job that runs once, with at: deletes the sandbox when its run's command exits 0, whether the run started it or it was running already, as DELETE /v1/sandboxes/{id} does; a run that fails leaves it, so that it can be looked at. delete takes a key that may delete the sandbox: sandbox.delete, or sandbox.delete-own for one the key made.
+             * @description What a run does to the sandbox after. stop, the default: a run that started it stops it again, keeping its disk. pause: a run that started it pauses it again, keeping its memory too, for an account that has made its first top-up (before it, 409 memory_needs_top_up); a paused sandbox is paused again either way. delete: for a job that runs once, with at: deletes the sandbox when its run's command exits 0, whether the run started it or it was running already, as DELETE /v1/sandboxes/{id} does; a run that fails leaves it, so that it can be looked at. delete takes a key that may delete the sandbox: sandbox.delete, or sandbox.delete-own for one the key made.
              * @enum {string}
              */
-            after?: "stop" | "pause" | "delete" | "stop_with_memory";
+            after?: "stop" | "pause" | "delete";
             /**
              * @description A job on fresh sandboxes only: how long the sandbox of a run that failed is kept, stopped with its disk, to be looked at, then deleted: 0 (deleted at once), or a number and m, h or d up to 7d. Defaults to 24h.
              * @example 24h
@@ -7022,10 +7079,10 @@ export interface components {
              */
             ifStopped?: "start" | "skip";
             /**
-             * @description What a run does to the sandbox after. stop, the default: a run that started it stops it again, keeping its disk. pause: a run that started it pauses it again, keeping its memory too, for an account that has made its first top-up (before it, 409 memory_needs_top_up); a paused sandbox is paused again either way. stop_with_memory is pause's earlier name, taken as pause. delete: for a job that runs once, with at: deletes the sandbox when its run's command exits 0, whether the run started it or it was running already, as DELETE /v1/sandboxes/{id} does; a run that fails leaves it, so that it can be looked at. delete takes a key that may delete the sandbox: sandbox.delete, or sandbox.delete-own for one the key made.
+             * @description What a run does to the sandbox after. stop, the default: a run that started it stops it again, keeping its disk. pause: a run that started it pauses it again, keeping its memory too, for an account that has made its first top-up (before it, 409 memory_needs_top_up); a paused sandbox is paused again either way. delete: for a job that runs once, with at: deletes the sandbox when its run's command exits 0, whether the run started it or it was running already, as DELETE /v1/sandboxes/{id} does; a run that fails leaves it, so that it can be looked at. delete takes a key that may delete the sandbox: sandbox.delete, or sandbox.delete-own for one the key made.
              * @enum {string}
              */
-            after?: "stop" | "pause" | "delete" | "stop_with_memory";
+            after?: "stop" | "pause" | "delete";
             /**
              * @description A job on fresh sandboxes only: how long the sandbox of a run that failed is kept, stopped with its disk, to be looked at, then deleted: 0 (deleted at once), or a number and m, h or d up to 7d. Defaults to 24h.
              * @example 24h
@@ -7205,10 +7262,10 @@ export interface components {
              */
             ifStopped?: "start" | "skip";
             /**
-             * @description What a run does to the sandbox after. stop, the default: a run that started it stops it again, keeping its disk. pause: a run that started it pauses it again, keeping its memory too, for an account that has made its first top-up (before it, 409 memory_needs_top_up); a paused sandbox is paused again either way. stop_with_memory is pause's earlier name, taken as pause. delete: for a job that runs once, with at: deletes the sandbox when its run's command exits 0, whether the run started it or it was running already, as DELETE /v1/sandboxes/{id} does; a run that fails leaves it, so that it can be looked at. delete takes a key that may delete the sandbox: sandbox.delete, or sandbox.delete-own for one the key made.
+             * @description What a run does to the sandbox after. stop, the default: a run that started it stops it again, keeping its disk. pause: a run that started it pauses it again, keeping its memory too, for an account that has made its first top-up (before it, 409 memory_needs_top_up); a paused sandbox is paused again either way. delete: for a job that runs once, with at: deletes the sandbox when its run's command exits 0, whether the run started it or it was running already, as DELETE /v1/sandboxes/{id} does; a run that fails leaves it, so that it can be looked at. delete takes a key that may delete the sandbox: sandbox.delete, or sandbox.delete-own for one the key made.
              * @enum {string}
              */
-            after?: "stop" | "pause" | "delete" | "stop_with_memory";
+            after?: "stop" | "pause" | "delete";
             /**
              * @description A job on fresh sandboxes only: how long the sandbox of a run that failed is kept, stopped with its disk, to be looked at, then deleted: 0 (deleted at once), or a number and m, h or d up to 7d. Defaults to 24h.
              * @example 24h
@@ -7812,8 +7869,13 @@ export interface components {
              * @example user_123
              */
             user: string | null;
-            /** @description The app it signs in through. */
+            /** @description The app it signs in through: one of yours, or agental:<service> for agental's own. */
             app: string;
+            /**
+             * @description The service it signs in to through agental's own app, as github; null for one through an app of yours.
+             * @example github
+             */
+            service: string | null;
             /**
              * @description signing_in: a sign-in is under way, as signIn shows; one kept from before goes on working until it finishes. signed_out: the service ended it, or it expired, and it is signed in again.
              * @enum {string}
@@ -8368,7 +8430,7 @@ export interface components {
             browser: boolean;
             /** @description Whether a sandbox's terminal can be opened: a login shell in it, typed in from a browser or a program over a WebSocket. Where it can, POST /v1/sandboxes/{id}/terminal gives a ticket to open it with. */
             terminal: boolean;
-            /** @description Whether a sandbox can be stopped with its memory kept: POST /v1/sandboxes/{id}/stop with keepMemory, after which a start puts back every process as it was. A stopped sandbox is free for 14 days after its stop, memory kept or not, then $0.05 a GB a month of what it stores, its memory included. An account keeps memory at a stop from its first top-up. */
+            /** @description Whether a sandbox can be stopped with its memory kept: POST /v1/sandboxes/{id}/pause, after which POST /v1/sandboxes/{id}/resume puts back every process as it was. A stopped sandbox is free for 14 days after its stop, memory kept or not, then $0.05 a GB a month of what it stores, its memory included. An account keeps memory at a stop from its first top-up. */
             keepMemory: boolean;
             /** @description Whether a stopped sandbox can be archived: its machine kept in storage until it is started again. An archived sandbox is still stopped and loses nothing, and a start of it answers 202 and takes longer. */
             archiving: boolean;
@@ -9167,6 +9229,15 @@ export interface components {
             publicAddress: string | null;
             /** @description Its physical cores (cores per socket times sockets, whether SMT is on or off), which it is billed by. Null until it has joined. */
             cores: number | null;
+            /** @description Set while it takes no new sandbox because it joined past the cores the pilot runs free on, until agental raises them or the contract starts. Null where it takes them as any. */
+            pilotHold: {
+                /** @description The physical cores of its servers the organization runs free on in its pilot. */
+                pilotCores: number;
+                /** @description Its servers' cores up to and with this one, in the order they joined. */
+                joinedCores: number;
+                /** @description The contract's first day, in UTC, from which it takes sandboxes as any. */
+                startsOn: string;
+            } | null;
             /** @description SMT, your choice per server: on by default, since the server holds only your own sandboxes. Install with --smt off for a server whose sandboxes run code of your own customers. */
             smt: {
                 /** @description Whether SMT is on, as the server last said. Null until it has been read since agental last started. */
@@ -9187,6 +9258,17 @@ export interface components {
                 withSnapshots: number;
             };
             addedAt: string;
+            /** @description Its agent's updates: see GET /v1/update-window. */
+            update: {
+                /** @description The agent version it runs, as it last said. Null until it has said. */
+                runs: string | null;
+                /** @description The version agental's servers run now, which it is to take. */
+                wanted: string | null;
+                /** @description Where it runs another version and waits for the organization's update window: when the window next opens. Null when it takes the wanted version now, or runs it. */
+                waitingFor: string | null;
+                /** @description Whether it runs a version below the latest security release agental marked, or has not said which: it then takes the wanted version at once, outside its window too. */
+                urgent: boolean;
+            };
         };
         ServerToJoin: {
             server: components["schemas"]["Server"];
@@ -9266,6 +9348,58 @@ export interface components {
             enabled: boolean;
             /** @description Left out, it stays as it was: 80 to begin with. */
             overPercent?: number;
+        };
+        UpdateWindow: {
+            /** @description The weekly window, by the wall clock of its time zone: it may run past midnight. Null: the servers take a new agent at once. */
+            window: {
+                /**
+                 * @example sunday
+                 * @enum {string}
+                 */
+                day: "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday";
+                /**
+                 * @description The hour it opens, 0 to 23, on the clock of timeZone.
+                 * @example 2
+                 */
+                hour: number;
+                /**
+                 * @description An IANA time zone.
+                 * @example Europe/Berlin
+                 */
+                timeZone: string;
+                /**
+                 * @description How long it stays open, 1 to 12 hours.
+                 * @example 4
+                 */
+                hours: number;
+            } | null;
+            /** @description When the window next opens, after now. Null with no window. */
+            nextStart: string | null;
+        };
+        SetUpdateWindow: {
+            /** @description The window, or null to have the servers take a new agent at once. */
+            window: {
+                /**
+                 * @example sunday
+                 * @enum {string}
+                 */
+                day: "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday";
+                /**
+                 * @description The hour it opens, 0 to 23, on the clock of timeZone.
+                 * @example 2
+                 */
+                hour: number;
+                /**
+                 * @description An IANA time zone.
+                 * @example Europe/Berlin
+                 */
+                timeZone: string;
+                /**
+                 * @description Left out: 4.
+                 * @example 4
+                 */
+                hours?: number;
+            } | null;
         };
         ServerReadings: {
             since: string;
@@ -10303,6 +10437,133 @@ export interface components {
              */
             address: string | null;
             joinedAt: string;
+        };
+        GuildPlan: {
+            /** @description Whether a create of it would be made, and each template attached: true when problems is empty. */
+            ok: boolean;
+            /** @description Every problem found, not only the first, in the order a create checks them. */
+            problems: {
+                /**
+                 * @description What it is about: name, brief, roles, roles[2].postsTo, form[0], templates[1].roles.
+                 * @example roles[1].postsTo
+                 */
+                field: string;
+                /**
+                 * @description The code a create or an attach would answer with: invalid_guild_name, guild_name_taken, guild_limit, invalid_brief, invalid_roles, invalid_form; template_not_found, unknown_role or invalid_request for a template.
+                 * @example invalid_roles
+                 */
+                code: string;
+                message: string;
+            }[];
+            /** @description The guild as a create would make it, with the defaults filled in. */
+            guild: {
+                name: string;
+                brief: string;
+                /** @description Its roles as they would be made: onDelete filled in, and claimMinutes, postsPerMinute and postsTo null where they keep the default. A role whose name has a problem is left out. */
+                roles: {
+                    /**
+                     * @description Freeform, 1 to 40 characters: what the role is called in this guild. Unique in it, ignoring case.
+                     * @example blog manager
+                     */
+                    name: string;
+                    /**
+                     * @description How many identities may hold it at once, 1 to 1000; null for any number.
+                     * @example 1
+                     */
+                    seats: number | null;
+                    /**
+                     * @description What becomes of an identity of this role when the sandbox holding it is deleted. keep: it stays, vacant, until you hand it to another sandbox. release: it goes, and its seat is free.
+                     * @enum {string}
+                     */
+                    onDelete: "keep" | "release";
+                    /** @description How long a holder keeps a request to this role it took, 5 to 1440 minutes; null for the default, 30. */
+                    claimMinutes: number | null;
+                    /** @description How many messages a holder posts a minute, 1 to 60; null for the default, 6. */
+                    postsPerMinute: number | null;
+                    /** @description The roles a holder may post to, by to or toRole; null for everyone. A post to everyone, or to another role, is refused 403 post_not_allowed. An answer goes to its asker whatever this says. */
+                    postsTo: string[] | null;
+                }[];
+                form: components["schemas"]["GuildFormField"][];
+                /** @description The templates found, each with the roles its sandboxes would take. */
+                templates: {
+                    templateId: string;
+                    templateName: string;
+                    /** @description The roles its sandboxes would take, in the guild's spelling; null for any. */
+                    roles: string[] | null;
+                }[];
+            };
+        };
+        PlanGuild: {
+            /**
+             * @description Lower-case letters, digits and hyphens, 1 to 63, starting and ending with a letter or digit. Unique in your organization, and never changed.
+             * @example marketing
+             */
+            name: string;
+            /** @description Up to 8000 characters. Left out of a create, empty; of a change, as it was. */
+            brief?: string;
+            /** @description 1 to 50 roles. */
+            roles: {
+                /**
+                 * @description Freeform, 1 to 40 characters: what the role is called in this guild. Unique in it, ignoring case.
+                 * @example blog manager
+                 */
+                name: string;
+                /**
+                 * @description How many identities may hold it at once, 1 to 1000; null or left out for any number.
+                 * @example 1
+                 */
+                seats?: number | null;
+                /**
+                 * @description keep or release. Left out, keep for a role of one seat and release for any other.
+                 * @enum {string}
+                 */
+                onDelete?: "keep" | "release";
+                /** @description How long a holder keeps a request to this role it took, 5 to 1440 minutes; null for the default, 30. */
+                claimMinutes?: number | null;
+                /** @description How many messages a holder posts a minute, 1 to 60; null for the default, 6. */
+                postsPerMinute?: number | null;
+                /** @description The roles a holder may post to, by to or toRole; null for everyone. A post to everyone, or to another role, is refused 403 post_not_allowed. An answer goes to its asker whatever this says. */
+                postsTo?: string[] | null;
+                /** @description Ignored: a role's address follows its name. */
+                address?: string | null;
+            }[];
+            /** @description Up to 20 fields beside name and role. Left out, none. */
+            form?: {
+                /**
+                 * @description What the answer is kept under: lower-case letters, digits and underscores, up to 40, starting with a letter. Not name or role, which every guild asks.
+                 * @example model
+                 */
+                key: string;
+                /**
+                 * @description What the agent is asked, 1 to 200 characters.
+                 * @example Which model are you?
+                 */
+                label: string;
+                /**
+                 * @description text: any answer. choice: one of choices.
+                 * @enum {string}
+                 */
+                kind: "text" | "choice";
+                /** @description For a choice, its 1 to 20 answers; empty for text. */
+                choices?: string[];
+                /** @description Left out, false. */
+                required?: boolean;
+            }[];
+            /** @description The templates whose sandboxes would join it, each checked to be your organization's, with roles that are the guild's. A create takes none: attach each after it (PUT /v1/guilds/{name}/templates/{templateId}). */
+            templates?: {
+                /**
+                 * @description The template's ID. Not with templateName.
+                 * @example tpl_0123456789abcdef
+                 */
+                templateId?: string;
+                /**
+                 * @description The template's name. Not with templateId.
+                 * @example reviewers
+                 */
+                templateName?: string;
+                /** @description The roles its sandboxes would take; null or left out for any role. */
+                roles?: string[] | null;
+            }[];
         };
         NewGuild: {
             /**
@@ -11509,10 +11770,10 @@ export interface operations {
                     /** @description Seconds the sandbox runs after each start before it is stopped, from 60 to maxTtlSeconds of GET /v1/policy. Null sets the deployment's default, which the response gives as the number. Omitted leaves the current value. Changed while it runs, its stop becomes its last start plus this, replacing a stop moved with PUT /v1/sandboxes/{id}/auto-stop. */
                     ttlSeconds?: number | null;
                     /**
-                     * @description What its time limit does when it runs out: delete, stop and keep its disk, or pause, keeping its memory too (409 memory_needs_top_up before the account's first top-up). stop_with_memory is pause's earlier name, taken as pause. Omitted leaves it as it is.
+                     * @description What its time limit does when it runs out: delete, stop and keep its disk, or pause, keeping its memory too (409 memory_needs_top_up before the account's first top-up). Omitted leaves it as it is.
                      * @enum {string}
                      */
-                    onTimeout?: "delete" | "stop" | "pause" | "stop_with_memory";
+                    onTimeout?: "delete" | "stop" | "pause";
                     /** @description On a spot sandbox: its onReclaim or warnAt, changed; null makes it a standard sandbox, metered at the list price from that moment, which sends sandbox.upgraded. Made standard while it runs, it needs what a standard start needs: room under the plan's running count (429 running_limit_reached), and credit or a card (402). A standard sandbox is never made spot (409 not_spot). Omitted leaves it as it is. */
                     spot?: {
                         /**
@@ -11620,7 +11881,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The sandbox, running. Processes from before the stop are not restored, unless it was stopped with keepMemory. */
+            /** @description The sandbox, running. Processes from before the stop are not restored, unless it was paused. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -11742,7 +12003,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description invalid_state: the sandbox is not stopped, is being started, was stopped with keepMemory, or is on a server its account joined, where sandboxes are not archived. sandbox_migrating: not returned now, since sandboxes are no longer moved between servers. sandbox_has_snapshots: the sandbox has snapshots kept on its server beside its disk, which keep it there. One whose snapshots are all kept elsewhere, as after agental moved it off a server, is archived as one with none. */
+            /** @description invalid_state: the sandbox is not stopped, is being started, is paused, or is on a server its account joined, where sandboxes are not archived. sandbox_migrating: not returned now, since sandboxes are no longer moved between servers. sandbox_has_snapshots: the sandbox has snapshots kept on its server beside its disk, which keep it there. One whose snapshots are all kept elsewhere, as after agental moved it off a server, is archived as one with none. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -11774,14 +12035,11 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": {
-                    /** @description Keep its memory as well as its disk, so that a start puts back every process as it was: shells, servers, a browser and what is in /dev/shm. Writing the memory takes about a second for every 2 to 3 GiB the sandbox has, and the sandbox runs and is metered as running until it is written. Stopped so, it is free for 14 days like any stop, then its memory counts in what it stores. Refused with 409 memory_needs_top_up until the account's first top-up. GET /v1/policy says whether it is offered as keepMemory. */
-                    keepMemory?: boolean;
-                };
+                "application/json": Record<string, never>;
             };
         };
         responses: {
-            /** @description The sandbox, stopped. Its disk is kept. Its processes are gone, unless keepMemory was sent and memoryKept is true. */
+            /** @description The sandbox, stopped. Its disk is kept and its processes are gone; a paused one is returned as it is, with memoryKept true. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -11790,7 +12048,7 @@ export interface operations {
                     "application/json": components["schemas"]["Sandbox"];
                 };
             };
-            /** @description keepMemory was sent, and the memory was still being written after 60 seconds, as for a large sandbox full of memory. The stop goes on: the response shows the sandbox as it is, running and metered as running, until it is stopped. Read it until its status is stopped, and GET /v1/operations/{id} with the Operation-Id header, which says whether the stop failed and the sandbox goes on running. A plain stop sent while a memory is being written is answered so too. Sending the stop again meanwhile waits for the same one. */
+            /** @description The stop came while a pause was still writing the sandbox's memory. That pause goes on: the response shows the sandbox as it is, running and metered as running, until it is paused. Read it until its status is paused, and GET /v1/operations/{id} with the Operation-Id header, which says whether the pause failed and the sandbox goes on running. Sending the stop again meanwhile waits for the same one. */
             202: {
                 headers: {
                     [name: string]: unknown;
@@ -11817,7 +12075,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description invalid_state: the sandbox is neither running nor stopped, or keepMemory was sent and its memory cannot be kept, and it is left running; the message says why. resize_pending: keepMemory was sent, and a larger size waits for its next start, which cannot take the memory back. memory_retiring: keepMemory was sent, and the sandbox runs on a version of the server software being retired: restart it instead. */
+            /** @description invalid_state: the sandbox is neither running nor stopped, and it is left as it is; the message says why. stopped_sandboxes_limit: before the account's first top-up, the stop would leave it more than 5 stopped sandboxes. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -11828,15 +12086,6 @@ export interface operations {
             };
             /** @description host_error: the server could not stop it. */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description driver_operation_unavailable: keepMemory was sent, and sandboxes are not stopped with their memory kept here: GET /v1/policy says so as keepMemory. */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -12612,7 +12861,7 @@ export interface operations {
                 "application/json": {
                     /** @description The new sandbox's name: lowercase letters, digits and hyphens, 1 to 63 characters, not starting or ending with a hyphen. Unique among your sandboxes. */
                     name: string;
-                    /** @description true: the fork goes on from where the source was, with every process that ran in it running on and what they held in memory, instead of starting from a copy of its disk. It has its own address, machine id, SSH host key and random seed, and its processes still hold the source's environment, its token among them, until they end. A running source is paused while its memory is written, about a second for every 2 to 3 GiB; a source stopped with keepMemory gives the memory it kept and stays as it was. Only on sandboxes whose host offers it (501 driver_operation_unavailable elsewhere); a stopped source that kept no memory is 409 invalid_state. */
+                    /** @description true: the fork goes on from where the source was, with every process that ran in it running on and what they held in memory, instead of starting from a copy of its disk. It has its own address, machine id, SSH host key and random seed, and its processes still hold the source's environment, its token among them, until they end. A running source is paused while its memory is written, about a second for every 2 to 3 GiB; a paused source gives the memory it kept and stays as it was. Only on sandboxes whose host offers it (501 driver_operation_unavailable elsewhere); a stopped source that kept no memory is 409 invalid_state. */
                     memory?: boolean;
                 };
             };
@@ -13994,8 +14243,13 @@ export interface operations {
                      * @example Preview
                      */
                     title: string;
-                    /** @description true gives the port a public HTTPS address, url, that anyone with it can open without a token. false keeps it reachable only through proxyPath, with your API key. */
+                    /** @description true gives the port a public HTTPS address, url. false keeps it reachable only through proxyPath, with your API key. */
                     public: boolean;
+                    /**
+                     * @description With public true, who may open the address: anyone with it (the default), or organization: only your organization's people, signed in to agental, and keys with site.open in X-Agental-Key. Every address of a port is private once one is.
+                     * @enum {string}
+                     */
+                    access?: "anyone" | "organization";
                 };
             };
         };
@@ -14007,6 +14261,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HostRoute"];
+                };
+            };
+            /** @description port_not_private: the desktop's and the browser's ports cannot be private sites. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description Missing or invalid API key. */
@@ -14027,8 +14290,17 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description route_limit_reached: the sandbox has as many ports registered as it may; hide one first. invalid_state: the sandbox is being created, or is in error. */
+            /** @description route_limit_reached: the sandbox has as many ports registered as it may; hide one first. invalid_state: the sandbox is being created, or is in error. port_private: the port has a private address, so a public one cannot be added. private_sites_off: private sites are not available on this deployment. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description private_sites_unavailable: agental could not confirm that its CDN caches no site's files; try again in a few minutes. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -14200,6 +14472,80 @@ export interface operations {
             };
             /** @description Not found. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setHostRouteAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    access: "anyone" | "organization";
+                };
+            };
+        };
+        responses: {
+            /** @description The site, as it is now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostRoute"];
+                };
+            };
+            /** @description port_not_private: the desktop's and the browser's ports cannot be private sites. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description private_sites_off: private sites are not available on this deployment. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description private_sites_unavailable: agental could not confirm that its CDN caches no site's files; try again in a few minutes. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -21586,8 +21932,13 @@ export interface operations {
                      * @example GITHUB_TOKEN
                      */
                     name: string;
-                    /** @description The app to sign in through. */
-                    app: string;
+                    /** @description The app of yours to sign in through. Give app or service. */
+                    app?: string;
+                    /**
+                     * @description A service agental's servers list, signed in to through agental's own app, so you register nothing: github. Give app or service. The browser comes back to agental's page, so returnUrl is not taken with it.
+                     * @example github
+                     */
+                    service?: string;
                     /**
                      * @description What to ask the service for, in its own words.
                      * @default []
@@ -21619,7 +21970,7 @@ export interface operations {
                     "application/json": components["schemas"]["Connection"];
                 };
             };
-            /** @description invalid_request: the name, a scope or the user is not one, or the name is a coding agent's. return_url_not_listed: the app does not list that returnUrl. */
+            /** @description invalid_request: the name, a scope or the user is not one, the name is a coding agent's, neither or both of app and service were given, or service is not one agental's servers list. return_url_not_listed: the app does not list that returnUrl, or it was given with service. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -21655,7 +22006,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description secret_exists: the account keeps a secret of that name of its own. app_differs: the connection of that name signs in through another app. app_refused: the server could not take the app (sealed for another name, purpose or host, or with no secret). name_taken: the name cannot be used for this user. */
+            /** @description service_not_offered: agental does not offer its own app for that service yet. secret_exists: the account keeps a secret of that name of its own. app_differs: the connection of that name signs in through another app. app_refused: the server could not take the app (sealed for another name, purpose or host, or with no secret). name_taken: the name cannot be used for this user. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -28120,6 +28471,104 @@ export interface operations {
             };
         };
     };
+    getUpdateWindow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The window. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateWindow"];
+                };
+            };
+            /** @description invalid_request. code_required, invalid_code or code_used: two-factor sign-in is on, and this needs a code. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description role_required: only an owner or an admin of the organization does this. enterprise_required: the organization has no Enterprise contract in its pilot or active. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setUpdateWindow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetUpdateWindow"];
+            };
+        };
+        responses: {
+            /** @description The window as it is now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateWindow"];
+                };
+            };
+            /** @description invalid_request. code_required, invalid_code or code_used: two-factor sign-in is on, and this needs a code. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description role_required: only an owner or an admin of the organization does this. enterprise_required: the organization has no Enterprise contract in its pilot or active. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     getServer: {
         parameters: {
             query?: never;
@@ -31474,6 +31923,48 @@ export interface operations {
             };
             /** @description Missing or invalid API key. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    planGuild: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanGuild"];
+            };
+        };
+        responses: {
+            /** @description The guild as it would be made, and its problems; ok when there are none. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuildPlan"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description key_limited: the key is held to some sandboxes or templates, and cannot make guilds. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
