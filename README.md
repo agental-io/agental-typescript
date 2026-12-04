@@ -386,6 +386,24 @@ Setting it again replaces its value everywhere it is used. A value is at least 8
 
 `template.secrets.set(name, value, { hosts })`, which sent the value as it is, is refused with `ApiError` `value_not_sealed`, and nothing is changed: use `agental.secrets`.
 
+## Connections
+
+A connection is an account at another service, as GitHub, that your sandboxes act in without ever holding its token. A person approves it on the service's own page; agental keeps the token sealed, renews it, and the proxy puts it in only on requests to the service's hosts.
+
+```ts
+const begun = await agental.connections.connect({ name: "GITHUB_TOKEN", service: "github", scopes: ["repo"] });
+console.log(begun.signIn?.url); // open it in the browser where the person approves it: it works once, for 30 minutes
+const connected = await agental.connections.waitUntilConnected(begun.id);
+if (connected.state !== "signed_in") throw new Error(connected.why ?? "not connected");
+
+// $GITHUB_TOKEN is a stand-in in the sandbox; requests to GitHub carry the token.
+const sandbox = await agental.sandboxes.create({ connections: ["GITHUB_TOKEN"] });
+```
+
+- **Your users'**: `connect({ name, app, user: "user_123", returnUrl })` makes a connection that is that user's alone; send them its link, and once the service sends their browser back it goes on to `returnUrl` with `connection` and `connected` added (anyone can type those, so check with `connections.get(id)`). `sandboxes.create({ user: "user_123", userConnections: ["GITHUB_TOKEN"] })` makes a sandbox for that user, which only their connections reach. `connections.list({ user })` lists theirs, and `connections.removeUser(user)` deletes them all.
+- **Your own OAuth app**, for a service agental does not list: register it at the service with `(await connections.apps.list()).returnUrl` as its redirect address, then keep it with `connections.apps.put("MY_APP", { clientId, clientSecret, service: { authorizeUrl, tokenUrl, hosts, clientAuth }, returnUrls })`, its addresses plain https to a named host. A service agental lists (as GitHub: use `service: "github"`) or signs subscriptions in to cannot be an app of yours: a sign-in through it is refused with `409 app_refused`. The id, secret and service are sealed here, for agental's servers alone and for the token host alone: the plain secret is never sent. `apps.remove(name)` deletes one no connection uses.
+- `connections.remove(id)` deletes a connection here, and takes it off every template and sandbox that used it; end it at the service too. A `signIn.url` is answered only by `connect()`, never when a connection is asked after. These take a key that reaches the whole account.
+
 ## Decide what it may reach
 
 A sandbox reaches the internet unless its template says otherwise. The rule lives on the template, and every sandbox on it is held to it, enforced outside the sandbox, so nothing running in it can change it, root included. A sandbox can add addresses of its own on top:

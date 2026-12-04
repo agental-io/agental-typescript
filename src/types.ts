@@ -153,7 +153,7 @@ export type RefusedJobCall = operations["listRefusedJobCalls"]["responses"][200]
 /** Running time and list cost by job over a window: GET /v1/usage/jobs. */
 export type JobUsage = Schemas["JobUsage"];
 export type Snapshot = Schemas["Snapshot"];
-/** Where a snapshot is kept: server_and_storage, storage, server or your_server. copiedAt says since when its copy is whole. */
+/** Where a snapshot is kept: server_and_storage, storage, server, your_server or your_archive. copiedAt says since when its copy is whole. */
 export type SnapshotKept = Snapshot["kept"];
 /** A port of a sandbox, and the address it is reached at. */
 export type HostRoute = Schemas["HostRoute"];
@@ -261,6 +261,10 @@ export type AccountExport = Schemas["AccountExport"];
 export type TelemetryTest = Schemas["TelemetryTest"];
 /** A Claude Managed Agents self-hosted environment connected to your account: its sessions' tool calls run in your sandboxes. Its key and signing secret are never shown. */
 export type ClaudeConnection = Schemas["ClaudeConnection"];
+/** A connection to an account at another service (docs/connections.md): never its token, which agental's API cannot read. */
+export type Connection = Schemas["Connection"];
+/** An OAuth app of yours a connection signs in through: never what it holds, which agental's API cannot read. */
+export type ConnectionApp = Schemas["ConnectionApp"];
 /** A session of a connected environment that has run here: its sandbox, whether it runs or sleeps, and why its last turn was not served. */
 export type ClaudeSession = Schemas["ClaudeSession"];
 /** A repository's runs-on pool: how many sandboxes of each size it keeps, the template they are made on, and the ones it has. */

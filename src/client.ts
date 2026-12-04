@@ -3,6 +3,7 @@ import { AccountSecrets } from "./secrets.js";
 import { OrgSshKeys } from "./org-ssh-keys.js";
 import { Subscriptions } from "./subscriptions.js";
 import { Tailscale } from "./tailscale.js";
+import { Connections } from "./connections.js";
 import { Guilds } from "./guilds.js";
 import { Images } from "./images.js";
 import { CREATE_TIMEOUT_MS, Email, iso, made, makeSandbox, Sandbox, type CreateOptions } from "./sandbox.js";
@@ -540,6 +541,9 @@ class Sandboxes {
       ...(options.egress ? { egress: options.egress } : {}),
       ...(options.tailnet !== undefined ? { tailnet: options.tailnet } : {}),
       ...(options.guilds !== undefined ? { guilds: options.guilds } : {}),
+      ...(options.connections !== undefined ? { connections: options.connections } : {}),
+      ...(options.user !== undefined ? { user: options.user } : {}),
+      ...(options.userConnections !== undefined ? { userConnections: options.userConnections } : {}),
       ...(options.sshKeys !== undefined ? { sshKeys: options.sshKeys } : {}),
       ...(options.tags !== undefined ? { tags: options.tags } : {}),
       ...(options.metadata !== undefined ? { metadata: options.metadata } : {}),
@@ -944,6 +948,8 @@ export class Agental {
   readonly guilds: Guilds;
   /** The account's AI subscriptions (Claude, ChatGPT, Copilot, Grok Build), signed in on agental's servers and kept sealed: templates and sandboxes pick them per agent. */
   readonly subscriptions: Subscriptions;
+  /** The account's connections to accounts at other services (GitHub, or through OAuth apps of yours), and your users': sandboxes act in them without ever holding the token. */
+  readonly connections: Connections;
   /** The organizations the key's person is in, and the members and invites of a team. */
   readonly organizations: Organizations;
   /** Actions on many sandboxes at once: a preview fixes the set, a bulk action acts on exactly it. */
@@ -968,6 +974,7 @@ export class Agental {
     this.secrets = new AccountSecrets(this.http);
     this.sshKeys = new OrgSshKeys(this.http);
     this.subscriptions = new Subscriptions(this.http);
+    this.connections = new Connections(this.http);
     this.tailscale = new Tailscale(this.http);
     this.guilds = new Guilds(this.http);
     this.organizations = new Organizations(this.http);

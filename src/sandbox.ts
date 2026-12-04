@@ -172,6 +172,26 @@ export interface CreateOptions extends BurstOptions {
    */
   guilds?: Array<{ guild: string; roles?: string[] | null }>;
   /**
+   * The account's connections it uses beside its template's, by name (agental.connections.list()):
+   * its commands find each under its name holding a stand-in, and the token goes only to its
+   * service. One not connected now throws ApiError connection_missing, naming it. It takes a key
+   * with secret.write that reaches the whole account.
+   */
+  connections?: string[];
+  /**
+   * Your own id for the user it is made for: it is theirs for its whole life, and only their
+   * connections reach it, those userConnections names. It takes a key with secret.write that
+   * reaches the whole account.
+   */
+  user?: string;
+  /**
+   * Which of user's connections it uses, by name (agental.connections.list({ user })). Where its
+   * template or connections names one of the same name, the user's is the one it gets. One the
+   * user has not connected throws ApiError connection_missing, naming it, so you can send them to
+   * connect first.
+   */
+  userConnections?: string[];
+  /**
    * OpenSSH public key lines let in as root as it is made, on top of the keys its template
    * lets in. It turns nothing on: SSH is on as it is made only where its template says so,
    * and otherwise ssh.on() turns it on. Only where policy() says ssh.

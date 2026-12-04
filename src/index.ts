@@ -8,6 +8,7 @@ export { AccountSecrets, type AccountSecret } from "./secrets.js";
 export { EVERY_TEMPLATE, OrgSshKeys, type OrgSshKey, type OrgSshKeyChange } from "./org-ssh-keys.js";
 export { Subscriptions, type AgentChoice, type AgentUse, type Subscription, type SubscriptionAgent } from "./subscriptions.js";
 export { Tailscale } from "./tailscale.js";
+export { ConnectionAppsApi, Connections, type ConnectionAppInput, type ConnectionApps, type ConnectOptions } from "./connections.js";
 export { Guilds } from "./guilds.js";
 export { ImageBuild, Images, type ImageBuildOptions } from "./images.js";
 export { ROOT_PUBLIC_KEYS, SEALED_PURPOSES, SEALED_SUITE, SealingError, seal, verifySealingKey } from "./sealed.js";
@@ -161,6 +162,8 @@ export type {
   AccountExport,
   TelemetryTest,
   ClaudeConnection,
+  Connection,
+  ConnectionApp,
   ClaudeSession,
   RunsOnRepository,
   RunsOnRepositories,

@@ -40,7 +40,10 @@ import {
   Tailscale,
   Subscriptions,
   Template,
+  Connections,
+  type Connection,
 } from "../src/index.js";
+import { connectionAppValue } from "../src/connections.js";
 import { VERSION } from "../src/version.js";
 
 interface Sent {
@@ -3310,6 +3313,159 @@ test("Tailscale: a value that is not a client's secret, or a key not signed by a
   await assert.rejects(tailscaleOf(agental).connect("kTest1CNTRL", "tskey-client-kOther1CNTRL-averysecretvalue"), /not Tailscale OAuth client kTest1CNTRL's secret/);
   await assert.rejects(agental.tailscale.connect("kTest1CNTRL", "tskey-client-kTest1CNTRL-averysecretvalue"), (error) => error instanceof AgentalError && /not signed/.test(String(error)));
   assert.ok(sent.every((request) => request.method === "GET"));
+});
+
+function connection(changes: Partial<Connection> = {}): Connection {
+  return {
+    id: "conn_0123456789abcdef01234567",
+    name: "GITHUB_TOKEN",
+    user: null,
+    app: "agental:github",
+    service: "github",
+    state: "signing_in",
+    signIn: { url: "https://api.test/v1/connections/begin?t=one-time", expiresAt: "2026-12-04T12:30:00.000Z" },
+    scopes: ["repo"],
+    granted: [],
+    hosts: ["api.github.com", "github.com"],
+    expiresAt: null,
+    renewAfter: null,
+    why: null,
+    signedInAt: null,
+    createdAt: "2026-12-04T12:00:00.000Z",
+    ...changes,
+  };
+}
+
+/** The connections of a scripted client, trusting the vectors' root key. */
+function connectionsOf(agental: Agental): Connections {
+  return new Connections((agental as unknown as { http: ConstructorParameters<typeof Connections>[0] }).http, [sealedVectors.root.publicKey]);
+}
+
+test("connections: a sign-in is begun through agental's app or one of yours, its link answered once, and asked after until it is signed in", async () => {
+  const { agental, sent } = scripted(
+    json(201, connection()),
+    json(201, connection({ id: "conn_1", user: "user_123", app: "MY_APP", service: null })),
+    json(200, connection({ signIn: { url: null, expiresAt: "" } })),
+    json(200, connection({ state: "signed_in", signIn: null, signedInAt: "2026-12-04T12:01:00.000Z" })),
+    json(200, { connections: [connection({ state: "signed_in" })] }),
+    json(200, { connections: [] }),
+  );
+  const begun = await agental.connections.connect({ name: "GITHUB_TOKEN", service: "github", scopes: ["repo"] });
+  assert.equal(begun.signIn?.url, "https://api.test/v1/connections/begin?t=one-time");
+  assert.deepEqual([sent[0]?.method, sent[0]?.path, sent[0]?.body], ["POST", "/v1/connections", { name: "GITHUB_TOKEN", service: "github", scopes: ["repo"] }]);
+
+  await agental.connections.connect({ name: "GITHUB_TOKEN", app: "MY_APP", user: "user_123", returnUrl: "https://app.example.com/connected" });
+  assert.deepEqual(sent[1]?.body, { name: "GITHUB_TOKEN", app: "MY_APP", user: "user_123", returnUrl: "https://app.example.com/connected" });
+
+  const done = await agental.connections.waitUntilConnected(begun.id, { intervalMs: 0 });
+  assert.equal(done.state, "signed_in");
+  assert.deepEqual([sent[2]?.path, sent[3]?.path], ["/v1/connections/conn_0123456789abcdef01234567", "/v1/connections/conn_0123456789abcdef01234567"]);
+
+  assert.equal((await agental.connections.list())[0]?.state, "signed_in");
+  assert.equal(sent[4]?.path, "/v1/connections");
+  assert.deepEqual(await agental.connections.list({ user: "user+123" }), []);
+  // Percent-encoded: a bare + in a query is a space.
+  assert.equal(sent[5]?.path, "/v1/connections?user=user%2B123");
+});
+
+test("connections: waitUntilConnected answers the connection as it is once its time is up", async () => {
+  const { agental, sent } = scripted(json(200, connection()));
+  assert.equal((await agental.connections.waitUntilConnected("conn_0123456789abcdef01234567", { timeoutMs: 0 })).state, "signing_in");
+  assert.equal(sent.length, 1);
+});
+
+test("connections: one is removed by id, and all of one user's by their id", async () => {
+  const { agental, sent } = scripted(new Response(null, { status: 204 }), json(200, { removed: 3 }));
+  await agental.connections.remove("conn_0123456789abcdef01234567");
+  assert.deepEqual([sent[0]?.method, sent[0]?.path], ["DELETE", "/v1/connections/conn_0123456789abcdef01234567"]);
+  assert.equal(await agental.connections.removeUser("user_123"), 3);
+  assert.deepEqual([sent[1]?.method, sent[1]?.path], ["DELETE", "/v1/connections?user=user_123"]);
+});
+
+test("connections: an app's id, secret and service are sealed here for connection-app to its token host, and its secret is never sent in the clear", async () => {
+  const key = sealedVectors.keys.key!;
+  const kept = { name: "MY_APP", usedBy: [], endUsers: 0, returnUrls: ["https://app.example.com/connected"], createdAt: "", updatedAt: "" };
+  const { agental, sent } = scripted(
+    json(200, { keys: [key, { ...key, kid: "sk_theirs", owner: "organization" }] }),
+    json(200, { activeOrganizationId: "org_1" }),
+    json(200, kept),
+    json(200, { apps: [kept], returnUrl: "https://api.test/v1/connections/return" }),
+    new Response(null, { status: 204 }),
+  );
+  const app = {
+    clientId: "Iv1.0123456789",
+    clientSecret: "averysecretclientsecret",
+    service: { authorizeUrl: "https://auth.example.com/authorize", tokenUrl: "https://Auth.Example.com/token", hosts: ["API.example.com", "api.example.com"], clientAuth: "basic" as const },
+    returnUrls: ["https://app.example.com/connected"],
+  };
+  assert.deepEqual(await connectionsOf(agental).apps.put("MY_APP", app), kept);
+  const put = sent[2]!;
+  assert.deepEqual([put.method, put.path], ["PUT", "/v1/connections/apps/MY_APP"]);
+  const body = put.body as { sealed: { kid: string; v: number }; returnUrls: string[] };
+  // One envelope, to agental's key alone, never the organization's own.
+  assert.deepEqual([body.sealed.kid, body.sealed.v, body.returnUrls], [key.kid, 1, ["https://app.example.com/connected"]]);
+  assert.ok(!JSON.stringify(sent).includes("averysecretclientsecret"));
+
+  // What the box opens: the app as connect.go's connectApp reads it, sealed for the token host alone.
+  const { value, tokenHost } = connectionAppValue(app);
+  assert.equal(tokenHost, "auth.example.com");
+  assert.deepEqual(JSON.parse(value), {
+    clientId: "Iv1.0123456789",
+    clientSecret: "averysecretclientsecret",
+    // The host in lower case, as the box takes an address.
+    service: { authorizeUrl: "https://auth.example.com/authorize", tokenUrl: "https://auth.example.com/token", hosts: ["api.example.com"], clientAuth: "basic" },
+  });
+
+  assert.equal((await agental.connections.apps.list()).returnUrl, "https://api.test/v1/connections/return");
+  await agental.connections.apps.remove("MY_APP");
+  assert.deepEqual([sent[4]?.method, sent[4]?.path], ["DELETE", "/v1/connections/apps/MY_APP"]);
+});
+
+test("connections: an app the box would refuse, or a key not signed by a known root, sends nothing", async () => {
+  const key = sealedVectors.keys.key!;
+  const service = { authorizeUrl: "https://auth.example.com/authorize", tokenUrl: "https://auth.example.com/token", hosts: ["api.example.com"] };
+  const { agental, sent } = scripted(json(200, { keys: [key] }), json(200, { activeOrganizationId: "org_1" }));
+  const apps = connectionsOf(agental).apps;
+  await assert.rejects(apps.put("MY_APP", { clientId: "has space", clientSecret: "averysecretclientsecret", service }), /client id/);
+  await assert.rejects(apps.put("MY_APP", { clientId: "id", clientSecret: "short", service }), /client secret is 8 to 4096 bytes/);
+  const secret = "averysecretclientsecret";
+  for (const tokenUrl of [
+    "http://auth.example.com/token",
+    "https://auth.example.com/token?x=1",
+    "https://auth.example.com/token?",
+    "https://auth.example.com/token#",
+    "https://user@auth.example.com/token",
+    "https://auth.example.com:8443/token",
+    "https://192.0.2.1/token",
+    "https://localhost/token",
+    "https://auth.example.com/a/../token",
+    "https://auth.example.com//token",
+    "https://auth.example.com/t%6Fken",
+    "https://auth.example.com\t/token",
+    " https://auth.example.com/token",
+    "https://\u212Aey.example.com/token",
+  ]) {
+    await assert.rejects(apps.put("MY_APP", { clientId: "id", clientSecret: secret, service: { ...service, tokenUrl } }), /tokenUrl is https to a named host/, tokenUrl);
+  }
+  assert.equal(JSON.parse(connectionAppValue({ clientId: "id", clientSecret: secret, service: { ...service, tokenUrl: "https://auth.example.com:443/token" } }).value).service.tokenUrl, "https://auth.example.com/token");
+  await assert.rejects(apps.put("MY_APP", { clientId: "id", clientSecret: secret, service: { ...service, authorizeUrl: "https://[bad/authorize" } }), /authorizeUrl is not an address/);
+  await assert.rejects(apps.put("MY_APP", { clientId: "id", clientSecret: secret, service: { ...service, hosts: [] } }), /1 to 16 hosts/);
+  await assert.rejects(apps.put("MY_APP", { clientId: "id", clientSecret: secret, service: { ...service, hosts: ["localhost"] } }), /1 to 16 hosts/);
+  await assert.rejects(apps.put("MY_APP", { clientId: "id", clientSecret: secret, service: { ...service, hosts: ["\u212Aey.example.com"] } }), /1 to 16 hosts/);
+  await assert.rejects(apps.put("MY_APP", { clientId: "id", clientSecret: secret, service: { ...service, authorizeParams: { state: "mine" } } }), /authorizeParams/);
+  await assert.rejects(apps.put("MY_APP", { clientId: "id", clientSecret: secret, service: { ...service, clientAuth: "header" as never } }), /clientAuth/);
+  // Bytes, as the box counts them: four characters, nine bytes.
+  assert.doesNotThrow(() => connectionAppValue({ clientId: "id", clientSecret: "ééé€", service }));
+  await assert.rejects(apps.put("MY_APP", { clientId: "id", clientSecret: "éé", service }), /8 to 4096 bytes/);
+  assert.equal(sent.length, 0);
+  await assert.rejects(agental.connections.apps.put("MY_APP", { clientId: "id", clientSecret: "averysecretclientsecret", service }), (error) => error instanceof AgentalError && /not signed/.test(String(error)));
+  assert.ok(sent.every((request) => request.method === "GET"));
+});
+
+test("a create names the account's connections it uses, and the user it is made for with theirs", async () => {
+  const { agental, sent } = scripted(json(201, sandbox()));
+  await agental.sandboxes.create({ name: "agent-1", connections: ["GITHUB_TOKEN"], user: "user_123", userConnections: ["GOOGLE_TOKEN"] });
+  assert.deepEqual(sent[0]?.body, { name: "agent-1", connections: ["GITHUB_TOKEN"], user: "user_123", userConnections: ["GOOGLE_TOKEN"] });
 });
 
 test("a subscription's sign-in is begun and asked after; Claude's pasted code is sealed here for sign-in-code alone; a template and a sandbox pick each agent", async () => {

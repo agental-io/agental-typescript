@@ -46,7 +46,8 @@ export interface paths {
         /** @description Returns the fixed sandbox sizes with their vCPUs, memory and disk, the regions sandboxes can be created in, the default region, how many of your sandboxes are creating, running or stopped, and whether sandboxes run in their own virtual machines. */
         get: operations["listSizes"];
         put?: never;
-        post?: never;
+        /** @description Makes a custom size: a name and its vCPUs, memory and disk, used as `size` wherever a size is asked. On an Enterprise contract, by an owner or an admin. A size never changes. */
+        post: operations["createSize"];
         delete?: never;
         options?: never;
         head?: never;
@@ -201,7 +202,7 @@ export interface paths {
         get: operations["getSandbox"];
         put?: never;
         post?: never;
-        /** @description Deletes a sandbox and its disk, running or stopped. It cannot be undone. Send the header X-Agental-Confirm-Delete with the sandbox's ID, or nothing is deleted. Its snapshots are kept until you delete them. A sandbox that jobs run in is deleted only with pauseJobs=true, which pauses them. */
+        /** @description Deletes a sandbox and its disk, running or stopped. It cannot be undone. Send the header X-Agental-Confirm-Delete with the sandbox's ID, or nothing is deleted. Its snapshots are kept until you delete them, but for those inside its archive in your organization's own bucket (kept your_archive), which are deleted with it. A sandbox that jobs run in is deleted only with pauseJobs=true, which pauses them. */
         delete: operations["deleteSandbox"];
         options?: never;
         head?: never;
@@ -235,7 +236,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Moves a stopped sandbox's disk off its server to storage now, and returns the sandbox with 202 while the move runs. Its next start brings the disk back, which takes longer than a plain start. Its snapshots go to storage with it: the move waits until each has its copy there, and from then each is in storage only, kept, listed and used as before, and a roll-back to one takes longer. A paused one is not archived. */
+        /** @description Moves a stopped sandbox's disk off its server to storage now, and returns the sandbox with 202 while the move runs. Its next start brings the disk back, which takes longer than a plain start. Its snapshots go to storage with it: the move waits until each has its copy there, and from then each is in storage only, kept, listed and used as before, and a roll-back to one takes longer. On a server your organization joined, its snapshots go inside its archive in your own bucket instead (kept your_archive), and come back on another of your servers with its next start; until then they cannot be rolled back to or made sandboxes from, and deleting the sandbox deletes them with its archive. A paused one is not archived. */
         post: operations["archiveSandbox"];
         delete?: never;
         options?: never;
@@ -289,6 +290,23 @@ export interface paths {
         /** @description Changes a sandbox to a larger size, with its files in place. A stopped sandbox takes the new size at once. A running one takes it at its next start, unless restart is true, which stops it and starts it again at the new size now, ending every process in it. A size is never made smaller. */
         post: operations["resizeSandbox"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sizes/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Retires a custom size: no new sandbox, template or job takes it from now, and everything made with it keeps it. Its name stays taken, so it always says what machine it was. Refused while a template or a job makes sandboxes of it. */
+        delete: operations["retireSize"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2361,6 +2379,23 @@ export interface paths {
         put?: never;
         /** @description Claude's sign-in: the code its page showed, sealed to the key GET /v1/secrets/key publishes, for the account and the name in secret, with the purpose sign-in-code and the host platform.claude.com. Only the server that began the sign-in opens it. */
         post: operations["pasteSubscriptionCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/connections/services": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The services a connection can sign in to: what each does, the scopes to ask for in plain words, where its token may go, and whether agental has its own app for it. */
+        get: operations["listConnectionServices"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5052,15 +5087,52 @@ export interface components {
             regions: string[];
             /** @description Your sandboxes now that are creating, running or stopped: those of the organization the request acts in, as its account limit counts them. Not the deployment's. */
             used: number;
-            sizes: {
+            /** @description The five sizes, then your organization's own (custom: true), retired ones included, oldest first. */
+            sizes: ({
                 /** @enum {string} */
                 name: "tiny" | "small" | "medium" | "large" | "xlarge";
                 vcpu: number;
                 memoryMb: number;
                 diskGb: number;
-            }[];
+            } | components["schemas"]["CustomSize"])[];
             /** @description Whether sandboxes run in their own virtual machines. */
             vmIsolation: boolean;
+        };
+        CustomSize: {
+            /**
+             * @description Its name, your organization's alone, used as `size` wherever a size is asked.
+             * @example build-64
+             */
+            name: string;
+            /** @example 16 */
+            vcpu: number;
+            /** @example 65536 */
+            memoryMb: number;
+            /** @example 200 */
+            diskGb: number;
+            /**
+             * @description An organization's own size, not one of the five.
+             * @enum {boolean}
+             */
+            custom: true;
+            /**
+             * @description Where it runs: own, your organization's own servers; agental, agental's; both.
+             * @enum {string}
+             */
+            where: "own" | "agental" | "both";
+            /**
+             * @description What one counts for on the running count: its memory over 2 GiB, or its vCPUs where they are more.
+             * @example 32
+             */
+            units: number;
+            /**
+             * @description Its price an hour on agental's servers, in millionths of a dollar; spot is half. null where it runs only on your own servers, where it is free.
+             * @example 324000
+             */
+            priceMicrosPerHour: number | null;
+            /** @description When it was retired: nothing new takes it from then, and what was made with it keeps it. */
+            retiredAt: string | null;
+            createdAt: string;
         };
         Error: {
             error: {
@@ -5165,8 +5237,11 @@ export interface components {
              * @example eu
              */
             region: string;
-            /** @enum {string} */
-            size: "tiny" | "small" | "medium" | "large" | "xlarge";
+            /**
+             * @description One of tiny, small, medium, large and xlarge, or the name of one of your organization's own sizes (GET /v1/sizes).
+             * @example small
+             */
+            size: string;
             /**
              * @description running: use it. stopped: start it; its processes ended and its disk is kept. paused: stopped with its memory kept, as POST /v1/sandboxes/{id}/pause leaves it; resume it (POST /v1/sandboxes/{id}/resume), or start it, which carries on from its memory too. creating or restoring: wait, and read it again every 10 seconds until its status is running. restoring is a stopped sandbox whose start is under way, such as an archived one being brought back from storage after a start accepted with 202. If the start fails, the status is stopped (or paused) again and error says why: start it again.
              * @enum {string}
@@ -5232,11 +5307,8 @@ export interface components {
             memoryKept: boolean;
             /** @description Why the memory its last stop kept was not put back by its last start, which started it from its disk: as after an upgrade of the server it is on, which the memory cannot be put back across. Null when it was put back, or none was kept. */
             memoryLost: string | null;
-            /**
-             * @description A larger size its next start gives it, asked for by POST /v1/sandboxes/{id}/resize while it ran without restart: it runs, and is billed, at its size until it is stopped and started. Null when none waits.
-             * @enum {string|null}
-             */
-            pendingSize: "tiny" | "small" | "medium" | "large" | "xlarge" | null;
+            /** @description A larger size its next start gives it, asked for by POST /v1/sandboxes/{id}/resize while it ran without restart: it runs, and is billed, at its size until it is stopped and started. Null when none waits. */
+            pendingSize: string | null;
             /** @description Set when its only copy was on a server that failed and cannot be brought back: its disk and memory are lost, it cannot be started again, and it stays until you delete it. Null for any other sandbox. */
             lost: {
                 /** @description When its server was declared lost. */
@@ -5357,11 +5429,10 @@ export interface components {
              */
             name?: string;
             /**
-             * @description Fixed size. Left out, it is the size the template starts sandboxes as, or the size the snapshot was taken on when snapshotId is given.
+             * @description One of tiny, small, medium, large and xlarge, or the name of one of your organization's own sizes (GET /v1/sizes). Left out, it is the size the template starts sandboxes as, or the size the snapshot was taken on when snapshotId is given.
              * @example small
-             * @enum {string}
              */
-            size?: "tiny" | "small" | "medium" | "large" | "xlarge";
+            size?: string;
             /**
              * @description The region to make it in: eu (Europe: servers in the European Economic Area or the United Kingdom), us or apac, of those that have servers now. Left out, it is the region the template's start names, and where it names none, eu; main is eu. Made from a snapshot, it is the snapshot's region. A region with no servers answers 400 unsupported_region, and one asked for that is not the snapshot's answers 400 region_mismatch. When the region is full the create answers 409 capacity_exceeded, and the sandbox is not made in another.
              * @example eu
@@ -5716,6 +5787,30 @@ export interface components {
                 state: string;
                 reason: string | null;
             }[];
+        };
+        NewCustomSize: {
+            /**
+             * @description Lower-case letters, digits and hyphens, 1 to 32, starting and ending with a letter or digit; not one of the five sizes.
+             * @example build-64
+             */
+            name: string;
+            /** @example 16 */
+            vcpus: number;
+            /**
+             * @description Memory in whole GiB.
+             * @example 64
+             */
+            memoryGb: number;
+            /**
+             * @description Disk in GB, at least 20: the image it boots.
+             * @example 200
+             */
+            diskGb: number;
+            /**
+             * @description Where it runs. Left out: both where your organization has a server of its own, agental's otherwise.
+             * @enum {string}
+             */
+            where?: "own" | "agental" | "both";
         };
         ExecResult: {
             /** @description The command's exit code: 0 for success, 124 when it timed out. A non-zero code still comes with HTTP 200. */
@@ -6079,11 +6174,11 @@ export interface components {
              */
             state: "ready" | "deleting" | "rolling_back";
             /**
-             * @description Where it is kept. server_and_storage: on its server, and a whole copy is in storage. storage: in storage only, after its server was lost or emptied; rolling back to it or making a sandbox from it restores the copy, which takes minutes. With copiedAt null its copy cannot be restored, and both return 409 snapshot_in_storage_only. server: on its server only, with no whole copy in storage: not copied yet, or not copied because the account has never paid and its copies hold 20 GB, the account is closed, copies are off, its copy was lost or cannot be used, it is being deleted, or it is a copy of a folder. your_server: on a server your organization joined, which is never copied. A copy holds the disk, not the memory.
+             * @description Where it is kept. server_and_storage: on its server, and a whole copy is in storage. storage: in storage only, after its server was lost or emptied; rolling back to it or making a sandbox from it restores the copy, which takes minutes. With copiedAt null its copy cannot be restored, and both return 409 snapshot_in_storage_only. server: on its server only, with no whole copy in storage: not copied yet, or not copied because the account has never paid and its copies hold 20 GB, the account is closed, copies are off, its copy was lost or cannot be used, it is being deleted, or it is a copy of a folder. your_server: on a server your organization joined, which is never copied. your_archive: inside its archived sandbox's archive in your organization's own bucket, sealed with it: start that sandbox and it is back on one of your servers; until then a roll-back to it or a sandbox from it is refused. A copy holds the disk, not the memory.
              * @example server_and_storage
              * @enum {string}
              */
-            kept: "server_and_storage" | "storage" | "server" | "your_server";
+            kept: "server_and_storage" | "storage" | "server" | "your_server" | "your_archive";
             /**
              * @description When its whole copy in storage was made, for server_and_storage and storage. Null for every other.
              * @example 2026-11-27T10:15:00.000Z
@@ -6684,8 +6779,7 @@ export interface components {
             sandboxes: {
                 sandboxId: string;
                 name: string;
-                /** @enum {string} */
-                size: "tiny" | "small" | "medium" | "large" | "xlarge";
+                size: string;
                 reading: components["schemas"]["MetricsReading"] | null;
             }[];
             /** @description False when a server did not respond, so a sandbox on it has a null reading even though it was running. */
@@ -7691,7 +7785,7 @@ export interface components {
             since: string | null;
             action: {
                 label: string;
-                /** @description Where it is put right: the console page's path under the console's address, as /ci-runners/acme/api#settings. */
+                /** @description Where it is put right: the console page's path under the console's address, as /ci-runners/acme/api#pool. */
                 path: string;
                 /** @description The same page's whole address. */
                 url: string;
@@ -7971,6 +8065,79 @@ export interface components {
             /** @description The sealed value, base64url. */
             ct: string;
         };
+        ConnectionServices: {
+            services: components["schemas"]["ConnectionService"][];
+        };
+        /** @description A service a connection can sign in to. */
+        ConnectionService: {
+            /**
+             * @description What POST /v1/connections takes as service, where agentalApp is true.
+             * @example github
+             */
+            id: string;
+            /** @example GitHub */
+            name: string;
+            /** @enum {string} */
+            category: "Code" | "Chat" | "Docs & tasks" | "Mail & calendar" | "CRM & support" | "Data & files" | "Monitoring" | "Design" | "Payments";
+            /**
+             * @description What an agent does with it, in one line.
+             * @example Open pull requests, push branches, answer issues.
+             */
+            summary: string;
+            /** @description What it can do, in a few short lines. */
+            does: string[];
+            /**
+             * @description The variable a connection of it is named by default: what its sandboxes read the token from.
+             * @example GITHUB_TOKEN
+             */
+            variable: string;
+            /**
+             * @description The service's page where the person approves it.
+             * @example https://github.com/login/oauth/authorize
+             */
+            authorizeUrl: string;
+            /**
+             * @description Where a code is swapped for a token, and a token renewed.
+             * @example https://github.com/login/oauth/access_token
+             */
+            tokenUrl: string;
+            /**
+             * @description Where its token may go, and nowhere else.
+             * @example [
+             *       "api.github.com",
+             *       "github.com"
+             *     ]
+             */
+            hosts: string[];
+            /**
+             * @description How an app names itself at tokenUrl: basic in a Basic credential, post in the body.
+             * @enum {string}
+             */
+            clientAuth: "basic" | "post";
+            /**
+             * @description What else the service's page is sent, as to give a refresh token.
+             * @example {
+             *       "access_type": "offline"
+             *     }
+             */
+            authorizeParams: {
+                [key: string]: string;
+            };
+            /**
+             * @description How the service joins scopes. For a comma, give them to POST /v1/connections as one scope, joined with commas.
+             * @enum {string}
+             */
+            scopeSeparator: " " | ",";
+            /** @description A default set to ask for, each in plain words. Empty where the service takes none: a GitHub App's permissions are the app's. */
+            scopes: {
+                scope: string;
+                words: string;
+            }[];
+            /** @description Where to register an OAuth app of your own at the service, or its page that says how. */
+            registerUrl: string;
+            /** @description Whether agental has its own app for it, so you can connect it with service and register nothing. A service agental's servers list (github) is connected through that app alone, never an app of yours. Any other is connected through an app of your own, sealed with this service's authorizeUrl, tokenUrl, hosts, clientAuth and authorizeParams. */
+            agentalApp: boolean;
+        };
         ConnectionApps: {
             apps: components["schemas"]["ConnectionApp"][];
             /** @description Register each app at its service with this as its redirect (callback) address. */
@@ -8136,11 +8303,8 @@ export interface components {
             updatedAt: string;
         };
         TemplateStart: {
-            /**
-             * @description The size a sandbox made from the template is, when the create names none.
-             * @enum {string}
-             */
-            size: "tiny" | "small" | "medium" | "large" | "xlarge";
+            /** @description The size a sandbox made from the template is, when the create names none: one of the five, or one of your organization's own. */
+            size: string;
             /** @description The snapshot a sandbox made from the template starts as, when the create names none. Null starts a new machine. To an API key held to some sandboxes, a snapshot of a sandbox it does not reach is shown as null. */
             snapshotId: string | null;
             /**
@@ -9932,10 +10096,9 @@ export interface components {
             freeBurstUnits: number;
             /** @description The memory of its sandboxes running, being made or being started. */
             runningMb: number;
-            /** @description runningMb by size, the sizes with none left out, in the order of the sizes: the same sandboxes counted the same way as runningMb. */
+            /** @description runningMb by size, the sizes with none left out, the five in their order and then your organization's own: the same sandboxes counted the same way as runningMb. */
             runningBySize: {
-                /** @enum {string} */
-                size: "tiny" | "small" | "medium" | "large" | "xlarge";
+                size: string;
                 runningMb: number;
             }[];
             /** @description runningUnits in megabytes: 2048 each. */
@@ -9973,8 +10136,11 @@ export interface components {
             quote: components["schemas"]["BurstQuote"] & (Record<string, never> | null);
         };
         BurstQuote: {
-            /** @enum {string} */
-            size: "tiny" | "small" | "medium" | "large" | "xlarge";
+            /**
+             * @description One of the five, or one of your organization's own sizes.
+             * @example small
+             */
+            size: string;
             count: number;
             /** @description What starting that many of that size now would cost in burst fees, all told, in millionths of a US dollar. 0 where the account is not held to a plan. */
             feeMicros: number;
@@ -11211,6 +11377,66 @@ export interface operations {
             };
         };
     };
+    createSize: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewCustomSize"];
+            };
+        };
+        responses: {
+            /** @description The size, made. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomSize"];
+                };
+            };
+            /** @description invalid_size_name, or size_beyond_bounds: the shape is outside what where it runs allows. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description role_required, or size_not_offered: custom sizes come with an Enterprise contract in force. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description size_name_taken, or size_beyond_servers: no server of your own has said its memory, or none has as much as the size. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     listRegions: {
         parameters: {
             query?: never;
@@ -11973,7 +12199,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Sandbox deleted, or it was already gone. The response header Deletion-Operation-Id names the deletion, for GET /v1/deletion-operations/{id}. */
+            /** @description Sandbox deleted, or it was already gone. The response header Deletion-Operation-Id names the deletion, for GET /v1/deletion-operations/{id}. Snapshots-Deleted, when sent, says how many of its snapshots were deleted with it: those inside its archive in your organization's own bucket (kept your_archive). */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -12260,7 +12486,7 @@ export interface operations {
                     "application/json": components["schemas"]["Sandbox"];
                 };
             };
-            /** @description Accepted. The stopped sandbox's machine is being moved to storage, which takes longer the larger its disk. Read the sandbox until archived is true. The response header Operation-Id names the operation, and GET /v1/operations/{id} says whether the archive failed. */
+            /** @description Accepted. The stopped sandbox's machine is being moved to storage, which takes longer the larger its disk. Read the sandbox until archived is true. The response header Operation-Id names the operation, and GET /v1/operations/{id} says whether the archive failed. Of a sandbox on your organization's own server, while a failed attempt is tried again, its error says why the last attempt failed, in your server's own words where they say nothing of agental's, or else to read the agental agent's log on that server. */
             202: {
                 headers: {
                     [name: string]: unknown;
@@ -12287,7 +12513,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description invalid_state: the sandbox is not stopped, is being started, is paused, or is on a server its account joined, where sandboxes are not archived. sandbox_has_snapshots: a snapshot of it cannot go to storage with it, and the message says which, why and what to do: an account that has not paid yet whose snapshots in storage already hold 20 GB, a snapshot on your own server, which stays there, or one that cannot be moved just now. */
+            /** @description invalid_state: the sandbox is not stopped, is being started, or is paused. sandbox_has_snapshots: a snapshot of it cannot go to storage with it, and the message says which, why and what to do: an account that has not paid yet whose snapshots in storage already hold 20 GB, or one that cannot be moved just now. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -12490,11 +12716,8 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    /**
-                     * @description The size it is to have: larger than its own, which gives it more vCPUs, memory and disk, with its files in place. Its own size takes away a size that waits for its next start. GET /v1/sizes lists them.
-                     * @enum {string}
-                     */
-                    size: "tiny" | "small" | "medium" | "large" | "xlarge";
+                    /** @description The size it is to have, one of the five or one of your organization's own: larger than its own, which gives it more vCPUs, memory and disk, with its files in place. Its own size takes away a size that waits for its next start. GET /v1/sizes lists them. */
+                    size: string;
                     /** @description For a running sandbox: true stops it and starts it again at the new size now, and every process in it ends, as on a stop; its files stay. Left out, it keeps running at its size, and the new one waits as pendingSize for its next start. A key needs sandbox.stop and sandbox.resume as well to restart one. A stopped sandbox takes the size at once, and its next start boots it at it. */
                     restart?: boolean;
                 };
@@ -12547,6 +12770,65 @@ export interface operations {
                 };
             };
             /** @description size_smaller: the size is smaller than its own; a smaller size has a smaller disk, which is not made smaller. size_beyond_server: it is on one of your own servers, which has less memory than the size needs. under_way: it is being started, stopped, archived or resized. invalid_state: it is neither running nor stopped. Nothing was changed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    retireSize: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The size's name. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The size, retired. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomSize"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description role_required. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description size_not_found: your organization has no size of that name. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description size_in_use: a template or a job makes sandboxes of it. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -21966,6 +22248,53 @@ export interface operations {
             };
         };
     };
+    listConnectionServices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The services. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionServices"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description key_reach_limited: the key is held to some sandboxes or templates, and connections are the whole account's. key_action_forbidden: the key may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     listConnectionApps: {
         parameters: {
             query?: never;
@@ -23341,11 +23670,8 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    /**
-                     * @description The size a sandbox made from it is, when the create names none. Required each time. GET /v1/sizes lists them.
-                     * @enum {string}
-                     */
-                    size: "tiny" | "small" | "medium" | "large" | "xlarge";
+                    /** @description The size a sandbox made from it is, when the create names none: one of the five, or one of your organization's own. Required each time. GET /v1/sizes lists them. */
+                    size: string;
                     /** @description One of the snapshots of the template's account, for sandboxes to start from. Left out or null, they start as a new machine. */
                     snapshotId?: string | null;
                     /**
@@ -30794,8 +31120,8 @@ export interface operations {
     getBurst: {
         parameters: {
             query?: {
-                /** @description Optional. A size to quote: the response's quote is what starting count sandboxes of it would cost now. */
-                size?: "tiny" | "small" | "medium" | "large" | "xlarge";
+                /** @description Optional. A size to quote, one of the five or one of your organization's own: the response's quote is what starting count sandboxes of it would cost now. */
+                size?: string;
                 /** @description How many sandboxes of size to quote, 1 to 10000. Default 1. */
                 count?: number;
             };
