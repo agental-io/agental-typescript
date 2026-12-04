@@ -51,8 +51,8 @@ export interface StreamEvent {
   data: unknown;
 }
 
-/** How long a sandbox_migrating is waited out: a move of a running sandbox takes a minute or two. */
-const MIGRATING_TRIES = 18;
+/** How long a sandbox_moving is waited out: a move between servers is settled within a few minutes. */
+const MOVING_TRIES = 18;
 
 interface NodeProcess {
   env?: Record<string, string | undefined>;
@@ -343,8 +343,8 @@ export class Http {
       return null;
     }
     if (failure instanceof ApiError) {
-      if (failure.code === "sandbox_migrating") {
-        return attempt < MIGRATING_TRIES ? this.retryDelayMs * 10 : null;
+      if (failure.code === "sandbox_moving") {
+        return attempt < MOVING_TRIES ? this.retryDelayMs * 10 : null;
       }
       if (failure.code === "sandbox_moved") {
         return attempt < this.maxRetries ? this.retryDelayMs : null;

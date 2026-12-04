@@ -86,11 +86,15 @@ export interface GuildMailList {
   mail: GuildMail[];
   nextCursor: string | null;
 }
-/** The open requests an identity owes and waits on, or every open request. */
+/** A request and its answer: null while it has none, or once the organization's retention deleted it. */
+export type GuildRequestWithAnswer = Schemas["GuildRequestWithAnswer"];
+/** The open requests an identity owes and waits on, and those it asked that were answered and not marked received; or every open request. */
 export interface GuildRequests {
   owed: GuildMessage[];
   waiting: GuildMessage[];
   open: GuildMessage[];
+  /** The requests the identity asked that were answered, with their answers, until it marks them received. Empty with no identity. */
+  answered: GuildRequestWithAnswer[];
 }
 /** A sandbox's node on the account's tailnet. */
 export type SandboxTailnet = Schemas["SandboxTailnet"];

@@ -23,6 +23,11 @@ export interface Subscription {
   /** Why it is signed out, or why the last sign-in or renewal did not finish. */
   why: string | null;
   signedInAt: string | null;
+  /**
+   * Set while it is signed_in and its vendor keeps refusing its token in sandboxes (401): it was
+   * ended on the vendor's side, and its person signs in again. Absent from an API before it said so.
+   */
+  stale?: { since: string; why: string } | null;
   /** Where to end it on the vendor's side. */
   revokeAt: string;
 }

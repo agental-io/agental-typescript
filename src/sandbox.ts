@@ -1587,7 +1587,7 @@ export class Sandbox {
       if (this.status === "running") {
         return this;
       }
-      if (this.status !== "creating" && this.status !== "restoring" && this.status !== "migrating") {
+      if (this.status !== "creating" && this.status !== "restoring") {
         throw new AgentalError(`Sandbox ${this.id} is ${this.status}, not running${this.info.error ? `: ${this.info.error}` : "."}`);
       }
       if (Date.now() + this.http.pollIntervalMs > deadline) {

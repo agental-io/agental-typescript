@@ -235,7 +235,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Moves a stopped sandbox's disk off its server to storage now, and returns the sandbox with 202 while the move runs. Its next start brings the disk back, which takes longer than a plain start. A sandbox with snapshots kept on its server, or a paused one, is not archived. */
+        /** @description Moves a stopped sandbox's disk off its server to storage now, and returns the sandbox with 202 while the move runs. Its next start brings the disk back, which takes longer than a plain start. Its snapshots go to storage with it: the move waits until each has its copy there, and from then each is in storage only, kept, listed and used as before, and a roll-back to one takes longer. A paused one is not archived. */
         post: operations["archiveSandbox"];
         delete?: never;
         options?: never;
@@ -2169,7 +2169,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Lists what we noticed in how the organization uses agental that costs it time or money, each with the change that puts it right: a CI pool too small, a webhook failing or turned off, credits running low. Worked out on each call. Billing items are only for those who may read the billing: owners and admins. */
+        /** @description Lists what we noticed in how the organization uses agental that costs it time or money, each with the change that puts it right: a CI pool too small, a webhook failing or turned off, credits running low, a subscription's sign-in gone stale. Worked out on each call. Billing items are only for those who may read the billing: owners and admins. */
         get: operations["listInsights"];
         put?: never;
         post?: never;
@@ -4373,6 +4373,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/billing/enterprise/agreement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The signed agreement the organization's Enterprise contract holds under today, as the PDF agental attached. Its name, size and day are in GET /v1/billing/enterprise. */
+        get: operations["downloadEnterpriseAgreement"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/billing/enterprise/checkout": {
         parameters: {
             query?: never;
@@ -4384,6 +4401,23 @@ export interface paths {
         put?: never;
         /** @description Starts the subscription that pays for the organization's Enterprise contract, and returns the payment page to send the browser to. It takes a card, a billing address and a VAT number. Started in the pilot, the card is first charged on the contract's first day, and nothing before; started on that day or after, the first month's minimum is charged at the next midnight (UTC), so that its months are whole days. Asked for twice in a day, it gives the one page. */
         post: operations["startEnterpriseSubscription"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/billing/enterprise/renewal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Says no to the renewal of the Enterprise contract's term, or takes the no back. The term renews by itself for twelve months at the same prices unless either side says no by the 60th day before it ends (clause 8 of the agreement); after that day it is decided. Each change is mailed to the organization's owners. The same again changes nothing. */
+        put: operations["setEnterpriseRenewal"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4800,10 +4834,44 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description The guild's open requests, oldest first, at most 200 in each list. With as, those that identity owes (to it, or to its role and not taken by another holder) and those it is waiting on (it sent them); without, every open request, in open. Read it at each start: a promise outlives the agent that made it. A request open 90 days with no answer closes as expired. */
+        /** @description The guild's open requests, oldest first, at most 200 in each list. With as, those that identity owes (to it, or to its role and not taken by another holder), those it is waiting on (it sent them), and answered: those it sent that were answered and whose answer it has not marked received, each with its answer, oldest answer first. Without as, every open request, in open. Read it at each start: a promise outlives the agent that made it. A request open 90 days with no answer closes as expired. */
         get: operations["listGuildRequests"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/guilds/{name}/requests/{requestId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description A request by its ID, open or closed, with its answer: read what you asked for here, rather than look for it in the channel. Reading it marks nothing: the identity that asked marks the answer received with POST .../requests/{requestId}/received. */
+        get: operations["getGuildRequest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/guilds/{name}/requests/{requestId}/received": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Marks the answer to a request you asked received: it leaves your answered list (GET .../requests?as=) and wakes your stopped sandbox no more. Only the identity that asked marks it, once; agental guild work marks it before it starts an agent on the answer. */
+        post: operations["receiveGuildAnswer"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5100,10 +5168,10 @@ export interface components {
             /** @enum {string} */
             size: "tiny" | "small" | "medium" | "large" | "xlarge";
             /**
-             * @description running: use it. stopped: start it; its processes ended and its disk is kept. paused: stopped with its memory kept, as POST /v1/sandboxes/{id}/pause leaves it; resume it (POST /v1/sandboxes/{id}/resume), or start it, which carries on from its memory too. creating or restoring: wait, and read it again every 10 seconds until its status is running. restoring is a stopped sandbox whose start is under way, such as an archived one being brought back from storage after a start accepted with 202. If the start fails, the status is stopped (or paused) again and error says why: start it again. migrating is no longer used, since sandboxes are not moved between servers; it stays in the list so older clients keep working, and if it appears, treat it as restoring.
+             * @description running: use it. stopped: start it; its processes ended and its disk is kept. paused: stopped with its memory kept, as POST /v1/sandboxes/{id}/pause leaves it; resume it (POST /v1/sandboxes/{id}/resume), or start it, which carries on from its memory too. creating or restoring: wait, and read it again every 10 seconds until its status is running. restoring is a stopped sandbox whose start is under way, such as an archived one being brought back from storage after a start accepted with 202. If the start fails, the status is stopped (or paused) again and error says why: start it again.
              * @enum {string}
              */
-            status: "creating" | "running" | "stopped" | "error" | "deleted" | "restoring" | "migrating" | "paused";
+            status: "creating" | "running" | "stopped" | "error" | "deleted" | "restoring" | "paused";
             /** @example sbx-0123456789abcdef */
             hostId: string | null;
             /** @description True when the sandbox runs in its own virtual machine. */
@@ -5158,7 +5226,7 @@ export interface components {
             archived: boolean;
             /** @description When it was archived. Null when it is not. */
             archivedAt: string | null;
-            /** @description When the service last stopped the sandbox, while it was running, to move it to another server. It was stopped, moved and started again, so its disk is as it was and what was running in it then is gone: start that again. It is set also when the move could not be made and the sandbox was started again where it was. Null if it never happened. A move of a sandbox that was already stopped does not set it, and neither does a move of one while it runs, which stops nothing. */
+            /** @description When the sandbox was last started again from its disk because its move to another server, made while it ran, could not bring its memory: its disk is as it was, and what was running in it then is gone, so start that again. A move that carries its memory, as moves do, does not set it. Null if it never happened. */
             migratedAt: string | null;
             /** @description True while it is paused (POST /v1/sandboxes/{id}/pause), stopped with its memory kept: a resume puts back every process as it was, and its clock is set again. Its memory counts in what it stores, and so in its price once its free days are over, archived or not: where its server can, it is archived with its memory, and put back from the archive once. A snapshot put back while it is stopped lets the memory go. False whenever it is not stopped. */
             memoryKept: boolean;
@@ -5530,13 +5598,6 @@ export interface components {
                     /** @description What their runs cost since midnight UTC today, in millionths of a US dollar. */
                     spentMicros: number;
                 };
-                migrating: {
-                    count: number;
-                    /** @description What they are charged an hour now, in millionths of a US dollar: the rates of their open runs, running or stopped. */
-                    microsPerHour: number;
-                    /** @description What their runs cost since midnight UTC today, in millionths of a US dollar. */
-                    spentMicros: number;
-                };
                 error: {
                     count: number;
                     /** @description What they are charged an hour now, in millionths of a US dollar: the rates of their open runs, running or stopped. */
@@ -5691,7 +5752,7 @@ export interface components {
         SandboxAutoStop: {
             sandboxId: string;
             /** @enum {string} */
-            status: "creating" | "running" | "stopped" | "error" | "deleted" | "restoring" | "migrating" | "paused";
+            status: "creating" | "running" | "stopped" | "error" | "deleted" | "restoring" | "paused";
             /** @description When the sandbox's time limit is to run out. Null when it is not running, or has no time limit. */
             autoStopAt: string | null;
             /** @description Seconds from now until then. Null with autoStopAt. */
@@ -6041,7 +6102,7 @@ export interface components {
              * @description The status of the sandbox it was taken of, as GET /v1/sandboxes/{id} shows it: deleted once it is.
              * @enum {string}
              */
-            sandboxStatus: "creating" | "running" | "stopped" | "error" | "deleted" | "restoring" | "migrating" | "paused";
+            sandboxStatus: "creating" | "running" | "stopped" | "error" | "deleted" | "restoring" | "paused";
             /**
              * @description For a snapshot with memory that only an old version of the server software can put back, which is being retired: when that happens. After it, a sandbox made from it starts from its disk, with every file, and without the programs that ran. Null for any other snapshot.
              * @example 2026-12-28T00:00:00.000Z
@@ -7033,7 +7094,7 @@ export interface components {
                 };
             };
             /**
-             * @description What else starts it, at most 10: another job's run ending (job.run_finished), its command given AGENTAL_TRIGGER_JOB, AGENTAL_TRIGGER_RUN and AGENTAL_TRIGGER_OUTCOME; or mail arriving at a sandbox's address (email.received), given AGENTAL_TRIGGER_SANDBOX and AGENTAL_TRIGGER_EMAIL, the message's id; or a request to an identity of a guild that the job's sandbox holds (guild.request), given AGENTAL_TRIGGER_GUILD, AGENTAL_TRIGGER_MEMBER and AGENTAL_TRIGGER_REQUEST. A request to the identity starts it only while its sandbox is stopped; one to the identity's role, taken by nobody, starts it only while every holder of the role is stopped, and then the job of one holder alone: the most recently stopped, one not archived first, and the next where its run cannot start. Its command is then typically agental guild work <guild> --as <identity> --once -- <agent>. The job's sandbox must hold the identity (400 otherwise). They are not given where an API key of the account held to some sandboxes or templates reaches the run's sandbox but not the job or sandbox that started it. A run an event starts is given the inputs' defaults, and goes by overlap as any run; events that start 60 runs of a job within a minute pause it. A chain that comes back to the job itself is refused, and a job with after: delete takes none. A sandbox's address takes mail from anyone. Given, it replaces the events the job had; [] takes them all away. A key held to some sandboxes replaces only those it is shown: the ones naming a job or sandbox it does not reach stay.
+             * @description What else starts it, at most 10: another job's run ending (job.run_finished), its command given AGENTAL_TRIGGER_JOB, AGENTAL_TRIGGER_RUN and AGENTAL_TRIGGER_OUTCOME; or mail arriving at a sandbox's address (email.received), given AGENTAL_TRIGGER_SANDBOX and AGENTAL_TRIGGER_EMAIL, the message's id; or a request to an identity of a guild that the job's sandbox holds (guild.request), given AGENTAL_TRIGGER_GUILD, AGENTAL_TRIGGER_MEMBER and AGENTAL_TRIGGER_REQUEST. An answer to a request the identity asked starts it too, while its sandbox is stopped and until the identity marks the answer received, given the request's ID. A request to the identity starts it only while its sandbox is stopped; one to the identity's role, taken by nobody, starts it only while every holder of the role is stopped, and then the job of one holder alone: the most recently stopped, one not archived first, and the next where its run cannot start. Its command is then typically agental guild work <guild> --as <identity> --once -- <agent>. The job's sandbox must hold the identity (400 otherwise). They are not given where an API key of the account held to some sandboxes or templates reaches the run's sandbox but not the job or sandbox that started it. A run an event starts is given the inputs' defaults, and goes by overlap as any run; events that start 60 runs of a job within a minute pause it. A chain that comes back to the job itself is refused, and a job with after: delete takes none. A sandbox's address takes mail from anyone. Given, it replaces the events the job had; [] takes them all away. A key held to some sandboxes replaces only those it is shown: the ones naming a job or sandbox it does not reach stay.
              * @example [
              *       {
              *         "on": "job.run_finished",
@@ -7179,7 +7240,7 @@ export interface components {
                 };
             };
             /**
-             * @description What else starts it, at most 10: another job's run ending (job.run_finished), its command given AGENTAL_TRIGGER_JOB, AGENTAL_TRIGGER_RUN and AGENTAL_TRIGGER_OUTCOME; or mail arriving at a sandbox's address (email.received), given AGENTAL_TRIGGER_SANDBOX and AGENTAL_TRIGGER_EMAIL, the message's id; or a request to an identity of a guild that the job's sandbox holds (guild.request), given AGENTAL_TRIGGER_GUILD, AGENTAL_TRIGGER_MEMBER and AGENTAL_TRIGGER_REQUEST. A request to the identity starts it only while its sandbox is stopped; one to the identity's role, taken by nobody, starts it only while every holder of the role is stopped, and then the job of one holder alone: the most recently stopped, one not archived first, and the next where its run cannot start. Its command is then typically agental guild work <guild> --as <identity> --once -- <agent>. The job's sandbox must hold the identity (400 otherwise). They are not given where an API key of the account held to some sandboxes or templates reaches the run's sandbox but not the job or sandbox that started it. A run an event starts is given the inputs' defaults, and goes by overlap as any run; events that start 60 runs of a job within a minute pause it. A chain that comes back to the job itself is refused, and a job with after: delete takes none. A sandbox's address takes mail from anyone. Given, it replaces the events the job had; [] takes them all away. A key held to some sandboxes replaces only those it is shown: the ones naming a job or sandbox it does not reach stay.
+             * @description What else starts it, at most 10: another job's run ending (job.run_finished), its command given AGENTAL_TRIGGER_JOB, AGENTAL_TRIGGER_RUN and AGENTAL_TRIGGER_OUTCOME; or mail arriving at a sandbox's address (email.received), given AGENTAL_TRIGGER_SANDBOX and AGENTAL_TRIGGER_EMAIL, the message's id; or a request to an identity of a guild that the job's sandbox holds (guild.request), given AGENTAL_TRIGGER_GUILD, AGENTAL_TRIGGER_MEMBER and AGENTAL_TRIGGER_REQUEST. An answer to a request the identity asked starts it too, while its sandbox is stopped and until the identity marks the answer received, given the request's ID. A request to the identity starts it only while its sandbox is stopped; one to the identity's role, taken by nobody, starts it only while every holder of the role is stopped, and then the job of one holder alone: the most recently stopped, one not archived first, and the next where its run cannot start. Its command is then typically agental guild work <guild> --as <identity> --once -- <agent>. The job's sandbox must hold the identity (400 otherwise). They are not given where an API key of the account held to some sandboxes or templates reaches the run's sandbox but not the job or sandbox that started it. A run an event starts is given the inputs' defaults, and goes by overlap as any run; events that start 60 runs of a job within a minute pause it. A chain that comes back to the job itself is refused, and a job with after: delete takes none. A sandbox's address takes mail from anyone. Given, it replaces the events the job had; [] takes them all away. A key held to some sandboxes replaces only those it is shown: the ones naming a job or sandbox it does not reach stay.
              * @example [
              *       {
              *         "on": "job.run_finished",
@@ -7362,7 +7423,7 @@ export interface components {
                 };
             };
             /**
-             * @description What else starts it, at most 10: another job's run ending (job.run_finished), its command given AGENTAL_TRIGGER_JOB, AGENTAL_TRIGGER_RUN and AGENTAL_TRIGGER_OUTCOME; or mail arriving at a sandbox's address (email.received), given AGENTAL_TRIGGER_SANDBOX and AGENTAL_TRIGGER_EMAIL, the message's id; or a request to an identity of a guild that the job's sandbox holds (guild.request), given AGENTAL_TRIGGER_GUILD, AGENTAL_TRIGGER_MEMBER and AGENTAL_TRIGGER_REQUEST. A request to the identity starts it only while its sandbox is stopped; one to the identity's role, taken by nobody, starts it only while every holder of the role is stopped, and then the job of one holder alone: the most recently stopped, one not archived first, and the next where its run cannot start. Its command is then typically agental guild work <guild> --as <identity> --once -- <agent>. The job's sandbox must hold the identity (400 otherwise). They are not given where an API key of the account held to some sandboxes or templates reaches the run's sandbox but not the job or sandbox that started it. A run an event starts is given the inputs' defaults, and goes by overlap as any run; events that start 60 runs of a job within a minute pause it. A chain that comes back to the job itself is refused, and a job with after: delete takes none. A sandbox's address takes mail from anyone. Given, it replaces the events the job had; [] takes them all away. A key held to some sandboxes replaces only those it is shown: the ones naming a job or sandbox it does not reach stay.
+             * @description What else starts it, at most 10: another job's run ending (job.run_finished), its command given AGENTAL_TRIGGER_JOB, AGENTAL_TRIGGER_RUN and AGENTAL_TRIGGER_OUTCOME; or mail arriving at a sandbox's address (email.received), given AGENTAL_TRIGGER_SANDBOX and AGENTAL_TRIGGER_EMAIL, the message's id; or a request to an identity of a guild that the job's sandbox holds (guild.request), given AGENTAL_TRIGGER_GUILD, AGENTAL_TRIGGER_MEMBER and AGENTAL_TRIGGER_REQUEST. An answer to a request the identity asked starts it too, while its sandbox is stopped and until the identity marks the answer received, given the request's ID. A request to the identity starts it only while its sandbox is stopped; one to the identity's role, taken by nobody, starts it only while every holder of the role is stopped, and then the job of one holder alone: the most recently stopped, one not archived first, and the next where its run cannot start. Its command is then typically agental guild work <guild> --as <identity> --once -- <agent>. The job's sandbox must hold the identity (400 otherwise). They are not given where an API key of the account held to some sandboxes or templates reaches the run's sandbox but not the job or sandbox that started it. A run an event starts is given the inputs' defaults, and goes by overlap as any run; events that start 60 runs of a job within a minute pause it. A chain that comes back to the job itself is refused, and a job with after: delete takes none. A sandbox's address takes mail from anyone. Given, it replaces the events the job had; [] takes them all away. A key held to some sandboxes replaces only those it is shown: the ones naming a job or sandbox it does not reach stay.
              * @example [
              *       {
              *         "on": "job.run_finished",
@@ -7529,7 +7590,7 @@ export interface components {
                  * @description Why it has no runner yet.
                  * @enum {string}
                  */
-                reason: "pool_full" | "out_of_credit" | "payment_needed" | "burst_budget" | "running_limit" | "account_limit" | "github_unreachable" | "no_room" | "could_not_start";
+                reason: "pool_full" | "out_of_credit" | "hosted_limit" | "payment_needed" | "burst_budget" | "running_limit" | "account_limit" | "github_unreachable" | "no_room" | "could_not_start";
                 /** @description The reason, in words to show a person. */
                 message: string;
             }[];
@@ -7551,7 +7612,7 @@ export interface components {
                      * @description Why each last waited. pool_full: a bigger pool would have started it sooner. no_room: agental's servers were full, which no setting of yours changes. Null: no runner was refused it, and its time went on its sandbox starting.
                      * @enum {string|null}
                      */
-                    reason: "pool_full" | "out_of_credit" | "payment_needed" | "burst_budget" | "running_limit" | "account_limit" | "github_unreachable" | "no_room" | "could_not_start" | null;
+                    reason: "pool_full" | "out_of_credit" | "hosted_limit" | "payment_needed" | "burst_budget" | "running_limit" | "account_limit" | "github_unreachable" | "no_room" | "could_not_start" | null;
                     jobs: number;
                     seconds: number;
                 }[];
@@ -7593,7 +7654,7 @@ export interface components {
              * @description Why a waiting job has no runner yet. Null otherwise, and while none was refused.
              * @enum {string|null}
              */
-            waitReason: "pool_full" | "out_of_credit" | "payment_needed" | "burst_budget" | "running_limit" | "account_limit" | "github_unreachable" | "no_room" | "could_not_start" | null;
+            waitReason: "pool_full" | "out_of_credit" | "hosted_limit" | "payment_needed" | "burst_budget" | "running_limit" | "account_limit" | "github_unreachable" | "no_room" | "could_not_start" | null;
             /** @description For state error: what went wrong, in words to show a person. */
             error: string | null;
             /** @description The sandbox it ran on. Null until its runner says, and for a job that never ran. */
@@ -7612,15 +7673,15 @@ export interface components {
             /** @description Stable while the same thing goes on: its kind and what it is about. */
             id: string;
             /**
-             * @description ci_pool_full: a repository's jobs waited an hour or more this week because all its runners were busy. webhook_failing: every delivery to a webhook has failed since `since`; it is turned off after 3 days of that. webhook_off: a webhook was turned off after 3 days of failures. credits_low: what is left, top-ups counted, is under 20% of what the plan gives each month, and auto-reload is off. New kinds are added as features are; treat one you do not know by its title and detail.
+             * @description ci_pool_full: a repository's jobs waited an hour or more this week because all its runners were busy. webhook_failing: every delivery to a webhook has failed since `since`; it is turned off after 3 days of that. webhook_off: a webhook was turned off after 3 days of failures. credits_low: what is left, top-ups counted, is under 20% of what the plan gives each month, and auto-reload is off. subscription_stale: an AI subscription's sign-in is still kept, but its vendor keeps refusing it in sandboxes (401), so it must be signed in again. New kinds are added as features are; treat one you do not know by its title and detail.
              * @enum {string}
              */
-            kind: "ci_pool_full" | "webhook_failing" | "webhook_off" | "credits_low";
+            kind: "ci_pool_full" | "webhook_failing" | "webhook_off" | "credits_low" | "subscription_stale";
             /** @enum {string} */
-            area: "ci_runners" | "webhooks" | "billing";
+            area: "ci_runners" | "webhooks" | "billing" | "subscriptions";
             subject: {
                 /** @enum {string} */
-                type: "repository" | "webhook" | "organization";
+                type: "repository" | "webhook" | "organization" | "subscription";
                 id: string;
                 name: string;
             };
@@ -7876,6 +7937,11 @@ export interface components {
             /** @description Why it is signed out, or why the last sign-in or renewal did not finish. */
             why: string | null;
             signedInAt: string | null;
+            /** @description Set while it is signed_in and its vendor keeps refusing its token in sandboxes (401 five times within 5 minutes, and taken from none): it no longer works there, and the person signs in again. Cleared by a request the vendor takes, a new sign-in or a renewal that works. Null otherwise. */
+            stale: {
+                since: string;
+                why: string;
+            } | null;
             /** @description Where to end the sign-in on the vendor's side, which deleting it here does not do. */
             revokeAt: string;
         };
@@ -9360,6 +9426,13 @@ export interface components {
                 /** @description The contract's first day, in UTC, from which it takes sandboxes as any. */
                 startsOn: string;
             } | null;
+            /** @description Its join, step by step, in the order they happen on it. calledIn: its install started and reached agental with the join token. diskPrepared: the install made the sandboxes' pool on its disk. locked: it joined, and its agent holds your organization from then on, refusing any other's sandbox. coresCounted: its cores were counted from what it said as it joined, or from a count agreed for it. agentRunning: its agent runs, and connected to agental. hostRead: agental read SMT and KSM from it, as smt and ksm say. A new join token starts calledIn and diskPrepared again. */
+            joinSteps: {
+                /** @enum {string} */
+                step: "calledIn" | "diskPrepared" | "locked" | "coresCounted" | "agentRunning" | "hostRead";
+                /** @description When it reached the step, by agental's clock. Null until it has, and for a step it reached before steps were kept or with an agent from before it says them. */
+                at: string | null;
+            }[];
             /** @description SMT, your choice per server: on by default, since the server holds only your own sandboxes. Install with --smt off for a server whose sandboxes run code of your own customers. */
             smt: {
                 /** @description Whether SMT is on, as the server last said. Null until it has been read since agental last started. */
@@ -10115,6 +10188,32 @@ export interface components {
                 startsWithinTheHour: boolean;
                 /** @description When a subscription started now is first charged: startsOn in the pilot, and in the term the next midnight (UTC) an hour off or more, so that its months are whole days. Null in the hour before startsOn. */
                 firstChargeAt: string | null;
+                /**
+                 * @description The support the contract includes. standard: email, a first answer to a critical issue within 4 business hours. priority: a shared Slack channel as well, within the hour at any hour. dedicated: a named engineer as well, within 30 minutes.
+                 * @enum {string}
+                 */
+                supportTier: "standard" | "priority" | "dedicated";
+                /** @description The signed agreement these terms hold under, downloaded from GET /v1/billing/enterprise/agreement. Null until agental attaches it. */
+                agreement: {
+                    fileName: string;
+                    sizeBytes: number;
+                    /** @description The day the terms it was attached with take effect, UTC. */
+                    signedFor: string;
+                    uploadedAt: string;
+                } | null;
+                /** @description The term's renewal (clause 8 of the agreement). */
+                renewal: {
+                    /** @description Whether the term renews by itself for twelve months at the same prices when it ends. */
+                    renews: boolean;
+                    /** @description The last day either side says no to the renewal, 60 days before endsOn. Until then the owner turns it on or off; after it, it is decided. */
+                    sayNoBy: string;
+                    /** @description Whether sayNoBy has passed, so that the renewal is no longer turned on or off from Billing. */
+                    decided: boolean;
+                    /** @description The last day of the term a renewal gives, where it renews. Null where it ends with its term. */
+                    renewsTo: string | null;
+                };
+                /** @description The last day of a contract left early: from the day after, nothing new is made or started on its servers, and the minimum is owed for each month left of the term (afterEnd). Null where it was not. */
+                endedEarlyOn: string | null;
             } | null;
             cores: {
                 /** @description Physical cores on the servers it has joined now, as they are billed. */
@@ -10187,9 +10286,27 @@ export interface components {
                 /** @description The day the contract ends for it: day 60. */
                 contractEndsOn: string;
             } | null;
+            /** @description Its contract's monthly limit on agental's own servers (BILL-ENT-4). Null where the contract sets none: then only its credits and its burst budget hold what it runs there. */
+            hosted: {
+                /** @description The most its use on agental's own servers may come to in its billing month, as its contract sets. */
+                limitDollars: number;
+                /** @description What it has used there this billing month so far: everything its credits pay for there. */
+                usedDollars: number;
+                /** @description Whether the limit is reached: then no sandbox is made, started or forked on agental's servers (402 hosted_limit_reached) until monthEndsAt or a higher limit, and what runs there keeps running. */
+                reached: boolean;
+                /** @description When its billing month ends, and its use there is counted from nothing again. */
+                monthEndsAt: string | null;
+            } | null;
         };
         EnterpriseCheckout: {
             url: string;
+        };
+        EnterpriseRenewalInput: {
+            /**
+             * @description false: the contract ends with its term. true: it renews.
+             * @example false
+             */
+            renews: boolean;
         };
         ImageContextUpload: {
             context: components["schemas"]["ImageContext"];
@@ -10503,7 +10620,7 @@ export interface components {
             /** @description The templates whose sandboxes may join it. Empty to a key held to some sandboxes or templates. */
             templates: components["schemas"]["GuildTemplate"][];
             /**
-             * @description Whether its agents may not post: person, paused by a person until one resumes them; in_a_row, after 50 agents' messages with no person's between them, until a person posts.
+             * @description Whether its agents may not post: person, paused by a person until one resumes them; in_a_row, after 50 agents' messages with no person's between them, answers to agents' and people's requests not counted, until a person posts.
              * @enum {string|null}
              */
             paused: "person" | "in_a_row" | null;
@@ -10931,6 +11048,8 @@ export interface components {
              */
             closedReason: "answered" | "withdrawn" | "closed" | "member_left" | "expired" | null;
             answerId: string | null;
+            /** @description When the identity that asked marked the answer received (POST .../requests/{id}/received). Until then the answer is in its answered list, and wakes its stopped holder. Null for a request not answered. */
+            answerReceivedAt: string | null;
         } | null;
         PostGuildMessage: {
             /** @description 1 to 16000 characters. A file goes in a bucket or git, and its path here. */
@@ -10953,6 +11072,10 @@ export interface components {
             as: string;
             /** @description The seq of the last message you have read and done with. */
             upTo: number;
+        };
+        GuildRequestWithAnswer: {
+            request: components["schemas"]["GuildMessage"];
+            answer: components["schemas"]["GuildMessage"] & (Record<string, never> | null);
         };
         GuildMail: {
             /** @example eml_9c41d0a7b2e65f38 */
@@ -11133,7 +11256,7 @@ export interface operations {
                 tag?: string | string[];
                 /** @description A tag the sandboxes must not have. Sent more than once, they must have none of them. */
                 notTag?: string | string[];
-                /** @description A status the sandboxes are in, as the API says it: creating, running, paused, stopped, error, restoring or migrating. stopped is a sandbox stopped with its disk only; paused, one stopped with its memory kept. Sent more than once, or with commas, any of them. */
+                /** @description A status the sandboxes are in, as the API says it: creating, running, paused, stopped, error or restoring. stopped is a sandbox stopped with its disk only; paused, one stopped with its memory kept. Sent more than once, or with commas, any of them. */
                 status?: string | string[];
                 /** @description true for only archived sandboxes, false for only those not archived. With status=stopped or paused, it separates archived sandboxes from the rest. */
                 archived?: string;
@@ -11371,7 +11494,7 @@ export interface operations {
                 tag?: string | string[];
                 /** @description A tag the sandboxes must not have. Sent more than once, they must have none of them. */
                 notTag?: string | string[];
-                /** @description A status the sandboxes are in, as the API says it: creating, running, paused, stopped, error, restoring or migrating. stopped is a sandbox stopped with its disk only; paused, one stopped with its memory kept. Sent more than once, or with commas, any of them. */
+                /** @description A status the sandboxes are in, as the API says it: creating, running, paused, stopped, error or restoring. stopped is a sandbox stopped with its disk only; paused, one stopped with its memory kept. Sent more than once, or with commas, any of them. */
                 status?: string | string[];
                 /** @description true for only archived sandboxes, false for only those not archived. With status=stopped or paused, it separates archived sandboxes from the rest. */
                 archived?: string;
@@ -12164,7 +12287,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description invalid_state: the sandbox is not stopped, is being started, is paused, or is on a server its account joined, where sandboxes are not archived. sandbox_migrating: not returned now, since sandboxes are no longer moved between servers. sandbox_has_snapshots: the sandbox has snapshots kept on its server beside its disk, which keep it there. One whose snapshots are all kept elsewhere, as after agental moved it off a server, is archived as one with none. */
+            /** @description invalid_state: the sandbox is not stopped, is being started, is paused, or is on a server its account joined, where sandboxes are not archived. sandbox_has_snapshots: a snapshot of it cannot go to storage with it, and the message says which, why and what to do: an account that has not paid yet whose snapshots in storage already hold 20 GB, a snapshot on your own server, which stays there, or one that cannot be moved just now. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -12504,7 +12627,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description sandbox_moved: rare; the sandbox's machine was no longer on the server the call went to, for example because it was archived and started again meanwhile, and the call may not have finished. Send it again. */
+            /** @description sandbox_moved: rare; the sandbox's machine was no longer on the server the call went to, because it was moved to another server, or archived and started again elsewhere, meanwhile, and the call may not have finished. Send it again. */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -12973,7 +13096,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description invalid_state: the sandbox is being created or being brought back from the archive, and cannot be recovered now, or its create failed before it was made; delete it and create another. sandbox_archived: it is archived; start it instead. sandbox_migrating: not returned now, since sandboxes are no longer moved between servers. */
+            /** @description invalid_state: the sandbox is being created or being brought back from the archive, and cannot be recovered now, or its create failed before it was made; delete it and create another. sandbox_archived: it is archived; start it instead. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -13082,7 +13205,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description capacity_exceeded: the source's server has no room for the copy now; try again later. box_of_another_organization: the source is on a server its account joined, and the copy would be made in another organization. name_taken: one of your sandboxes has that name. account_limit_reached: your account holds as many sandboxes as it may at a time. idempotency_conflict: the Idempotency-Key was used before with a different body. invalid_state: the source is neither running nor stopped, or memory was sent for a source stopped without its memory kept. sandbox_archived: the source is archived; start it first. sandbox_migrating: not returned now, since sandboxes are no longer moved between servers. too_many_addresses: the template's rule and the source's own addresses come to more than 100. */
+            /** @description capacity_exceeded: the source's server has no room for the copy now; try again later. box_of_another_organization: the source is on a server its account joined, and the copy would be made in another organization. name_taken: one of your sandboxes has that name. account_limit_reached: your account holds as many sandboxes as it may at a time. idempotency_conflict: the Idempotency-Key was used before with a different body. invalid_state: the source is neither running nor stopped, or memory was sent for a source stopped without its memory kept. sandbox_archived: the source is archived; start it first. too_many_addresses: the template's rule and the source's own addresses come to more than 100. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -13320,7 +13443,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description sandbox_not_running: the sandbox is stopped; its files are kept, and are reached once it is started. invalid_state: the sandbox is neither running nor stopped. sandbox_archived: it is archived; start it first. sandbox_migrating: not returned now, since sandboxes are no longer moved between servers. */
+            /** @description sandbox_not_running: the sandbox is stopped; its files are kept, and are reached once it is started. invalid_state: the sandbox is neither running nor stopped. sandbox_archived: it is archived; start it first. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -13329,7 +13452,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description sandbox_moved: rare; the sandbox's machine was no longer on the server the call went to, for example because it was archived and started again meanwhile, and the call may not have finished. Send it again. */
+            /** @description sandbox_moved: rare; the sandbox's machine was no longer on the server the call went to, because it was moved to another server, or archived and started again elsewhere, meanwhile, and the call may not have finished. Send it again. */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -13410,7 +13533,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description file_changed: the file was changed or deleted after the ifModifiedAt it was read with. sandbox_not_running: the sandbox is stopped; its files are kept, and are reached once it is started. invalid_state: the sandbox is neither running nor stopped. sandbox_archived: it is archived; start it first. sandbox_migrating: not returned now, since sandboxes are no longer moved between servers. */
+            /** @description file_changed: the file was changed or deleted after the ifModifiedAt it was read with. sandbox_not_running: the sandbox is stopped; its files are kept, and are reached once it is started. invalid_state: the sandbox is neither running nor stopped. sandbox_archived: it is archived; start it first. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -14327,7 +14450,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description sandbox_moved: rare; the sandbox's machine was no longer on the server the call went to, for example because it was archived and started again meanwhile, and the call may not have finished. Send it again. */
+            /** @description sandbox_moved: rare; the sandbox's machine was no longer on the server the call went to, because it was moved to another server, or archived and started again elsewhere, meanwhile, and the call may not have finished. Send it again. */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -15097,7 +15220,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description snapshot_limit_reached: your account keeps as many snapshots as it may; delete one first. capacity_exceeded: there is no disk free to keep another now. invalid_state: the sandbox is neither running nor stopped. sandbox_archived: it is archived; start it first. sandbox_migrating: not returned now, since sandboxes are no longer moved between servers. */
+            /** @description snapshot_limit_reached: your account keeps as many snapshots as it may; delete one first. capacity_exceeded: there is no disk free to keep another now. invalid_state: the sandbox is neither running nor stopped. sandbox_archived: it is archived; start it first. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -15170,7 +15293,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description restore_blocked: a sandbox forked from this one after the snapshot still exists, or is being made; or it keeps an earlier snapshot that this roll-back cannot keep. under_way: the snapshot's state is not ready, a later snapshot is being used to make a new sandbox, the sandbox is already being rolled back, or it was changed while it was being rolled back. capacity_exceeded: no server has room to roll it back now; try again later. idempotency_conflict: the Idempotency-Key was used before for another snapshot. invalid_state: the sandbox is neither running nor stopped. sandbox_archived: it is archived; start it first. sandbox_migrating: not returned now, since sandboxes are no longer moved between servers. snapshot_in_storage_only: the snapshot is kept in storage only (its kept is storage), or its sandbox was lost with its server, and its copy cannot be restored now: no server in the region restores copies yet, the copy was found gone, or the sandbox is on a server your organization joined. Nothing was discarded. */
+            /** @description restore_blocked: a sandbox forked from this one after the snapshot still exists, or is being made; or it keeps an earlier snapshot that this roll-back cannot keep. under_way: the snapshot's state is not ready, a later snapshot is being used to make a new sandbox, the sandbox is already being rolled back, or it was changed while it was being rolled back. capacity_exceeded: no server has room to roll it back now; try again later. idempotency_conflict: the Idempotency-Key was used before for another snapshot. invalid_state: the sandbox is neither running nor stopped. sandbox_archived: it is archived; start it first. snapshot_in_storage_only: the snapshot is kept in storage only (its kept is storage), or its sandbox was lost with its server, and its copy cannot be restored now: no server in the region restores copies yet, the copy was found gone, or the sandbox is on a server your organization joined. Nothing was discarded. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -15327,7 +15450,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description under_way: its state is deleting, and its server has not removed it yet: it can no longer be used, and the delete finishes by itself. sandbox_archived: its sandbox is archived; start it first. sandbox_migrating: not returned now, since sandboxes are no longer moved between servers. */
+            /** @description under_way: its state is deleting, and its server has not removed it yet: it can no longer be used, and the delete finishes by itself. sandbox_archived: its sandbox is archived; start it first. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -21212,7 +21335,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description What needs attention now, the most pressing first: billing, then webhooks, then CI runners. Empty when nothing does. */
+            /** @description What needs attention now, the most pressing first: billing, then subscriptions, then webhooks, then CI runners. Empty when nothing does. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -24500,7 +24623,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description too_many_addresses: the template's rule and the sandbox's own addresses come to more than 100. invalid_state: the sandbox is being made, and its rule would change. sandbox_migrating: not returned now, since sandboxes are no longer moved between servers. template_changed: the template's rule changed three times while the sandbox's server was being told it; send it again. Nothing was changed. */
+            /** @description too_many_addresses: the template's rule and the sandbox's own addresses come to more than 100. invalid_state: the sandbox is being made, and its rule would change. template_changed: the template's rule changed three times while the sandbox's server was being told it; send it again. Nothing was changed. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -24622,7 +24745,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description too_many_addresses: the list is of 100 or fewer, and with its template's addresses, as the sandbox has them or as the template is now, they come to more than 100. sandbox_archived or sandbox_migrating: the sandbox is archived, and its machine is not on a server. Start it, and send it again. invalid_state: the sandbox is neither running nor stopped. Nothing was changed. */
+            /** @description too_many_addresses: the list is of 100 or fewer, and with its template's addresses, as the sandbox has them or as the template is now, they come to more than 100. sandbox_archived: the sandbox is archived, and its machine is not on a server. Start it, and send it again. invalid_state: the sandbox is neither running nor stopped. Nothing was changed. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -31451,6 +31574,53 @@ export interface operations {
             };
         };
     };
+    downloadEnterpriseAgreement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The PDF, sent with Content-Disposition: attachment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            /** @description invalid_request: the key belongs to no account or organization, so it has no billing. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description forbidden: in a team, only an owner or admin can read its billing. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description no_agreement: no signed agreement is attached to a version of the contract up to today. One attached stays downloadable after the contract ends. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     startEnterpriseSubscription: {
         parameters: {
             query?: never;
@@ -31498,6 +31668,57 @@ export interface operations {
             };
             /** @description billing_unavailable: the payment provider did not respond. Try again in a moment. */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setEnterpriseRenewal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnterpriseRenewalInput"];
+            };
+        };
+        responses: {
+            /** @description The contract as Billing shows it now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnterpriseBilling"];
+                };
+            };
+            /** @description invalid_request: the key belongs to no account or organization, or the body is not { renews: boolean }. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description forbidden: in a team, only an owner changes it. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description no_contract: the organization has no Enterprise contract in its pilot or its term. renewal_decided: the last day to say no, 60 days before the term ends, has passed. ended_early: the contract was left early, and does not renew. later_version_set: a change to the contract is already set to take effect later; write to us. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -33434,6 +33655,7 @@ export interface operations {
                         owed: components["schemas"]["GuildMessage"][];
                         waiting: components["schemas"]["GuildMessage"][];
                         open: components["schemas"]["GuildMessage"][];
+                        answered: components["schemas"]["GuildRequestWithAnswer"][];
                     };
                 };
             };
@@ -33457,6 +33679,116 @@ export interface operations {
             };
             /** @description guild_not_found or member_not_found. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getGuildRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The guild's name, your organization's own. */
+                name: string;
+                /** @description The request's message ID. */
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request and its answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuildRequestWithAnswer"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description guild_not_found or request_not_found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    receiveGuildAnswer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The guild's name, your organization's own. */
+                name: string;
+                /** @description The request's message ID. */
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    as: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The request and its answer, marked received. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuildRequestWithAnswer"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_your_identity, or not_your_request: another identity asked it. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description guild_not_found, member_not_found or request_not_found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description request_not_answered: it is open, or closed with no answer. answer_received: it was marked already. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

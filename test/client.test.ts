@@ -184,7 +184,7 @@ test("a sandbox is made with addresses of its own, and what it may reach is read
   const { agental, sent } = scripted(
     json(201, sandbox({ templateId: "tpl_0000000000000002", network: { outbound: "allowlist", allow: ["203.0.113.7", "192.0.2.99"] } })),
     json(200, detail(["192.0.2.99"])),
-    refusal(409, "sandbox_migrating"),
+    refusal(409, "sandbox_moving"),
     json(200, detail(["198.51.100.0/24"])),
     json(200, detail([])),
     refusal(400, "rule_on_template"),
@@ -446,8 +446,8 @@ test("a read is sent again after a move, a proxy or a lost connection, and a fil
     new Response("bad gateway", { status: 502 }),
     new TypeError("fetch failed"),
     json(200, sandbox()),
-    refusal(409, "sandbox_migrating"),
-    refusal(409, "sandbox_migrating"),
+    refusal(409, "sandbox_moving"),
+    refusal(409, "sandbox_moving"),
     json(200, { path: "a.txt", bytes: 2 }),
     json(200, { path: "a.txt", encoding: "text", text: "hi" }),
     json(200, { path: "a.bin", bytes: 3 }),
@@ -3039,6 +3039,7 @@ function server(changes: Partial<Server> = {}): Server {
     publicAddress: null,
     cores: null,
     pilotHold: null,
+    joinSteps: [],
     smt: { on: null, allowed: null },
     ksm: { on: null },
     holds: { creating: 0, running: 0, stopped: 0, failed: 0, withSnapshots: 0 },
@@ -3334,4 +3335,29 @@ test("a subscription's sign-in is begun and asked after; Claude's pasted code is
   const template = new Template((agental as unknown as { http: ConstructorParameters<typeof Template>[0] }).http, { id: "tpl_1", name: "default", default: true } as never);
   assert.equal((await template.setAgent("claude", "subscription"))[0]?.use, "subscription");
   assert.deepEqual([sent[5]?.method, sent[5]?.path, sent[5]?.body], ["PUT", "/v1/templates/tpl_1/agents/claude", { use: "subscription" }]);
+});
+
+test("the organization's SSH keys are listed, let in to every template or picked ones, moved between templates and removed, each answering the sandboxes it could not reach", async () => {
+  const key = { id: "key_0", fingerprint: "SHA256:abc", type: "ssh-ed25519", comment: "ian@laptop", templates: ["*"], addedBy: "acct_1", addedAt: "2026-12-04T10:00:00.000Z" };
+  const { agental, sent } = scripted(
+    json(201, { key, notReached: [] }),
+    json(201, { key: { ...key, templates: ["tpl_1"] }, notReached: [] }),
+    json(200, { keys: [key] }),
+    json(200, key),
+    json(200, { key: { ...key, templates: ["tpl_1", "tpl_2"] }, notReached: ["sbx_0123456789abcdef"] }),
+    json(200, { notReached: [] }),
+  );
+  const line = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl ian@laptop";
+  assert.deepEqual((await agental.sshKeys.add(line)).key.templates, ["*"]);
+  assert.deepEqual([sent[0]?.method, sent[0]?.path, sent[0]?.body], ["POST", "/v1/ssh-keys", { publicKey: line }]);
+  await agental.sshKeys.add(line, { templates: ["tpl_1"] });
+  assert.deepEqual(sent[1]?.body, { publicKey: line, templates: ["tpl_1"] });
+  assert.deepEqual(await agental.sshKeys.list(), [key]);
+  assert.equal(sent[2]?.path, "/v1/ssh-keys");
+  assert.deepEqual(await agental.sshKeys.get("key_0"), key);
+  assert.equal(sent[3]?.path, "/v1/ssh-keys/key_0");
+  assert.deepEqual((await agental.sshKeys.setTemplates("key_0", ["tpl_1", "tpl_2"])).notReached, ["sbx_0123456789abcdef"]);
+  assert.deepEqual([sent[4]?.method, sent[4]?.body], ["PUT", { templates: ["tpl_1", "tpl_2"] }]);
+  assert.deepEqual(await agental.sshKeys.remove("key_0"), []);
+  assert.deepEqual([sent[5]?.method, sent[5]?.path], ["DELETE", "/v1/ssh-keys/key_0"]);
 });

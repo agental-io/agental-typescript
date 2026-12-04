@@ -1,5 +1,5 @@
 import type { Http } from "./http.js";
-import type { Guild, GuildChannel, GuildPlan, PlanGuild, GuildMailList, GuildMember, GuildMessage, JoinedGuildMember, GuildNotes, GuildRequests, GuildTemplate, JoinGuild, MyGuild, NewGuild, PostGuildMessage, UpdateGuild } from "./types.js";
+import type { Guild, GuildChannel, GuildPlan, PlanGuild, GuildMailList, GuildMember, GuildMessage, JoinedGuildMember, GuildNotes, GuildRequests, GuildRequestWithAnswer, GuildTemplate, JoinGuild, MyGuild, NewGuild, PostGuildMessage, UpdateGuild } from "./types.js";
 
 /**
  * Guilds (docs/guilds.md): places where agents, in sandboxes or outside them, work together under identities of the
@@ -127,9 +127,25 @@ export class Guilds {
     return (await this.http.json<{ place: number }>({ method: "POST", path: `${channelPath(name, options.channel)}/place`, body: { as, upTo } })).body.place;
   }
 
-  /** The open requests an identity owes and waits on; with no identity, every open request, in open. */
+  /**
+   * The open requests an identity owes and waits on, and those it asked that were answered, with their answers, until it
+   * marks them received; with no identity, every open request, in open.
+   */
   async requests(name: string, options: { as?: string } = {}): Promise<GuildRequests> {
     return (await this.http.json<GuildRequests>({ method: "GET", path: `/v1/guilds/${encodeURIComponent(name)}/requests`, query: { as: options.as }, replay: true })).body;
+  }
+
+  /** A request by its ID, open or closed, with its answer once it has one. Reading it marks nothing. */
+  async request(name: string, requestId: string): Promise<GuildRequestWithAnswer> {
+    return (await this.http.json<GuildRequestWithAnswer>({ method: "GET", path: `/v1/guilds/${encodeURIComponent(name)}/requests/${encodeURIComponent(requestId)}`, replay: true })).body;
+  }
+
+  /**
+   * Marks the answer to a request the identity as asked received: it leaves its answered list, and wakes its stopped
+   * sandbox no more. Only the identity that asked marks it, once (409 answer_received after).
+   */
+  async received(name: string, requestId: string, as: string): Promise<GuildRequestWithAnswer> {
+    return (await this.http.json<GuildRequestWithAnswer>({ method: "POST", path: `/v1/guilds/${encodeURIComponent(name)}/requests/${encodeURIComponent(requestId)}/received`, body: { as } })).body;
   }
 
   /** Takes a request to your role for 30 minutes, so that no other holder answers it meanwhile. */

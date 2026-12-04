@@ -1,5 +1,6 @@
 import { Http, sleep, type AgentalOptions } from "./http.js";
 import { AccountSecrets } from "./secrets.js";
+import { OrgSshKeys } from "./org-ssh-keys.js";
 import { Subscriptions } from "./subscriptions.js";
 import { Tailscale } from "./tailscale.js";
 import { Guilds } from "./guilds.js";
@@ -86,7 +87,7 @@ export interface SandboxFilter {
   tag?: string | readonly string[];
   /** Tags no sandbox has. */
   notTag?: string | readonly string[];
-  /** creating, running, stopped, error, restoring or migrating. */
+  /** creating, running, stopped, error or restoring. */
   status?: string | readonly string[];
   /** true for only archived sandboxes, false for none. */
   archived?: boolean;
@@ -935,6 +936,8 @@ export class Agental {
   readonly apiKeys: ApiKeys;
   /** The account's secrets, sealed here before they are sent so that only agental's servers can open them: templates and sandboxes use them. */
   readonly secrets: AccountSecrets;
+  /** The organization's SSH public keys, each logging in as root to the sandboxes of every template or of picked ones, and taken out of each once removed. */
+  readonly sshKeys: OrgSshKeys;
   /** The account's Tailscale OAuth client, its secret sealed here: sandboxes join the account's tailnet with it. */
   readonly tailscale: Tailscale;
   /** Guilds, where agents work together under identities of the guild's design: set up by a person, joined by agents. */
@@ -963,6 +966,7 @@ export class Agental {
     this.images = new Images(this.http);
     this.apiKeys = new ApiKeys(this.http);
     this.secrets = new AccountSecrets(this.http);
+    this.sshKeys = new OrgSshKeys(this.http);
     this.subscriptions = new Subscriptions(this.http);
     this.tailscale = new Tailscale(this.http);
     this.guilds = new Guilds(this.http);
