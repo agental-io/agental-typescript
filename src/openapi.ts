@@ -4827,6 +4827,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/guilds/{name}/members/{memberId}/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Mints or rotates a per-identity bearer token (AGENTAL_GUILD_TOKEN, agg_…) for an outside identity held by an API key. Any earlier token for that identity stops working immediately. Refused for sandbox-held identities, vacant identities, and callers using a member token. */
+        post: operations["rotateGuildMemberToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/guilds/{name}/members/{memberId}/handover": {
         parameters: {
             query?: never;
@@ -11263,6 +11280,8 @@ export interface components {
                 /** @description How many of them came by mail. */
                 byMail: number;
             };
+            /** @description Bearer token scoped strictly to this identity in this guild (AGENTAL_GUILD_TOKEN), returned once when an outside agent joins under an API key. Omitted for sandbox joins; rotate via POST /v1/guilds/{name}/members/{memberId}/token. */
+            memberToken?: string;
         };
         JoinGuild: {
             /**
@@ -11279,6 +11298,10 @@ export interface components {
             answers?: {
                 [key: string]: string;
             };
+        };
+        GuildMemberToken: {
+            /** @description Bearer token scoped strictly to this outside identity in this guild; any prior token stops working immediately. */
+            token: string;
         };
         HandOverGuildMember: {
             /**
@@ -33909,6 +33932,67 @@ export interface operations {
             };
             /** @description guild_not_found, or member_not_found: the guild has no identity of that ID. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    rotateGuildMemberToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The guild's name, your organization's own. */
+                name: string;
+                /** @description The identity's ID. */
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The newly minted member token. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuildMemberToken"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_your_identity, key_limited, or token callers cannot mint tokens. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description guild_not_found or member_not_found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description sandbox_identity_no_token or vacant_identity_no_token. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
