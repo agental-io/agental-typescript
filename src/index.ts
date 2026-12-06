@@ -5,7 +5,7 @@ export type { AgentalOptions } from "./http.js";
 export { Browser, Commands, Desktop, Email, Files, Sandbox, Ssh } from "./sandbox.js";
 export { Secrets, Template, Templates } from "./template.js";
 export { AccountSecrets, type AccountSecret } from "./secrets.js";
-export { EVERY_TEMPLATE, OrgSshKeys, type OrgSshKey, type OrgSshKeyChange } from "./org-ssh-keys.js";
+export { EVERY_TEMPLATE, OrgSshKeys, type OrgSshKey, type OrgSshKeyAdded, type OrgSshKeyChange } from "./org-ssh-keys.js";
 export { Subscriptions, type AgentChoice, type AgentUse, type Subscription, type SubscriptionAgent } from "./subscriptions.js";
 export { Tailscale } from "./tailscale.js";
 export { ConnectionAppsApi, Connections, type ConnectionAppInput, type ConnectionApps, type ConnectOptions } from "./connections.js";

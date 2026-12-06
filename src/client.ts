@@ -1467,9 +1467,19 @@ export class Agental {
     return (await this.http.json<Webhook>({ method: "POST", path: "/v1/webhooks", body: webhook })).body;
   }
 
-  /** One webhook, with every try of the last 30 days: the status each was answered, the event it was a try of, and which try. */
-  async getWebhook(id: string): Promise<Webhook> {
-    return (await this.http.json<Webhook>({ method: "GET", path: `/v1/webhooks/${encodeURIComponent(id)}`, replay: true })).body;
+  /** One webhook, with its recent delivery attempts (up to 100 per page; pass `before: webhook.deliveriesNext` for older ones). */
+  async getWebhook(id: string, options: { limit?: number; before?: string } = {}): Promise<Webhook> {
+    const query: Record<string, string> = {};
+    if (options.limit !== undefined) query["limit"] = String(options.limit);
+    if (options.before !== undefined) query["before"] = options.before;
+    return (
+      await this.http.json<Webhook>({
+        method: "GET",
+        path: `/v1/webhooks/${encodeURIComponent(id)}`,
+        ...(Object.keys(query).length > 0 ? { query } : {}),
+        replay: true,
+      })
+    ).body;
   }
 
   /**

@@ -2187,7 +2187,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Lists what we noticed in how the organization uses agental that costs it time or money, each with the change that puts it right: a CI pool too small, a webhook failing or turned off, credits running low, a subscription's sign-in gone stale. Worked out on each call. Billing items are only for those who may read the billing: owners and admins. */
+        /** @description Lists what we noticed in how the organization uses agental that costs it time or money, each with the change that puts it right: a CI pool too small, a webhook failing or turned off, credits running low, a subscription's sign-in gone stale, a connection signed out, failing to renew, ending or refused. Worked out on each call. Billing items are only for those who may read the billing: owners and admins; connections only for those who may read them, as GET /v1/connections lets them: a person, or a key with secret.read that reaches the whole account. */
         get: operations["listInsights"];
         put?: never;
         post?: never;
@@ -2444,10 +2444,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description The account's own connections, or with user, that user's. */
+        /** @description The account's own connections, or with user, that user's. user takes secret.read: a key with connection.read alone sees the account's own. */
         get: operations["listConnections"];
         put?: never;
-        /** @description Begins a connection's sign-in on one of agental's servers: a new connection, or one of the same name signed in again. Open the answer's signIn.url in the browser where the person approves it: it sends that browser to the service's page, and only that browser can finish it, within 30 minutes. Ask GET /v1/connections/{id} until it is signed_in. The account's own connection's token is kept as the account secret named in name; with user, it is that user's connection, kept apart from the account's secrets, and send them the link yourself. Either is sealed, and renewed by agental before it expires. */
+        /** @description Begins a connection's sign-in on one of agental's servers: a new connection, or one of the same name signed in again. Open the answer's signIn.url in the browser where the person approves it: it sends that browser to the service's page, and only that browser can finish it, within 30 minutes. Ask GET /v1/connections/{id} until it is signed_in. The account's own connection's token is kept as the account secret named in name; with user, it is that user's connection, kept apart from the account's secrets, and send them the link yourself. Either is sealed, and renewed by agental before it expires. user takes secret.write: a key with connection.link alone begins the account's own, new or signed out, and never signs in again one that is signed in or under way. */
         post: operations["connect"];
         /** @description Deletes all of one of your users' connections, as DELETE /v1/connections/{id} does each: for a user who leaves your product. */
         delete: operations["deleteUserConnections"];
@@ -2463,7 +2463,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description One connection. A sign-in under way is asked after on its server first, so this is what to ask until it is signed_in. */
+        /** @description One connection. A sign-in under way is asked after on its server first, so this is what to ask until it is signed_in. A key with connection.read alone finds the account's own connections, and none of your users'. */
         get: operations["getConnection"];
         put?: never;
         post?: never;
@@ -4204,7 +4204,7 @@ export interface paths {
         };
         /** @description Whether the sandbox has a node on the account's tailnet, and how it joined. */
         get: operations["getSandboxTailnet"];
-        /** @description Joins the sandbox to the account's tailnet as a node, or changes how it joined, running or stopped: a stopped one joins at its next start. Takes a key that reaches the whole account, as a node reaches the whole tailnet. agental's server mints the node a single-use key with the connected OAuth client; nothing in the sandbox sees the client or the key. The sandbox reaches the tailnet's addresses and the routes it takes, and the tailnet reaches the sandbox. Takes the action network.write. */
+        /** @description Joins the sandbox to the account's tailnet as a node, or changes how it joined, running or stopped: a stopped one joins at its next start. Takes a key that reaches the whole account, as a node reaches the whole tailnet. agental's server mints the node a single-use key with the connected OAuth client; nothing in the sandbox sees the client or the key. The sandbox reaches the tailnet's addresses and the routes it takes, and the tailnet reaches the sandbox. While an organization SSH key that was removed may still be in the sandbox, as its keys could not yet be put right, its node is kept off the tailnet: the settings are kept, and it joins within a minute of its keys being put right. Takes the action network.write. */
         put: operations["setSandboxTailnet"];
         post?: never;
         /** @description Takes the sandbox's node off the account's tailnet, running or stopped. Joining again later joins as a new node. Taking off a sandbox that has no node changes nothing. Takes the action network.write. */
@@ -5362,6 +5362,16 @@ export interface components {
              * @example 51.38.0.10
              */
             egressAddress: string | null;
+            /** @description The server of your organization's own it is on (region own). Null on agental's servers, and where it is on none, as one archived to your bucket. */
+            server: {
+                /** @description The server's id, as GET /v1/servers lists it. */
+                id: string;
+                /**
+                 * @description Your organization's own name for the server.
+                 * @example rack-2 server-01
+                 */
+                label: string;
+            } | null;
             /** @description What it is doing, as last read: null when it is not running, not read yet, or where GET /v1/policy says metrics is false. */
             activity: {
                 /** @description low-cpu: for the last hour, observed with enough coverage, its CPU at its busiest stayed under the line (5% of its vCPUs unless the deployment sets another). A heuristic: an agent waiting on a model or a download is busy with almost no CPU, and nothing acts on it by itself. disk-full, memory-full: at or over the line (90%). agent-silent: the agent in its machine that runs commands, reads and writes files and serves the terminal has not answered for 15 seconds or more, so those fail until it does; it was stopped or killed from inside the sandbox, or the machine is hung. A restart of the sandbox starts it again. not-read: its server has not answered for 3 minutes, and none of the others is said. */
@@ -7801,15 +7811,15 @@ export interface components {
             /** @description Stable while the same thing goes on: its kind and what it is about. */
             id: string;
             /**
-             * @description ci_pool_full: a repository's jobs waited an hour or more this week because all its runners were busy. webhook_failing: every delivery to a webhook has failed since `since`; it is turned off after 3 days of that. webhook_off: a webhook was turned off after 3 days of failures. credits_low: what is left, top-ups counted, is under 20% of what the plan gives each month, and auto-reload is off. subscription_stale: an AI subscription's sign-in is still kept, but its vendor keeps refusing it in sandboxes (401), so it must be signed in again. New kinds are added as features are; treat one you do not know by its title and detail.
+             * @description ci_pool_full: a repository's jobs waited an hour or more this week because all its runners were busy. webhook_failing: every delivery to a webhook has failed since `since`; it is turned off after 3 days of that. webhook_off: a webhook was turned off after 3 days of failures. credits_low: what is left, top-ups counted, is under 20% of what the plan gives each month, and auto-reload is off. subscription_stale: an AI subscription's sign-in is still kept, but its vendor keeps refusing it in sandboxes (401), so it must be signed in again. connection_signed_out: a connection is signed out (the service ended it, or its token expired), until it is signed in again. connection_renewal_failing: a connection's renewals failed 3 times or more in a row for a reason on the service's side. connection_ending: a connection's token, which nothing can renew, ends within 7 days. connection_service_refused: within the day, the service answered 401 or 403 to a sandbox's requests with the connection 5 times within 5 minutes. connection_request_refused: within the day, a sandbox using the connection was refused its service's sign-in or token address. An end user's connections are one item for each variable, saying how many and never whose. New kinds are added as features are; treat one you do not know by its title and detail.
              * @enum {string}
              */
-            kind: "ci_pool_full" | "webhook_failing" | "webhook_off" | "credits_low" | "subscription_stale";
+            kind: "ci_pool_full" | "webhook_failing" | "webhook_off" | "credits_low" | "subscription_stale" | "connection_signed_out" | "connection_renewal_failing" | "connection_ending" | "connection_service_refused" | "connection_request_refused";
             /** @enum {string} */
-            area: "ci_runners" | "webhooks" | "billing" | "subscriptions";
+            area: "ci_runners" | "webhooks" | "billing" | "subscriptions" | "connections";
             subject: {
                 /** @enum {string} */
-                type: "repository" | "webhook" | "organization" | "subscription";
+                type: "repository" | "webhook" | "organization" | "subscription" | "connection";
                 id: string;
                 name: string;
             };
@@ -7918,7 +7928,7 @@ export interface components {
                  *       "exec"
                  *     ]
                  */
-                actions: ("sandbox.read" | "sandbox.create" | "sandbox.fork" | "sandbox.update" | "sandbox.auto-stop" | "sandbox.stop" | "sandbox.resume" | "sandbox.delete" | "sandbox.delete-own" | "exec" | "job.read" | "job.write" | "job.run" | "file.read" | "file.write" | "agent.prompt" | "ssh" | "desktop" | "host" | "site.open" | "network.write" | "secret.read" | "secret.write" | "tailscale.read" | "tailscale.write" | "email.read" | "email.send" | "email.manage" | "snapshot.read" | "snapshot.write" | "template.read" | "template.write" | "bucket.read" | "bucket.write" | "image.read" | "image.build" | "image.cancel" | "image.delete" | "guild.read" | "guild.write" | "guild.join" | "key.manage" | "account.read" | "account.admin" | "members.read" | "members.admin" | "guild.as-person" | "*")[];
+                actions: ("sandbox.read" | "sandbox.create" | "sandbox.fork" | "sandbox.update" | "sandbox.auto-stop" | "sandbox.stop" | "sandbox.resume" | "sandbox.delete" | "sandbox.delete-own" | "exec" | "job.read" | "job.write" | "job.run" | "file.read" | "file.write" | "agent.prompt" | "ssh" | "desktop" | "host" | "site.open" | "network.write" | "secret.read" | "secret.write" | "connection.read" | "connection.link" | "tailscale.read" | "tailscale.write" | "email.read" | "email.send" | "email.manage" | "snapshot.read" | "snapshot.write" | "template.read" | "template.write" | "bucket.read" | "bucket.write" | "image.read" | "image.build" | "image.cancel" | "image.delete" | "guild.read" | "guild.write" | "guild.join" | "key.manage" | "account.read" | "account.admin" | "members.read" | "members.admin" | "guild.as-person" | "*")[];
                 /** @description The sandboxes the key is limited to, together with templateIds. Empty, with templateIds also empty and madeOnly false, means every sandbox of the account. */
                 sandboxIds: string[];
                 /** @description True for a key that can reach only the sandboxes it created and their snapshots. */
@@ -8169,7 +8179,7 @@ export interface components {
             }[];
             /** @description Where to register an OAuth app of your own at the service, or its page that says how. */
             registerUrl: string;
-            /** @description Whether agental has its own app for it, so you can connect it with service and register nothing. A service agental's servers list (github) is connected through that app alone, never an app of yours. Any other is connected through an app of your own, sealed with this service's authorizeUrl, tokenUrl, hosts, clientAuth and authorizeParams. */
+            /** @description Whether agental has its own app for it, so you can connect it with service and register nothing. A service agental's servers list (github, linear, gitlab, jira, asana, hubspot, dropbox, airtable, pagerduty) is connected through that app alone, never an app of yours, and not at all while agentalApp is false. Any other is connected through an app of your own, sealed with this service's authorizeUrl, tokenUrl, hosts, clientAuth and authorizeParams. */
             agentalApp: boolean;
         };
         ConnectionApps: {
@@ -8644,9 +8654,13 @@ export interface components {
             addedBy: string | null;
             addedAt: string;
         };
-        OrgSshKeyChange: {
+        OrgSshKeyAdded: {
             key: components["schemas"]["OrgSshKey"];
-            /** @description The sandboxes the change could not reach now: running ones whose machine could not be asked, and stopped ones whose kept SSH port could not be closed. Each is put right before its SSH port is next opened. Empty when every one was. */
+            /** @description true when the key was new to the organization. false when it had it already: the key is answered as it is, its templates unchanged, and nothing was put in any sandbox. A repeat of an ask whose answer was lost says false. */
+            added: boolean;
+            /** @description The templates that let the key in themselves and gave it up to this list, which picks them on top of those asked for. Empty when none did, and when added is false. */
+            fromTemplates: string[];
+            /** @description The sandboxes the change could not reach now: running ones whose machine could not be asked, and stopped ones whose kept SSH port could not be closed. A key let in reaches a running one at its next start. A change or a removal is tried again until it is in, and until then a key it took away may still log in there; stopping the sandbox is the sure way. Empty when every one was. */
             notReached: string[];
         };
         AddOrgSshKey: {
@@ -8664,6 +8678,11 @@ export interface components {
              * @example 482913
              */
             code?: string;
+        };
+        OrgSshKeyChange: {
+            key: components["schemas"]["OrgSshKey"];
+            /** @description The sandboxes the change could not reach now: running ones whose machine could not be asked, and stopped ones whose kept SSH port could not be closed. A key let in reaches a running one at its next start. A change or a removal is tried again until it is in, and until then a key it took away may still log in there; stopping the sandbox is the sure way. Empty when every one was. */
+            notReached: string[];
         };
         SetOrgSshKeyTemplates: {
             /**
@@ -8704,7 +8723,7 @@ export interface components {
              *       "exec"
              *     ]
              */
-            actions: ("sandbox.read" | "sandbox.create" | "sandbox.fork" | "sandbox.update" | "sandbox.auto-stop" | "sandbox.stop" | "sandbox.resume" | "sandbox.delete" | "sandbox.delete-own" | "exec" | "job.read" | "job.write" | "job.run" | "file.read" | "file.write" | "agent.prompt" | "ssh" | "desktop" | "host" | "site.open" | "network.write" | "secret.read" | "secret.write" | "tailscale.read" | "tailscale.write" | "email.read" | "email.send" | "email.manage" | "snapshot.read" | "snapshot.write" | "template.read" | "template.write" | "bucket.read" | "bucket.write" | "image.read" | "image.build" | "image.cancel" | "image.delete" | "guild.read" | "guild.write" | "guild.join" | "key.manage" | "account.read" | "account.admin" | "members.read" | "members.admin" | "guild.as-person" | "*")[];
+            actions: ("sandbox.read" | "sandbox.create" | "sandbox.fork" | "sandbox.update" | "sandbox.auto-stop" | "sandbox.stop" | "sandbox.resume" | "sandbox.delete" | "sandbox.delete-own" | "exec" | "job.read" | "job.write" | "job.run" | "file.read" | "file.write" | "agent.prompt" | "ssh" | "desktop" | "host" | "site.open" | "network.write" | "secret.read" | "secret.write" | "connection.read" | "connection.link" | "tailscale.read" | "tailscale.write" | "email.read" | "email.send" | "email.manage" | "snapshot.read" | "snapshot.write" | "template.read" | "template.write" | "bucket.read" | "bucket.write" | "image.read" | "image.build" | "image.cancel" | "image.delete" | "guild.read" | "guild.write" | "guild.join" | "key.manage" | "account.read" | "account.admin" | "members.read" | "members.admin" | "guild.as-person" | "*")[];
             /** @description The sandboxes the key is limited to, together with templateIds. Empty, with templateIds also empty and madeOnly false, means every sandbox of the account. */
             sandboxIds: string[];
             /** @description True for a key that can reach only the sandboxes it created and their snapshots. */
@@ -8746,7 +8765,7 @@ export interface components {
              *       "email.send"
              *     ]
              */
-            actions?: ("sandbox.read" | "sandbox.create" | "sandbox.fork" | "sandbox.update" | "sandbox.auto-stop" | "sandbox.stop" | "sandbox.resume" | "sandbox.delete" | "sandbox.delete-own" | "exec" | "job.read" | "job.write" | "job.run" | "file.read" | "file.write" | "agent.prompt" | "ssh" | "desktop" | "host" | "site.open" | "network.write" | "secret.read" | "secret.write" | "tailscale.read" | "tailscale.write" | "email.read" | "email.send" | "email.manage" | "snapshot.read" | "snapshot.write" | "template.read" | "template.write" | "bucket.read" | "bucket.write" | "image.read" | "image.build" | "image.cancel" | "image.delete" | "guild.read" | "guild.write" | "guild.join" | "key.manage" | "account.read" | "account.admin" | "members.read" | "members.admin" | "guild.as-person" | "*")[];
+            actions?: ("sandbox.read" | "sandbox.create" | "sandbox.fork" | "sandbox.update" | "sandbox.auto-stop" | "sandbox.stop" | "sandbox.resume" | "sandbox.delete" | "sandbox.delete-own" | "exec" | "job.read" | "job.write" | "job.run" | "file.read" | "file.write" | "agent.prompt" | "ssh" | "desktop" | "host" | "site.open" | "network.write" | "secret.read" | "secret.write" | "connection.read" | "connection.link" | "tailscale.read" | "tailscale.write" | "email.read" | "email.send" | "email.manage" | "snapshot.read" | "snapshot.write" | "template.read" | "template.write" | "bucket.read" | "bucket.write" | "image.read" | "image.build" | "image.cancel" | "image.delete" | "guild.read" | "guild.write" | "guild.join" | "key.manage" | "account.read" | "account.admin" | "members.read" | "members.admin" | "guild.as-person" | "*")[];
             /** @description Limits the key to these sandboxes, and the ones it creates. With templateIds, the key reaches only the sandboxes on those templates, so each sandbox here must be on one of them (400 sandbox_off_templates otherwise), and one moved to another template since leaves its reach. Every other sandbox, snapshot and route of the account returns 404 to it. */
             sandboxIds?: string[];
             /**
@@ -9622,6 +9641,11 @@ export interface components {
             publicAddress: string | null;
             /** @description Its physical cores (cores per socket times sockets, whether SMT is on or off), which it is billed by. Null until it has joined. */
             cores: number | null;
+            /**
+             * @description Its memory in MiB, as it last said it: a sandbox of a size with more cannot run on it. Null until it has said.
+             * @example 131072
+             */
+            memoryMb: number | null;
             /** @description Set while it takes no new sandbox because it joined past the cores the pilot runs free on, until agental raises them or the contract starts. Null where it takes them as any. */
             pilotHold: {
                 /** @description The physical cores of its servers the organization runs free on in its pilot. */
@@ -9638,6 +9662,8 @@ export interface components {
                 /** @description When it reached the step, by agental's clock. Null until it has, and for a step it reached before steps were kept or with an agent from before it says them. */
                 at: string | null;
             }[];
+            /** @description When its install stopped before it joined, by agental's clock: the lines it printed on the server say why. Null while it goes on, and once the install is run again or a new join token is made. An agent from before it never says it, and stays null. */
+            installStoppedAt: string | null;
             /** @description SMT, your choice per server: on by default, since the server holds only your own sandboxes. Install with --smt off for a server whose sandboxes run code of your own customers. */
             smt: {
                 /** @description Whether SMT is on, as the server last said. Null until it has been read since agental last started. */
@@ -18875,6 +18901,7 @@ export interface operations {
                             enabledAt: string | null;
                             /** @description Returned only by create and rotate. */
                             signingSecret?: string;
+                            /** @description Recent delivery attempts, chronological, up to 100 per page (kept 30 days, at most 1000 per webhook). */
                             deliveries: {
                                 id: string;
                                 event: string;
@@ -18887,6 +18914,8 @@ export interface operations {
                                 /** @description The attempt number for that event, from 1. Null for an event given up without a try, as the webhook was owed 10 MB of events already. */
                                 attempt: number | null;
                             }[];
+                            /** @description Returned by GET /v1/webhooks/{id}: pass as before to read older delivery attempts. Null when none are left. */
+                            deliveriesNext?: string | null;
                         }[];
                     };
                 };
@@ -18964,6 +18993,7 @@ export interface operations {
                         enabledAt: string | null;
                         /** @description Returned only by create and rotate. */
                         signingSecret?: string;
+                        /** @description Recent delivery attempts, chronological, up to 100 per page (kept 30 days, at most 1000 per webhook). */
                         deliveries: {
                             id: string;
                             event: string;
@@ -18976,6 +19006,8 @@ export interface operations {
                             /** @description The attempt number for that event, from 1. Null for an event given up without a try, as the webhook was owed 10 MB of events already. */
                             attempt: number | null;
                         }[];
+                        /** @description Returned by GET /v1/webhooks/{id}: pass as before to read older delivery attempts. Null when none are left. */
+                        deliveriesNext?: string | null;
                     };
                 };
             };
@@ -19019,7 +19051,12 @@ export interface operations {
     };
     getWebhook: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Delivery attempts per page, 1 to 100. Defaults to 100. */
+                limit?: number;
+                /** @description The deliveriesNext value from the page before: the id of its oldest delivery. */
+                before?: string;
+            };
             header?: never;
             path: {
                 id: string;
@@ -19051,6 +19088,7 @@ export interface operations {
                         enabledAt: string | null;
                         /** @description Returned only by create and rotate. */
                         signingSecret?: string;
+                        /** @description Recent delivery attempts, chronological, up to 100 per page (kept 30 days, at most 1000 per webhook). */
                         deliveries: {
                             id: string;
                             event: string;
@@ -19063,7 +19101,18 @@ export interface operations {
                             /** @description The attempt number for that event, from 1. Null for an event given up without a try, as the webhook was owed 10 MB of events already. */
                             attempt: number | null;
                         }[];
+                        /** @description Returned by GET /v1/webhooks/{id}: pass as before to read older delivery attempts. Null when none are left. */
+                        deliveriesNext?: string | null;
                     };
+                };
+            };
+            /** @description invalid_request: limit is out of range, or before is not one of this webhook's deliveries. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description Missing or invalid API key. */
@@ -19181,6 +19230,7 @@ export interface operations {
                         enabledAt: string | null;
                         /** @description Returned only by create and rotate. */
                         signingSecret?: string;
+                        /** @description Recent delivery attempts, chronological, up to 100 per page (kept 30 days, at most 1000 per webhook). */
                         deliveries: {
                             id: string;
                             event: string;
@@ -19193,6 +19243,8 @@ export interface operations {
                             /** @description The attempt number for that event, from 1. Null for an event given up without a try, as the webhook was owed 10 MB of events already. */
                             attempt: number | null;
                         }[];
+                        /** @description Returned by GET /v1/webhooks/{id}: pass as before to read older delivery attempts. Null when none are left. */
+                        deliveriesNext?: string | null;
                     };
                 };
             };
@@ -19259,6 +19311,7 @@ export interface operations {
                         enabledAt: string | null;
                         /** @description Returned only by create and rotate. */
                         signingSecret?: string;
+                        /** @description Recent delivery attempts, chronological, up to 100 per page (kept 30 days, at most 1000 per webhook). */
                         deliveries: {
                             id: string;
                             event: string;
@@ -19271,6 +19324,8 @@ export interface operations {
                             /** @description The attempt number for that event, from 1. Null for an event given up without a try, as the webhook was owed 10 MB of events already. */
                             attempt: number | null;
                         }[];
+                        /** @description Returned by GET /v1/webhooks/{id}: pass as before to read older delivery attempts. Null when none are left. */
+                        deliveriesNext?: string | null;
                     };
                 };
             };
@@ -21724,7 +21779,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description What needs attention now, the most pressing first: billing, then subscriptions, then webhooks, then CI runners. Empty when nothing does. */
+            /** @description What needs attention now, the most pressing first: billing, then subscriptions, then connections, then webhooks, then CI runners. Empty when nothing does. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -22382,7 +22437,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description key_reach_limited: the key is held to some sandboxes or templates, and connections are the whole account's. key_action_forbidden: the key may not do this. */
+            /** @description key_reach_limited: the key is held to some sandboxes or templates, and connections are the whole account's. key_action_forbidden: the key may not do this. end_user_forbidden: the key holds connection.read or connection.link, which reach the account's own connections alone: your users' take secret.read or secret.write. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -22429,7 +22484,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description key_reach_limited: the key is held to some sandboxes or templates, and connections are the whole account's. key_action_forbidden: the key may not do this. */
+            /** @description key_reach_limited: the key is held to some sandboxes or templates, and connections are the whole account's. key_action_forbidden: the key may not do this. end_user_forbidden: the key holds connection.read or connection.link, which reach the account's own connections alone: your users' take secret.read or secret.write. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -22501,7 +22556,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description key_reach_limited: the key is held to some sandboxes or templates, and connections are the whole account's. key_action_forbidden: the key may not do this. */
+            /** @description key_reach_limited: the key is held to some sandboxes or templates, and connections are the whole account's. key_action_forbidden: the key may not do this. end_user_forbidden: the key holds connection.read or connection.link, which reach the account's own connections alone: your users' take secret.read or secret.write. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -22558,7 +22613,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description key_reach_limited: the key is held to some sandboxes or templates, and connections are the whole account's. key_action_forbidden: the key may not do this. */
+            /** @description key_reach_limited: the key is held to some sandboxes or templates, and connections are the whole account's. key_action_forbidden: the key may not do this. end_user_forbidden: the key holds connection.read or connection.link, which reach the account's own connections alone: your users' take secret.read or secret.write. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -22617,7 +22672,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description key_reach_limited: the key is held to some sandboxes or templates, and connections are the whole account's. key_action_forbidden: the key may not do this. */
+            /** @description key_reach_limited: the key is held to some sandboxes or templates, and connections are the whole account's. key_action_forbidden: the key may not do this. end_user_forbidden: the key holds connection.read or connection.link, which reach the account's own connections alone: your users' take secret.read or secret.write. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -22708,7 +22763,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description key_reach_limited: the key is held to some sandboxes or templates, and connections are the whole account's. key_action_forbidden: the key may not do this. */
+            /** @description key_reach_limited: the key is held to some sandboxes or templates, and connections are the whole account's. key_action_forbidden: the key may not do this. end_user_forbidden: the key holds connection.read or connection.link, which reach the account's own connections alone: your users' take secret.read or secret.write. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -22726,7 +22781,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description service_not_offered: agental does not offer its own app for that service yet. secret_exists: the account keeps a secret of that name of its own. app_differs: the connection of that name signs in through another app. app_refused: the server could not take the app (sealed for another name, purpose or host, or with no secret). name_taken: the name cannot be used for this user. */
+            /** @description service_not_offered: agental does not offer its own app for that service yet. secret_exists: the account keeps a secret of that name of its own. app_differs: the connection of that name signs in through another app. app_refused: the server could not take the app (sealed for another name, purpose or host, or with no secret). name_taken: the name cannot be used for this user. connection_signed_in: the key holds connection.link and not secret.write, and the connection of that name is signed in or a sign-in of it is under way. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -22787,7 +22842,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description key_reach_limited: the key is held to some sandboxes or templates, and connections are the whole account's. key_action_forbidden: the key may not do this. */
+            /** @description key_reach_limited: the key is held to some sandboxes or templates, and connections are the whole account's. key_action_forbidden: the key may not do this. end_user_forbidden: the key holds connection.read or connection.link, which reach the account's own connections alone: your users' take secret.read or secret.write. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -22836,7 +22891,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description key_reach_limited: the key is held to some sandboxes or templates, and connections are the whole account's. key_action_forbidden: the key may not do this. */
+            /** @description key_reach_limited: the key is held to some sandboxes or templates, and connections are the whole account's. key_action_forbidden: the key may not do this. end_user_forbidden: the key holds connection.read or connection.link, which reach the account's own connections alone: your users' take secret.read or secret.write. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -22883,7 +22938,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description key_reach_limited: the key is held to some sandboxes or templates, and connections are the whole account's. key_action_forbidden: the key may not do this. */
+            /** @description key_reach_limited: the key is held to some sandboxes or templates, and connections are the whole account's. key_action_forbidden: the key may not do this. end_user_forbidden: the key holds connection.read or connection.link, which reach the account's own connections alone: your users' take secret.read or secret.write. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -26199,13 +26254,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The key, and the running sandboxes it could not be put in now. */
+            /** @description The key, whether it was added, and the running sandboxes it could not be put in now. */
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["OrgSshKeyChange"];
+                    "application/json": components["schemas"]["OrgSshKeyAdded"];
                 };
             };
             /** @description invalid_request: publicKey is not one OpenSSH public key line, or templates is empty or puts "*" beside ids. code_required: a person signed in with two-factor sign-in on sent no code for a new key. invalid_code: the code is wrong. code_used: the six digits were already used. */
@@ -26354,11 +26409,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        key: components["schemas"]["OrgSshKey"];
-                        /** @description The sandboxes the change could not reach now: running ones whose machine could not be asked, and stopped ones whose kept SSH port could not be closed. Each is put right before its SSH port is next opened. Empty when every one was. */
-                        notReached: string[];
-                    };
+                    "application/json": components["schemas"]["OrgSshKeyChange"];
                 };
             };
             /** @description invalid_request: templates is empty, or puts "*" beside ids. code_required: a person signed in with two-factor sign-in on sent no code for a change that lets the key in to more sandboxes. invalid_code: the code is wrong. code_used: the six digits were already used. */
@@ -26436,7 +26487,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        /** @description The sandboxes the change could not reach now: running ones whose machine could not be asked, and stopped ones whose kept SSH port could not be closed. Each is put right before its SSH port is next opened. Empty when every one was. */
+                        /** @description The sandboxes the change could not reach now: running ones whose machine could not be asked, and stopped ones whose kept SSH port could not be closed. A key let in reaches a running one at its next start. A change or a removal is tried again until it is in, and until then a key it took away may still log in there; stopping the sandbox is the sure way. Empty when every one was. */
                         notReached: string[];
                     };
                 };

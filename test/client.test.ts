@@ -64,6 +64,7 @@ function sandbox(changes: Partial<SandboxInfo> = {}): SandboxInfo {
     hostId: null,
     activity: null,
     egressAddress: null,
+    server: null,
     vmIsolation: true,
     resources: { vcpu: 1, memoryMb: 2048, diskGb: 10 },
     error: null,
@@ -1988,6 +1989,7 @@ test("webhooks are listed, added, read, changed, given a new secret and deleted 
     json(200, { webhooks: [hook()] }),
     json(201, hook({ signingSecret: "whsec_one" })),
     json(200, hook()),
+    json(200, hook()),
     json(200, hook({ events: ["*"] })),
     json(200, hook({ signingSecret: "whsec_two" })),
     new Response(null, { status: 204 }),
@@ -2004,16 +2006,19 @@ test("webhooks are listed, added, read, changed, given a new secret and deleted 
   assert.deepEqual(await agental.getWebhook("wh_5b0e1d7c93a24f68"), hook());
   assert.deepEqual([sent[2]?.method, sent[2]?.path], ["GET", "/v1/webhooks/wh_5b0e1d7c93a24f68"]);
 
+  assert.deepEqual(await agental.getWebhook("wh_5b0e1d7c93a24f68", { limit: 40, before: "dlv_001" }), hook());
+  assert.deepEqual([sent[3]?.method, sent[3]?.path], ["GET", "/v1/webhooks/wh_5b0e1d7c93a24f68?limit=40&before=dlv_001"]);
+
   // Only what is changed is sent.
   assert.deepEqual((await agental.updateWebhook("wh_5b0e1d7c93a24f68", { events: ["*"] })).events, ["*"]);
-  assert.deepEqual([sent[3]?.method, sent[3]?.path, sent[3]?.body], ["PATCH", "/v1/webhooks/wh_5b0e1d7c93a24f68", { events: ["*"] }]);
+  assert.deepEqual([sent[4]?.method, sent[4]?.path, sent[4]?.body], ["PATCH", "/v1/webhooks/wh_5b0e1d7c93a24f68", { events: ["*"] }]);
 
   assert.equal((await agental.rotateWebhookSecret("wh_5b0e1d7c93a24f68")).signingSecret, "whsec_two");
-  assert.deepEqual([sent[4]?.method, sent[4]?.path], ["POST", "/v1/webhooks/wh_5b0e1d7c93a24f68/rotate"]);
+  assert.deepEqual([sent[5]?.method, sent[5]?.path], ["POST", "/v1/webhooks/wh_5b0e1d7c93a24f68/rotate"]);
 
   await agental.deleteWebhook("wh_5b0e1d7c93a24f68");
-  assert.deepEqual([sent[5]?.method, sent[5]?.path], ["DELETE", "/v1/webhooks/wh_5b0e1d7c93a24f68"]);
-  assert.equal(sent.length, 6);
+  assert.deepEqual([sent[6]?.method, sent[6]?.path], ["DELETE", "/v1/webhooks/wh_5b0e1d7c93a24f68"]);
+  assert.equal(sent.length, 7);
 });
 
 test("a webhook is turned off and on again by calls of their own, and says when and why it is off", async () => {
@@ -3041,8 +3046,10 @@ function server(changes: Partial<Server> = {}): Server {
     agent: { state: "waiting", version: null, lastSeenAt: null, joinTokenExpiresAt: "2026-12-02T09:00:00.000Z" },
     publicAddress: null,
     cores: null,
+    memoryMb: null,
     pilotHold: null,
     joinSteps: [],
+    installStoppedAt: null,
     smt: { on: null, allowed: null },
     ksm: { on: null },
     holds: { creating: 0, running: 0, stopped: 0, failed: 0, withSnapshots: 0 },
@@ -3514,8 +3521,8 @@ test("a subscription's sign-in is begun and asked after; Claude's pasted code is
 test("the organization's SSH keys are listed, let in to every template or picked ones, moved between templates and removed, each answering the sandboxes it could not reach", async () => {
   const key = { id: "key_0", fingerprint: "SHA256:abc", type: "ssh-ed25519", comment: "ian@laptop", templates: ["*"], addedBy: "acct_1", addedAt: "2026-12-04T10:00:00.000Z" };
   const { agental, sent } = scripted(
-    json(201, { key, notReached: [] }),
-    json(201, { key: { ...key, templates: ["tpl_1"] }, notReached: [] }),
+    json(201, { key, added: true, fromTemplates: [], notReached: [] }),
+    json(201, { key: { ...key, templates: ["tpl_1", "tpl_2"] }, added: true, fromTemplates: ["tpl_2"], notReached: [] }),
     json(200, { keys: [key] }),
     json(200, key),
     json(200, { key: { ...key, templates: ["tpl_1", "tpl_2"] }, notReached: ["sbx_0123456789abcdef"] }),
@@ -3524,7 +3531,8 @@ test("the organization's SSH keys are listed, let in to every template or picked
   const line = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl ian@laptop";
   assert.deepEqual((await agental.sshKeys.add(line)).key.templates, ["*"]);
   assert.deepEqual([sent[0]?.method, sent[0]?.path, sent[0]?.body], ["POST", "/v1/ssh-keys", { publicKey: line }]);
-  await agental.sshKeys.add(line, { templates: ["tpl_1"] });
+  const picked = await agental.sshKeys.add(line, { templates: ["tpl_1"] });
+  assert.deepEqual([picked.added, picked.fromTemplates], [true, ["tpl_2"]]);
   assert.deepEqual(sent[1]?.body, { publicKey: line, templates: ["tpl_1"] });
   assert.deepEqual(await agental.sshKeys.list(), [key]);
   assert.equal(sent[2]?.path, "/v1/ssh-keys");
