@@ -2673,9 +2673,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description What a sandbox made from the template starts as: its size, a snapshot or a new machine, how long it runs after each start, its region, and whether it is spot. */
+        /** @description What a sandbox made from the template starts as: its size, a snapshot or a new machine, how long it runs after each start and what its time limit does, its region, and whether it is spot. */
         get: operations["getTemplateStart"];
-        /** @description Sets what a sandbox made from the template starts as, from now on: its size, a snapshot or a new machine, how long it runs after each start, its region, and whether it is spot. Sandboxes made before are never changed by it: their size, their disk, their time limit, their region and spot are their own. size, snapshotId, ttlSeconds, region and spot sent with POST /v1/sandboxes win over this. size is sent each time, and a snapshotId left out is a new machine, except to an API key held to some sandboxes that is shown the start's snapshot as null: it keeps it. A ttlSeconds, region or spot left out stays as it was. */
+        /** @description Sets what a sandbox made from the template starts as, from now on: its size, a snapshot or a new machine, how long it runs after each start and what its time limit does, its region, and whether it is spot. Sandboxes made before are never changed by it: their size, their disk, their time limit, their region and spot are their own. size, snapshotId, ttlSeconds, onTimeout, region and spot sent with POST /v1/sandboxes win over this. size is sent each time, and a snapshotId left out is a new machine, except to an API key held to some sandboxes that is shown the start's snapshot as null: it keeps it. A ttlSeconds, onTimeout, region or spot left out stays as it was. */
         put: operations["setTemplateStart"];
         post?: never;
         delete?: never;
@@ -4930,6 +4930,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/guilds/{name}/barriers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Active (unreceived) waitFor barriers in the guild, optionally filtered to one identity you hold. */
+        get: operations["listGuildBarriers"];
+        put?: never;
+        /** @description Creates a waitFor barrier that waits for multiple requests together and settles into a single guild.barrier_ready / AGENTAL_TRIGGER_BARRIER wake. */
+        post: operations["createGuildBarrier"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/guilds/{name}/barriers/{barrierId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Reads one barrier and all of its watched requests and answers. */
+        get: operations["getGuildBarrier"];
+        put?: never;
+        post?: never;
+        /** @description Cancels and deletes a barrier: its owner (as), or a person / guild.write key. */
+        delete: operations["deleteGuildBarrier"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/guilds/{name}/barriers/{barrierId}/received": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Marks a ready barrier received, retiring it and marking its answered child requests owned by this identity received. */
+        post: operations["receiveGuildBarrier"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/guilds/{name}/requests/{requestId}": {
         parameters: {
             query?: never;
@@ -5114,6 +5167,110 @@ export interface paths {
         post?: never;
         /** @description Closes the guild to a sandbox it was opened to by name: its token no longer reaches the guild, unless its template is attached or it holds an identity there. End its identities to take it out altogether. */
         delete: operations["detachGuildSandbox"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/guilds/{name}/approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists typed approvals scoped to this guild. */
+        get: operations["listGuildApprovals"];
+        put?: never;
+        /** @description Creates a typed human approval scoped to this guild and opens a linked guild request that settles automatically when a signed-in approver decides via POST /v1/approvals/{approvalId}/decide. */
+        post: operations["requestGuildApproval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/guilds/{name}/approvals/{approvalId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Reads one guild approval and checks fail-closed whether it is currently valid for the optional digest query parameter. */
+        get: operations["getGuildApproval"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists typed approvals for your organization. */
+        get: operations["listApprovals"];
+        put?: never;
+        /** @description Requests a typed human approval bound to a subject and exact digest. Any prior pending or approved approval for the same subject with a different digest is automatically superseded. */
+        post: operations["createApproval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/approvals/{approvalId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Reads one approval and verifies fail-closed whether it is currently valid (approved, unexpired, not superseded, and matching the optional digest query parameter). */
+        get: operations["getApproval"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/approvals/{approvalId}/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Grants or rejects a pending approval. Only a signed-in organization member matching the approval's approvers may decide; API keys, sandbox tokens, guild tokens, and OAuth apps are refused. */
+        post: operations["decideApproval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/approvals/{approvalId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Cancels a pending approval. */
+        post: operations["cancelApproval"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -5523,7 +5680,7 @@ export interface components {
              */
             templateId?: string;
             /**
-             * @description What its time limit does when it runs out. delete (the default): the sandbox is deleted, with its disk, and one whose create failed is deleted once its time limit has passed since it was created. stop: it is stopped and its disk kept, as a stop asked for keeps it. pause: it is paused, its memory kept too, as POST /v1/sandboxes/{id}/pause does, and a resume carries on where it was; for an account that has made its first top-up (before it, 409 memory_needs_top_up), where the deployment keeps memory (otherwise 501). A stop asked for always keeps the disk, whatever this says.
+             * @description What its time limit does when it runs out. Left out, its template's start says, and where that says nothing, delete. delete: the sandbox is deleted, with its disk, and one whose create failed is deleted once its time limit has passed since it was created. stop: it is stopped and its disk kept, as a stop asked for keeps it. pause: it is paused, its memory kept too, as POST /v1/sandboxes/{id}/pause does, and a resume carries on where it was; for an account that has made its first top-up (before it, 409 memory_needs_top_up), where the deployment keeps memory (otherwise 501). A stop asked for always keeps the disk, whatever this says.
              * @example stop
              * @enum {string}
              */
@@ -7173,6 +7330,8 @@ export interface components {
                 memberName: string | null;
                 /** @description The request's id, as AGENTAL_TRIGGER_REQUEST: GET /v1/guilds/{name}/requests lists it while it is open. */
                 request: string;
+                /** @description The barrier's id when a request barrier settled and woke its owner, as AGENTAL_TRIGGER_BARRIER. */
+                barrier?: string;
             } | null;
         };
         CreateJob: {
@@ -7249,7 +7408,7 @@ export interface components {
                 };
             };
             /**
-             * @description What else starts it, at most 10: another job's run ending (job.run_finished), its command given AGENTAL_TRIGGER_JOB, AGENTAL_TRIGGER_RUN and AGENTAL_TRIGGER_OUTCOME; or mail arriving at a sandbox's address (email.received), given AGENTAL_TRIGGER_SANDBOX and AGENTAL_TRIGGER_EMAIL, the message's id; or a request to an identity of a guild that the job's sandbox holds (guild.request), given AGENTAL_TRIGGER_GUILD, AGENTAL_TRIGGER_MEMBER and AGENTAL_TRIGGER_REQUEST. An answer to a request the identity asked starts it too, while its sandbox is stopped and until the identity marks the answer received, given the request's ID. A request to the identity starts it only while its sandbox is stopped; one to the identity's role, taken by nobody, starts it only while every holder of the role is stopped, and then the job of one holder alone: the most recently stopped, one not archived first, and the next where its run cannot start. Its command is then typically agental guild work <guild> --as <identity> --once -- <agent>. The job's sandbox must hold the identity (400 otherwise). They are not given where an API key of the account held to some sandboxes or templates reaches the run's sandbox but not the job or sandbox that started it. A run an event starts is given the inputs' defaults, and goes by overlap as any run; events that start 60 runs of a job within a minute pause it. A chain that comes back to the job itself is refused, and a job with after: delete takes none. A sandbox's address takes mail from anyone. Given, it replaces the events the job had; [] takes them all away. A key held to some sandboxes replaces only those it is shown: the ones naming a job or sandbox it does not reach stay.
+             * @description What else starts it, at most 10: another job's run ending (job.run_finished), its command given AGENTAL_TRIGGER_JOB, AGENTAL_TRIGGER_RUN and AGENTAL_TRIGGER_OUTCOME; or mail arriving at a sandbox's address (email.received), given AGENTAL_TRIGGER_SANDBOX and AGENTAL_TRIGGER_EMAIL, the message's id; or a request to an identity of a guild that the job's sandbox holds (guild.request), given AGENTAL_TRIGGER_GUILD, AGENTAL_TRIGGER_MEMBER and AGENTAL_TRIGGER_REQUEST (plus AGENTAL_TRIGGER_BARRIER when a waitFor barrier settles). An answer to a request the identity asked starts it too, while its sandbox is stopped and until the identity marks the answer received, given the request's ID. A request to the identity starts it only while its sandbox is stopped; one to the identity's role, taken by nobody, starts it only while every holder of the role is stopped, and then the job of one holder alone: the most recently stopped, one not archived first, and the next where its run cannot start. Its command is then typically agental guild work <guild> --as <identity> --once -- <agent>. The job's sandbox must hold the identity (400 otherwise). They are not given where an API key of the account held to some sandboxes or templates reaches the run's sandbox but not the job or sandbox that started it. A run an event starts is given the inputs' defaults, and goes by overlap as any run; events that start 60 runs of a job within a minute pause it. A chain that comes back to the job itself is refused, and a job with after: delete takes none. A sandbox's address takes mail from anyone. Given, it replaces the events the job had; [] takes them all away. A key held to some sandboxes replaces only those it is shown: the ones naming a job or sandbox it does not reach stay.
              * @example [
              *       {
              *         "on": "job.run_finished",
@@ -7395,7 +7554,7 @@ export interface components {
                 };
             };
             /**
-             * @description What else starts it, at most 10: another job's run ending (job.run_finished), its command given AGENTAL_TRIGGER_JOB, AGENTAL_TRIGGER_RUN and AGENTAL_TRIGGER_OUTCOME; or mail arriving at a sandbox's address (email.received), given AGENTAL_TRIGGER_SANDBOX and AGENTAL_TRIGGER_EMAIL, the message's id; or a request to an identity of a guild that the job's sandbox holds (guild.request), given AGENTAL_TRIGGER_GUILD, AGENTAL_TRIGGER_MEMBER and AGENTAL_TRIGGER_REQUEST. An answer to a request the identity asked starts it too, while its sandbox is stopped and until the identity marks the answer received, given the request's ID. A request to the identity starts it only while its sandbox is stopped; one to the identity's role, taken by nobody, starts it only while every holder of the role is stopped, and then the job of one holder alone: the most recently stopped, one not archived first, and the next where its run cannot start. Its command is then typically agental guild work <guild> --as <identity> --once -- <agent>. The job's sandbox must hold the identity (400 otherwise). They are not given where an API key of the account held to some sandboxes or templates reaches the run's sandbox but not the job or sandbox that started it. A run an event starts is given the inputs' defaults, and goes by overlap as any run; events that start 60 runs of a job within a minute pause it. A chain that comes back to the job itself is refused, and a job with after: delete takes none. A sandbox's address takes mail from anyone. Given, it replaces the events the job had; [] takes them all away. A key held to some sandboxes replaces only those it is shown: the ones naming a job or sandbox it does not reach stay.
+             * @description What else starts it, at most 10: another job's run ending (job.run_finished), its command given AGENTAL_TRIGGER_JOB, AGENTAL_TRIGGER_RUN and AGENTAL_TRIGGER_OUTCOME; or mail arriving at a sandbox's address (email.received), given AGENTAL_TRIGGER_SANDBOX and AGENTAL_TRIGGER_EMAIL, the message's id; or a request to an identity of a guild that the job's sandbox holds (guild.request), given AGENTAL_TRIGGER_GUILD, AGENTAL_TRIGGER_MEMBER and AGENTAL_TRIGGER_REQUEST (plus AGENTAL_TRIGGER_BARRIER when a waitFor barrier settles). An answer to a request the identity asked starts it too, while its sandbox is stopped and until the identity marks the answer received, given the request's ID. A request to the identity starts it only while its sandbox is stopped; one to the identity's role, taken by nobody, starts it only while every holder of the role is stopped, and then the job of one holder alone: the most recently stopped, one not archived first, and the next where its run cannot start. Its command is then typically agental guild work <guild> --as <identity> --once -- <agent>. The job's sandbox must hold the identity (400 otherwise). They are not given where an API key of the account held to some sandboxes or templates reaches the run's sandbox but not the job or sandbox that started it. A run an event starts is given the inputs' defaults, and goes by overlap as any run; events that start 60 runs of a job within a minute pause it. A chain that comes back to the job itself is refused, and a job with after: delete takes none. A sandbox's address takes mail from anyone. Given, it replaces the events the job had; [] takes them all away. A key held to some sandboxes replaces only those it is shown: the ones naming a job or sandbox it does not reach stay.
              * @example [
              *       {
              *         "on": "job.run_finished",
@@ -7497,6 +7656,8 @@ export interface components {
                 memberName: string | null;
                 /** @description The request's id, as AGENTAL_TRIGGER_REQUEST: GET /v1/guilds/{name}/requests lists it while it is open. */
                 request: string;
+                /** @description The barrier's id when a request barrier settled and woke its owner, as AGENTAL_TRIGGER_BARRIER. */
+                barrier?: string;
             } | null;
             /** @description The last 262,144 characters its command wrote to stdout, as it ran or, once it ended, as kept with the values of the sandbox's plain variables masked as ••••. Null where it has no command, its output is no longer kept (data retention), or outputHidden is true. */
             stdout: string | null;
@@ -7578,7 +7739,7 @@ export interface components {
                 };
             };
             /**
-             * @description What else starts it, at most 10: another job's run ending (job.run_finished), its command given AGENTAL_TRIGGER_JOB, AGENTAL_TRIGGER_RUN and AGENTAL_TRIGGER_OUTCOME; or mail arriving at a sandbox's address (email.received), given AGENTAL_TRIGGER_SANDBOX and AGENTAL_TRIGGER_EMAIL, the message's id; or a request to an identity of a guild that the job's sandbox holds (guild.request), given AGENTAL_TRIGGER_GUILD, AGENTAL_TRIGGER_MEMBER and AGENTAL_TRIGGER_REQUEST. An answer to a request the identity asked starts it too, while its sandbox is stopped and until the identity marks the answer received, given the request's ID. A request to the identity starts it only while its sandbox is stopped; one to the identity's role, taken by nobody, starts it only while every holder of the role is stopped, and then the job of one holder alone: the most recently stopped, one not archived first, and the next where its run cannot start. Its command is then typically agental guild work <guild> --as <identity> --once -- <agent>. The job's sandbox must hold the identity (400 otherwise). They are not given where an API key of the account held to some sandboxes or templates reaches the run's sandbox but not the job or sandbox that started it. A run an event starts is given the inputs' defaults, and goes by overlap as any run; events that start 60 runs of a job within a minute pause it. A chain that comes back to the job itself is refused, and a job with after: delete takes none. A sandbox's address takes mail from anyone. Given, it replaces the events the job had; [] takes them all away. A key held to some sandboxes replaces only those it is shown: the ones naming a job or sandbox it does not reach stay.
+             * @description What else starts it, at most 10: another job's run ending (job.run_finished), its command given AGENTAL_TRIGGER_JOB, AGENTAL_TRIGGER_RUN and AGENTAL_TRIGGER_OUTCOME; or mail arriving at a sandbox's address (email.received), given AGENTAL_TRIGGER_SANDBOX and AGENTAL_TRIGGER_EMAIL, the message's id; or a request to an identity of a guild that the job's sandbox holds (guild.request), given AGENTAL_TRIGGER_GUILD, AGENTAL_TRIGGER_MEMBER and AGENTAL_TRIGGER_REQUEST (plus AGENTAL_TRIGGER_BARRIER when a waitFor barrier settles). An answer to a request the identity asked starts it too, while its sandbox is stopped and until the identity marks the answer received, given the request's ID. A request to the identity starts it only while its sandbox is stopped; one to the identity's role, taken by nobody, starts it only while every holder of the role is stopped, and then the job of one holder alone: the most recently stopped, one not archived first, and the next where its run cannot start. Its command is then typically agental guild work <guild> --as <identity> --once -- <agent>. The job's sandbox must hold the identity (400 otherwise). They are not given where an API key of the account held to some sandboxes or templates reaches the run's sandbox but not the job or sandbox that started it. A run an event starts is given the inputs' defaults, and goes by overlap as any run; events that start 60 runs of a job within a minute pause it. A chain that comes back to the job itself is refused, and a job with after: delete takes none. A sandbox's address takes mail from anyone. Given, it replaces the events the job had; [] takes them all away. A key held to some sandboxes replaces only those it is shown: the ones naming a job or sandbox it does not reach stay.
              * @example [
              *       {
              *         "on": "job.run_finished",
@@ -8375,6 +8536,11 @@ export interface components {
             image: string | null;
             /** @description Seconds a sandbox made from the template runs after each start before its time limit acts (it is deleted unless onTimeout says stop or pause), when the create names none. Null is the deployment's default. */
             ttlSeconds: number | null;
+            /**
+             * @description What that time limit does when it runs out: delete (with its disk), stop (its disk kept), or pause (its memory kept too). Delete unless it was set.
+             * @enum {string}
+             */
+            onTimeout: "delete" | "stop" | "pause";
             /**
              * @description The region a sandbox made from the template is made in, when the create names no region and no snapshot of its own. Null is the account's default region.
              * @example eu
@@ -10973,12 +11139,22 @@ export interface components {
             postsPerMinute: number | null;
             /** @description The roles a holder may post to, by to or toRole; null for everyone. A post to everyone, or to another role, is refused 403 post_not_allowed. An answer goes to its asker whatever this says. */
             postsTo: string[] | null;
+            onAnswer: components["schemas"]["GuildHandoff"];
             /**
              * @description The role's address in the guild's mail domain: its name in lower case, spaces and what an address cannot hold as hyphens. Mail to it from your organization's people becomes a request to the role. Null where the guild has no mail domain, or the name has nothing an address can hold.
              * @example blog-manager@marketing.k7m2x9qd.agental.email
              */
             address: string | null;
         };
+        /** @description Optional linear next-hop handoff applied automatically when a request to this role is answered; null for none. */
+        GuildHandoff: {
+            /** @description Role to receive the follow-up message once the request is answered. */
+            toRole: string;
+            /** @description Channel for the handoff message. */
+            channel: string;
+            /** @description True to open a follow-up request to toRole; false to post an announcement. */
+            asRequest: boolean;
+        } | null;
         GuildFormField: {
             /**
              * @description What the answer is kept under: lower-case letters, digits and underscores, up to 40, starting with a letter. Not name or role, which every guild asks.
@@ -11076,6 +11252,7 @@ export interface components {
                     postsPerMinute: number | null;
                     /** @description The roles a holder may post to, by to or toRole; null for everyone. A post to everyone, or to another role, is refused 403 post_not_allowed. An answer goes to its asker whatever this says. */
                     postsTo: string[] | null;
+                    onAnswer: components["schemas"]["GuildHandoff"];
                 }[];
                 form: components["schemas"]["GuildFormField"][];
                 /** @description The templates found, each with the roles its sandboxes would take. */
@@ -11118,6 +11295,15 @@ export interface components {
                 postsPerMinute?: number | null;
                 /** @description The roles a holder may post to, by to or toRole; null for everyone. A post to everyone, or to another role, is refused 403 post_not_allowed. An answer goes to its asker whatever this says. */
                 postsTo?: string[] | null;
+                /** @description Optional linear next-hop handoff applied automatically when a request to this role is answered. */
+                onAnswer?: {
+                    /** @description Role to hand off to once the request is answered. */
+                    toRole: string;
+                    /** @description Channel to post the handoff into (roles default to general; per-request defaults to the request's channel). */
+                    channel?: string;
+                    /** @description Post the handoff as a request (true, default) or a message (false). */
+                    asRequest?: boolean;
+                } | null;
                 /** @description Ignored: a role's address follows its name. */
                 address?: string | null;
             }[];
@@ -11190,6 +11376,15 @@ export interface components {
                 postsPerMinute?: number | null;
                 /** @description The roles a holder may post to, by to or toRole; null for everyone. A post to everyone, or to another role, is refused 403 post_not_allowed. An answer goes to its asker whatever this says. */
                 postsTo?: string[] | null;
+                /** @description Optional linear next-hop handoff applied automatically when a request to this role is answered. */
+                onAnswer?: {
+                    /** @description Role to hand off to once the request is answered. */
+                    toRole: string;
+                    /** @description Channel to post the handoff into (roles default to general; per-request defaults to the request's channel). */
+                    channel?: string;
+                    /** @description Post the handoff as a request (true, default) or a message (false). */
+                    asRequest?: boolean;
+                } | null;
                 /** @description Ignored: a role's address follows its name. */
                 address?: string | null;
             }[];
@@ -11242,6 +11437,15 @@ export interface components {
                 postsPerMinute?: number | null;
                 /** @description The roles a holder may post to, by to or toRole; null for everyone. A post to everyone, or to another role, is refused 403 post_not_allowed. An answer goes to its asker whatever this says. */
                 postsTo?: string[] | null;
+                /** @description Optional linear next-hop handoff applied automatically when a request to this role is answered. */
+                onAnswer?: {
+                    /** @description Role to hand off to once the request is answered. */
+                    toRole: string;
+                    /** @description Channel to post the handoff into (roles default to general; per-request defaults to the request's channel). */
+                    channel?: string;
+                    /** @description Post the handoff as a request (true, default) or a message (false). */
+                    asRequest?: boolean;
+                } | null;
                 /** @description Ignored: a role's address follows its name. */
                 address?: string | null;
             }[];
@@ -11357,6 +11561,15 @@ export interface components {
              * @example eml_9c41d0a7b2e65f38
              */
             mailId: string | null;
+            onAnswer: components["schemas"]["GuildHandoff"] & unknown;
+            /** @description For an auto-handoff message, the answered request that triggered it. */
+            parentRequestId: string | null;
+            /** @description Automatic handoff depth from the originating request (0 for direct posts). */
+            handoffDepth: number;
+            /** @description For an answered request whose answer triggered an auto-handoff, the posted handoff message ID. */
+            handoffMessageId: string | null;
+            /** @description Linked typed approval ID when this request is a human approval gate; null otherwise. */
+            approvalId: string | null;
         };
         /** @description For a request, its state; null for any other message. */
         GuildRequestState: {
@@ -11388,6 +11601,15 @@ export interface components {
             request?: boolean;
             /** @description The request this answers, in the same channel; it closes it. An answer prompts no reply. */
             answers?: string;
+            /** @description For a request, overrides the target role's default onAnswer handoff; pass null to disable automatic handoff for this request. */
+            onAnswer?: {
+                /** @description Role to hand off to once the request is answered. */
+                toRole: string;
+                /** @description Channel to post the handoff into (roles default to general; per-request defaults to the request's channel). */
+                channel?: string;
+                /** @description Post the handoff as a request (true, default) or a message (false). */
+                asRequest?: boolean;
+            } | null;
         };
         GuildPlace: {
             /** @description Your identity. */
@@ -11398,6 +11620,38 @@ export interface components {
         GuildRequestWithAnswer: {
             request: components["schemas"]["GuildMessage"];
             answer: components["schemas"]["GuildMessage"] & (Record<string, never> | null);
+        };
+        GuildBarrierWithRequests: {
+            barrier: components["schemas"]["GuildBarrier"];
+            requests: components["schemas"]["GuildRequestWithAnswer"][];
+        };
+        GuildBarrier: {
+            /** @example gbr_0123456789abcdef */
+            id: string;
+            guildId: string;
+            /** @description The identity that owns this barrier. */
+            memberId: string;
+            parentRequestId: string | null;
+            label: string | null;
+            /** @description The requests this barrier waits on, in the order given. */
+            requestIds: string[];
+            /** @enum {string} */
+            status: "open" | "ready" | "received";
+            createdAt: string;
+            readyAt: string | null;
+            receivedAt: string | null;
+        };
+        NewGuildBarrier: {
+            /** @description The identity owning this barrier, one you hold. */
+            as: string;
+            /** @description 1 to 50 request IDs to wait on together. */
+            waitFor: string[];
+            /** @description Optional parent request ID this fan-out belongs to. */
+            parentRequestId?: string;
+            /** @description Optional label, 1 to 200 characters. */
+            label?: string;
+            /** @description Idempotency key for creating this barrier. */
+            retryKey?: string;
         };
         GuildMail: {
             /** @example eml_9c41d0a7b2e65f38 */
@@ -11436,6 +11690,90 @@ export interface components {
             sandboxId: string;
             /** @description The roles it may take in the guild; null for any role. */
             roles: string[] | null;
+        };
+        Approval: {
+            /** @example apr_0123456789abcdef */
+            id: string;
+            /** @enum {string} */
+            kind: "guild_gate" | "connection_write" | "custom";
+            /** @example deploy:web:prod */
+            subject: string;
+            /** @example sha256:9f86d081884c7d659a2feaa0c55ad015 */
+            digest: string;
+            /** @example Deploy commit 9f86d081 to production */
+            summary: string;
+            url: string | null;
+            approvers: components["schemas"]["ApprovalApprovers"];
+            /** @enum {string} */
+            status: "pending" | "approved" | "rejected" | "expired" | "superseded" | "cancelled";
+            expiresAt: string;
+            createdAt: string;
+            requestedBy: {
+                /** @enum {string} */
+                kind: "member" | "person" | "key" | "sandbox";
+                id: string;
+                name: string;
+            };
+            decidedBy: {
+                userId: string;
+                name: string;
+            } | null;
+            decidedAt: string | null;
+            decisionNote: string | null;
+            supersededBy: string | null;
+            guildId: string | null;
+            guildRequestId: string | null;
+            connectionId: string | null;
+        };
+        ApprovalApprovers: {
+            /** @enum {string} */
+            kind: "owners_and_admins";
+        } | {
+            /** @enum {string} */
+            kind: "any_member";
+        } | {
+            /** @enum {string} */
+            kind: "users";
+            userIds: string[];
+        };
+        NewGuildApproval: {
+            subject: string;
+            digest: string;
+            summary: string;
+            url?: string | null;
+            approvers?: components["schemas"]["ApprovalApprovers"];
+            expiresInMinutes?: number;
+            /** @description Channel to post the approval request in (default general). */
+            channel?: string;
+            /** @description The identity requesting approval (required for sandboxes and join keys). */
+            as?: string;
+            retryKey?: string;
+        };
+        NewApproval: {
+            /**
+             * @description Approval kind: custom (default), guild_gate, or connection_write.
+             * @enum {string}
+             */
+            kind?: "guild_gate" | "connection_write" | "custom";
+            /** @description Logical target identifier; a new digest for the same subject supersedes earlier pending/approved approvals. */
+            subject: string;
+            /** @description Exact hash, commit, amount, or content fingerprint being approved. */
+            digest: string;
+            /** @description Human-readable description of what is being approved. */
+            summary: string;
+            /** @description Optional http/https link to inspect the diff, PR, or action. */
+            url?: string | null;
+            approvers?: components["schemas"]["ApprovalApprovers"] & unknown;
+            /** @description Minutes until the approval expires (5 to 43200, default 1440). */
+            expiresInMinutes?: number;
+            guildId?: string | null;
+            connectionId?: string | null;
+            retryKey?: string;
+        };
+        DecideApproval: {
+            /** @enum {string} */
+            decision: "approved" | "rejected";
+            note?: string;
         };
     };
     responses: never;
@@ -18979,7 +19317,7 @@ export interface operations {
                      */
                     url: string;
                     /**
-                     * @description The events to send, at most 20 entries: sandbox.created, sandbox.started, sandbox.stopped, sandbox.paused (a stop that kept its memory, never also sent as sandbox.stopped; a pause whose memory could not be kept is sandbox.stopped with memoryKept false), sandbox.resumed (a start that carried on from a pause, never also sent as sandbox.started; a resume whose memory could not be put back is sandbox.started with resumed false), sandbox.archived, sandbox.error, sandbox.moved, sandbox.deleted, sandbox.auto_stop_set, sandbox.labels_changed, sandbox.low_cpu, sandbox.upgraded (a spot sandbox made standard), sandbox.reclaim_chance (a spot sandbox's chance of being stopped crossed its warnAt), sandbox.lost (its only copy was on a server that failed for good), sandbox.restart_planned (agental will stop it no sooner than stopAt, at least a minute on, and start it again: to move it, or for a security fix), prompt.created, email.received, email.delivered, email.bounced, member.invited, member.joined, member.removed, member.role_changed, key.revoked, template.created, template.updated, template.secrets_changed (named, never with a value), template.labels_changed, template.deleted, and Headroom's limits.burst_started, limits.burst_ended, limits.refused, limits.running_count_reached, limits.budget_threshold and limits.budget_reached, which concern the organization rather than a sandbox, and a job's job.created, job.updated, job.deleted, job.run_started, job.run_finished, job.run_failed, job.recovered and job.paused, and the account's tailnet's tailscale.node_down (a sandbox's node found down, tried again within the hour) and tailscale.disconnected (the account disconnected its Tailscale client), and a guild's guild.message, guild.request_open (sent with its guild.message), guild.member_joined, guild.member_left, guild.paused and guild.resumed, and a connection's connection.connected, connection.signed_out (with why), connection.removed, connection.sign_in_failed (with why: not approved, not finished, or lost), connection.renewal_failed (with why, failures in a row and nextTryAt; at the first of a run of failures, and again when its reason changes) and connection.request_refused (a sandbox asked for a connection's token or sign-in address and was refused, with the sandbox, the host and how many; once a day per sandbox at most) and connection.service_refused (the service answered a sandbox's requests with the connection's token 401 or 403, 5 times or more within 5 minutes, with the hosts and how many of each; then once an hour per sandbox and connection at most), each naming the connection, its user for one of your users', and its app, never a token. A group name with .*, as limits.*, job.* or sandbox.*, means every event in the group, including ones added later; * alone means every event, the default. A * anywhere else, or a name that is not one of these, is rejected. An event has the same id in every webhook it is sent to, and sandbox.* and limits.* events are also sent as log records to the collector set with PUT /v1/telemetry.
+                     * @description The events to send, at most 20 entries: sandbox.created, sandbox.started, sandbox.stopped, sandbox.paused (a stop that kept its memory, never also sent as sandbox.stopped; a pause whose memory could not be kept is sandbox.stopped with memoryKept false), sandbox.resumed (a start that carried on from a pause, never also sent as sandbox.started; a resume whose memory could not be put back is sandbox.started with resumed false), sandbox.archived, sandbox.error, sandbox.moved, sandbox.deleted, sandbox.auto_stop_set, sandbox.labels_changed, sandbox.low_cpu, sandbox.upgraded (a spot sandbox made standard), sandbox.reclaim_chance (a spot sandbox's chance of being stopped crossed its warnAt), sandbox.lost (its only copy was on a server that failed for good), sandbox.restart_planned (agental will stop it no sooner than stopAt, at least a minute on, and start it again: to move it, or for a security fix), prompt.created, email.received, email.delivered, email.bounced, member.invited, member.joined, member.removed, member.role_changed, key.revoked, template.created, template.updated, template.secrets_changed (named, never with a value), template.labels_changed, template.deleted, and Headroom's limits.burst_started, limits.burst_ended, limits.refused, limits.running_count_reached, limits.budget_threshold and limits.budget_reached, which concern the organization rather than a sandbox, and a job's job.created, job.updated, job.deleted, job.run_started, job.run_finished, job.run_failed, job.recovered and job.paused, and the account's tailnet's tailscale.node_down (a sandbox's node found down, tried again within the hour) and tailscale.disconnected (the account disconnected its Tailscale client), and a guild's guild.message, guild.request_open (sent with its guild.message), guild.barrier_ready, guild.member_joined, guild.member_left, guild.paused and guild.resumed, and an approval's approval.requested and approval.decided, and a connection's connection.connected, connection.signed_out (with why), connection.removed, connection.sign_in_failed (with why: not approved, not finished, or lost), connection.renewal_failed (with why, failures in a row and nextTryAt; at the first of a run of failures, and again when its reason changes) and connection.request_refused (a sandbox asked for a connection's token or sign-in address and was refused, with the sandbox, the host and how many; once a day per sandbox at most) and connection.service_refused (the service answered a sandbox's requests with the connection's token 401 or 403, 5 times or more within 5 minutes, with the hosts and how many of each; then once an hour per sandbox and connection at most), each naming the connection, its user for one of your users', and its app, never a token. A group name with .*, as limits.*, job.* or sandbox.*, means every event in the group, including ones added later; * alone means every event, the default. A * anywhere else, or a name that is not one of these, is rejected. An event has the same id in every webhook it is sent to, and sandbox.* and limits.* events are also sent as log records to the collector set with PUT /v1/telemetry.
                      * @example [
                      *       "sandbox.created",
                      *       "sandbox.error",
@@ -19214,7 +19552,7 @@ export interface operations {
                      */
                     url?: string;
                     /**
-                     * @description The events to send, at most 20 entries: sandbox.created, sandbox.started, sandbox.stopped, sandbox.paused (a stop that kept its memory, never also sent as sandbox.stopped; a pause whose memory could not be kept is sandbox.stopped with memoryKept false), sandbox.resumed (a start that carried on from a pause, never also sent as sandbox.started; a resume whose memory could not be put back is sandbox.started with resumed false), sandbox.archived, sandbox.error, sandbox.moved, sandbox.deleted, sandbox.auto_stop_set, sandbox.labels_changed, sandbox.low_cpu, sandbox.upgraded (a spot sandbox made standard), sandbox.reclaim_chance (a spot sandbox's chance of being stopped crossed its warnAt), sandbox.lost (its only copy was on a server that failed for good), sandbox.restart_planned (agental will stop it no sooner than stopAt, at least a minute on, and start it again: to move it, or for a security fix), prompt.created, email.received, email.delivered, email.bounced, member.invited, member.joined, member.removed, member.role_changed, key.revoked, template.created, template.updated, template.secrets_changed (named, never with a value), template.labels_changed, template.deleted, and Headroom's limits.burst_started, limits.burst_ended, limits.refused, limits.running_count_reached, limits.budget_threshold and limits.budget_reached, which concern the organization rather than a sandbox, and a job's job.created, job.updated, job.deleted, job.run_started, job.run_finished, job.run_failed, job.recovered and job.paused, and the account's tailnet's tailscale.node_down (a sandbox's node found down, tried again within the hour) and tailscale.disconnected (the account disconnected its Tailscale client), and a guild's guild.message, guild.request_open (sent with its guild.message), guild.member_joined, guild.member_left, guild.paused and guild.resumed, and a connection's connection.connected, connection.signed_out (with why), connection.removed, connection.sign_in_failed (with why: not approved, not finished, or lost), connection.renewal_failed (with why, failures in a row and nextTryAt; at the first of a run of failures, and again when its reason changes) and connection.request_refused (a sandbox asked for a connection's token or sign-in address and was refused, with the sandbox, the host and how many; once a day per sandbox at most) and connection.service_refused (the service answered a sandbox's requests with the connection's token 401 or 403, 5 times or more within 5 minutes, with the hosts and how many of each; then once an hour per sandbox and connection at most), each naming the connection, its user for one of your users', and its app, never a token. A group name with .*, as limits.*, job.* or sandbox.*, means every event in the group, including ones added later; * alone means every event, the default. A * anywhere else, or a name that is not one of these, is rejected. An event has the same id in every webhook it is sent to, and sandbox.* and limits.* events are also sent as log records to the collector set with PUT /v1/telemetry.
+                     * @description The events to send, at most 20 entries: sandbox.created, sandbox.started, sandbox.stopped, sandbox.paused (a stop that kept its memory, never also sent as sandbox.stopped; a pause whose memory could not be kept is sandbox.stopped with memoryKept false), sandbox.resumed (a start that carried on from a pause, never also sent as sandbox.started; a resume whose memory could not be put back is sandbox.started with resumed false), sandbox.archived, sandbox.error, sandbox.moved, sandbox.deleted, sandbox.auto_stop_set, sandbox.labels_changed, sandbox.low_cpu, sandbox.upgraded (a spot sandbox made standard), sandbox.reclaim_chance (a spot sandbox's chance of being stopped crossed its warnAt), sandbox.lost (its only copy was on a server that failed for good), sandbox.restart_planned (agental will stop it no sooner than stopAt, at least a minute on, and start it again: to move it, or for a security fix), prompt.created, email.received, email.delivered, email.bounced, member.invited, member.joined, member.removed, member.role_changed, key.revoked, template.created, template.updated, template.secrets_changed (named, never with a value), template.labels_changed, template.deleted, and Headroom's limits.burst_started, limits.burst_ended, limits.refused, limits.running_count_reached, limits.budget_threshold and limits.budget_reached, which concern the organization rather than a sandbox, and a job's job.created, job.updated, job.deleted, job.run_started, job.run_finished, job.run_failed, job.recovered and job.paused, and the account's tailnet's tailscale.node_down (a sandbox's node found down, tried again within the hour) and tailscale.disconnected (the account disconnected its Tailscale client), and a guild's guild.message, guild.request_open (sent with its guild.message), guild.barrier_ready, guild.member_joined, guild.member_left, guild.paused and guild.resumed, and an approval's approval.requested and approval.decided, and a connection's connection.connected, connection.signed_out (with why), connection.removed, connection.sign_in_failed (with why: not approved, not finished, or lost), connection.renewal_failed (with why, failures in a row and nextTryAt; at the first of a run of failures, and again when its reason changes) and connection.request_refused (a sandbox asked for a connection's token or sign-in address and was refused, with the sandbox, the host and how many; once a day per sandbox at most) and connection.service_refused (the service answered a sandbox's requests with the connection's token 401 or 403, 5 times or more within 5 minutes, with the hosts and how many of each; then once an hour per sandbox and connection at most), each naming the connection, its user for one of your users', and its app, never a token. A group name with .*, as limits.*, job.* or sandbox.*, means every event in the group, including ones added later; * alone means every event, the default. A * anywhere else, or a name that is not one of these, is rejected. An event has the same id in every webhook it is sent to, and sandbox.* and limits.* events are also sent as log records to the collector set with PUT /v1/telemetry.
                      * @example [
                      *       "sandbox.created",
                      *       "sandbox.error",
@@ -23865,10 +24203,16 @@ export interface operations {
                      */
                     image?: string | null;
                     /**
-                     * @description Seconds a sandbox made from the template runs after each start before its time limit acts (deletes it, unless the sandbox is made with onTimeout). Null is the deployment's default, and left out it stays as it was. At most maxTtlSeconds of GET /v1/policy. Sandboxes made before keep their own.
+                     * @description Seconds a sandbox made from the template runs after each start before its time limit acts (deletes it, unless onTimeout says stop or pause). Null is the deployment's default, and left out it stays as it was. At most maxTtlSeconds of GET /v1/policy. Sandboxes made before keep their own.
                      * @example 7200
                      */
                     ttlSeconds?: number | null;
+                    /**
+                     * @description What that time limit does: delete (with its disk), stop (its disk kept) or pause (its memory kept too). Left out it stays as it was, and a create sends its own onTimeout over it. Pause is refused with 409 spot_keeps_no_memory on a spot template, and 409 memory_needs_top_up before the account's first top-up. Sandboxes made before keep their own.
+                     * @example stop
+                     * @enum {string}
+                     */
+                    onTimeout?: "delete" | "stop" | "pause";
                     /**
                      * @description The region sandboxes made from it are made in, when the create names no region and no snapshot of its own: one GET /v1/regions lists. Null is the account's default region, and left out it stays as it was. With a snapshotId, it has to be the snapshot's region. 400 unsupported_region, 400 region_mismatch.
                      * @example eu
@@ -23930,7 +24274,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description template_start_unavailable: to an API key held to some sandboxes, the start's snapshot, which it does not reach and keeps when snapshotId is left out, does not fit this size, or is in another region than the one sent. spot_needs_top_up: spot was sent before the account's first top-up. spot_not_on_own_servers: spot with the region own. */
+            /** @description template_start_unavailable: to an API key held to some sandboxes, the start's snapshot, which it does not reach and keeps when snapshotId is left out, does not fit this size, or is in another region than the one sent. spot_needs_top_up: spot was sent before the account's first top-up. spot_not_on_own_servers: spot with the region own. memory_needs_top_up: onTimeout pause was sent before the account's first top-up. spot_keeps_no_memory: onTimeout pause was sent for a spot template. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -34332,6 +34676,7 @@ export interface operations {
                         waiting: components["schemas"]["GuildMessage"][];
                         open: components["schemas"]["GuildMessage"][];
                         answered: components["schemas"]["GuildRequestWithAnswer"][];
+                        barriers: components["schemas"]["GuildBarrierWithRequests"][];
                     };
                 };
             };
@@ -34355,6 +34700,314 @@ export interface operations {
             };
             /** @description guild_not_found or member_not_found. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listGuildBarriers: {
+        parameters: {
+            query?: {
+                /** @description Your identity, to list its barriers only. */
+                as?: string;
+            };
+            header?: never;
+            path: {
+                /** @description The guild's name, your organization's own. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The unreceived barriers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        barriers: components["schemas"]["GuildBarrierWithRequests"][];
+                    };
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_your_identity. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description guild_not_found or member_not_found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createGuildBarrier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The guild's name, your organization's own. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewGuildBarrier"];
+            };
+        };
+        responses: {
+            /** @description The barrier its retryKey made earlier. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuildBarrierWithRequests"];
+                };
+            };
+            /** @description The created barrier. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuildBarrierWithRequests"];
+                };
+            };
+            /** @description invalid_barrier. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_your_identity. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description guild_not_found, member_not_found or request_not_found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description too_many_barriers. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getGuildBarrier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The guild's name, your organization's own. */
+                name: string;
+                /** @description The barrier's ID. */
+                barrierId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The barrier and its requests. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuildBarrierWithRequests"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description guild_not_found or barrier_not_found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteGuildBarrier: {
+        parameters: {
+            query?: {
+                /** @description Your identity, when deleting your own barrier as an agent. */
+                as?: string;
+            };
+            header?: never;
+            path: {
+                /** @description The guild's name, your organization's own. */
+                name: string;
+                /** @description The barrier's ID. */
+                barrierId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description identity_required. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_your_identity or not_your_barrier. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description guild_not_found, member_not_found or barrier_not_found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    receiveGuildBarrier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The guild's name, your organization's own. */
+                name: string;
+                /** @description The barrier's ID. */
+                barrierId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    as: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The barrier, marked received. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuildBarrierWithRequests"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_your_identity or not_your_barrier. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description guild_not_found, member_not_found or barrier_not_found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description barrier_not_ready or barrier_received. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -35051,6 +35704,463 @@ export interface operations {
             };
             /** @description guild_not_found, or guild_sandbox_not_found: the guild was not open to that sandbox by name. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listGuildApprovals: {
+        parameters: {
+            query?: {
+                status?: "pending" | "approved" | "rejected" | "expired" | "superseded" | "cancelled";
+                subject?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description The guild's name, your organization's own. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The guild's approvals. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        approvals: components["schemas"]["Approval"][];
+                    };
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description guild_not_found: your organization has no guild of that name. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    requestGuildApproval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The guild's name, your organization's own. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewGuildApproval"];
+            };
+        };
+        responses: {
+            /** @description Existing approval and linked guild request matched by retryKey. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        approval: components["schemas"]["Approval"];
+                        request: components["schemas"]["GuildMessage"] & (Record<string, never> | null);
+                    };
+                };
+            };
+            /** @description The created approval and linked guild request. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        approval: components["schemas"]["Approval"];
+                        request: components["schemas"]["GuildMessage"];
+                    };
+                };
+            };
+            /** @description identity_required, invalid_approval, or unknown_approver. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description guild_not_found, channel_not_found, or member_not_found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description guild_paused. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description posting_too_fast or guild_messages_limit. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getGuildApproval: {
+        parameters: {
+            query?: {
+                digest?: string;
+            };
+            header?: never;
+            path: {
+                /** @description The guild's name, your organization's own. */
+                name: string;
+                /** @description The approval ID. */
+                approvalId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The approval and whether it is valid. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        approval: components["schemas"]["Approval"];
+                        valid: boolean;
+                    };
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description guild_not_found or approval_not_found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listApprovals: {
+        parameters: {
+            query?: {
+                status?: "pending" | "approved" | "rejected" | "expired" | "superseded" | "cancelled";
+                subject?: string;
+                guildId?: string;
+                kind?: "guild_gate" | "connection_write" | "custom";
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The approvals. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        approvals: components["schemas"]["Approval"][];
+                    };
+                };
+            };
+            /** @description Missing or invalid credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createApproval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewApproval"];
+            };
+        };
+        responses: {
+            /** @description Existing approval matched by retryKey. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Approval"];
+                };
+            };
+            /** @description The created approval. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Approval"];
+                };
+            };
+            /** @description invalid_approval or unknown_approver. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description guild_not_found when guildId does not belong to your organization. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getApproval: {
+        parameters: {
+            query?: {
+                /** @description Expected digest to verify against the approved digest. */
+                digest?: string;
+            };
+            header?: never;
+            path: {
+                /** @description The approval ID. */
+                approvalId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The approval and whether it is valid for the checked digest. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        approval: components["schemas"]["Approval"];
+                        valid: boolean;
+                    };
+                };
+            };
+            /** @description Missing or invalid credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description approval_not_found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    decideApproval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The approval ID. */
+                approvalId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecideApproval"];
+            };
+        };
+        responses: {
+            /** @description The decided approval. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Approval"];
+                };
+            };
+            /** @description invalid_approval. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description session_required or not_an_approver. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description approval_not_found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description approval_expired or approval_decided. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    cancelApproval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The approval ID. */
+                approvalId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The cancelled approval. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Approval"];
+                };
+            };
+            /** @description Missing or invalid credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_your_approval or key_action_forbidden. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description approval_not_found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description approval_expired or approval_decided. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

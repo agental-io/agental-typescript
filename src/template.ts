@@ -254,18 +254,21 @@ export class Template {
 
   /**
    * Sets what a sandbox made from it starts as, from now on: its size, the snapshot it starts
-   * from, and how many seconds it runs after each start before it is stopped, 60 at the
+   * from, and how many seconds it runs after each start before its time limit acts, 60 at the
    * least. snapshotId left out or null is a new machine. ttlSeconds left out stays as it was,
    * and null is the deployment's default. One over maxTtlSeconds of policy() is refused with
-   * ttl_too_long. region is where a sandbox made from it is made when its create names no
-   * region: null is the account's default, and left out it stays as it was. spot, as
-   * { onReclaim: "delete" }, makes sandboxes made from it spot unless their create says
-   * otherwise: null makes standard ones, and left out it stays as it was. Sandboxes made before
-   * keep their size, their disk, their time limit, their region and spot. image is one of your images
-   * (agental.images) for them to start from: "my-app" follows its current build, "my-app@7" pins build 7. Not with a
-   * snapshotId; left out it stays as it was, unless a snapshotId is sent, which takes its place; null is our own image.
+   * ttl_too_long. onTimeout is what that time limit does: "delete" (with its disk), "stop" (its
+   * disk kept) or "pause" (its memory kept too, after the account's first top-up). Left out it
+   * stays as it was, and a create's own onTimeout wins over it. region is where a sandbox made
+   * from it is made when its create names no region: null is the account's default, and left
+   * out it stays as it was. spot, as { onReclaim: "delete" }, makes sandboxes made from it spot
+   * unless their create says otherwise: null makes standard ones, and left out it stays as it
+   * was. Sandboxes made before keep their size, their disk, their time limit, their region and
+   * spot. image is one of your images (agental.images) for them to start from: "my-app" follows
+   * its current build, "my-app@7" pins build 7. Not with a snapshotId; left out it stays as it
+   * was, unless a snapshotId is sent, which takes its place; null is our own image.
    */
-  async setStart(start: { size: Size; snapshotId?: string | null; image?: string | null; ttlSeconds?: number | null; region?: string | null; spot?: SpotOptions | null }): Promise<TemplateStart> {
+  async setStart(start: { size: Size; snapshotId?: string | null; image?: string | null; ttlSeconds?: number | null; onTimeout?: "delete" | "stop" | "pause"; region?: string | null; spot?: SpotOptions | null }): Promise<TemplateStart> {
     const set = (await this.http.json<TemplateStart>({ method: "PUT", path: `${this.path}/start`, body: start, replay: true })).body;
     this.info = { ...this.info, start: set };
     return set;
