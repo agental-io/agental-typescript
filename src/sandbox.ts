@@ -118,7 +118,8 @@ export interface CreateOptions extends BurstOptions {
    */
   image?: string | null;
   /**
-   * How many seconds it runs after each start before it is stopped, 60 at the least. Left
+   * How many seconds it runs after each start before its time limit acts (it is deleted,
+   * unless onTimeout says stop or pause), 60 at the least. Left
    * out, the template's start says, and where that says none, the deployment's default.
    * null is the deployment's default, whatever the template says. Over maxTtlSeconds of
    * policy() it is refused with ttl_too_long. update() changes it later, and setAutoStop()
@@ -1202,6 +1203,11 @@ export class Sandbox {
     return this.info.pendingSize ?? null;
   }
 
+  /** The image of your organization's it was made from, as last read, with whether it holds a desktop: null for one of agental's own image. */
+  get image(): SandboxInfo["image"] {
+    return this.info.image ?? null;
+  }
+
   /** The IPv4 address its connections to the internet leave from, as last read while it ran: null when it is not running or that is not known. */
   get egressAddress(): string | null {
     return this.info.egressAddress ?? null;
@@ -1218,7 +1224,8 @@ export class Sandbox {
   }
 
   /**
-   * Changes its name, or how many seconds it runs after each start before it is stopped,
+   * Changes its name, or how many seconds it runs after each start before its time limit
+   * acts (it is deleted, unless onTimeout says stop or pause),
    * null for the deployment's default. A ttlSeconds set while it runs puts its stop back to
    * its last start and the new ttlSeconds, in place of one setAutoStop() moved. tags are put
    * in place of its own, and metadata is merged into its own, null taking a key away: its

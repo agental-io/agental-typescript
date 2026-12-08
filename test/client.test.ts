@@ -65,6 +65,7 @@ function sandbox(changes: Partial<SandboxInfo> = {}): SandboxInfo {
     activity: null,
     egressAddress: null,
     server: null,
+    image: null,
     vmIsolation: true,
     resources: { vcpu: 1, memoryMb: 2048, diskGb: 10 },
     error: null,
@@ -1893,6 +1894,21 @@ test("a guild is made, attached, joined, listed, left and handed over by calls o
       ["GET", "/v1/guilds/mine", undefined],
       ["POST", "/v1/guilds/marketing/members/gmb_1/handover", { sandboxId: "sbx_2" }],
       ["DELETE", "/v1/guilds/marketing/members/gmb_1", undefined],
+    ],
+  );
+});
+
+test("a role is served by Claude Haiku in one call, and its runner taken away in another", async () => {
+  const runner = { agent: "claude", model: "haiku", templateId: "tpl_1" };
+  const guild = { id: "gld_1", name: "shop", brief: "", roles: [{ name: "reviewer", seats: 1, onDelete: "keep", runner }], form: [], templates: [], createdAt: "t", updatedAt: "t" };
+  const { agental, sent } = scripted(json(200, guild), json(200, { ...guild, roles: [{ ...guild.roles[0], runner: null }] }));
+  assert.deepEqual((await agental.guilds.setRunner("shop", "blog manager", { agent: "claude", model: "haiku", templateName: "guild-review" })).roles[0]?.runner, runner);
+  assert.equal((await agental.guilds.deleteRunner("shop", "reviewer")).roles[0]?.runner, null);
+  assert.deepEqual(
+    sent.map((one) => [one.method, one.path, one.body]),
+    [
+      ["PUT", "/v1/guilds/shop/roles/blog%20manager/runner", { agent: "claude", model: "haiku", templateName: "guild-review" }],
+      ["DELETE", "/v1/guilds/shop/roles/reviewer/runner", undefined],
     ],
   );
 });

@@ -3539,7 +3539,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Lets the terminal in, with a key that does all the account can, made in one organization the person is in: organizationId, else the one the command asked for, else the one they act in on the site. Where the account has two-factor sign-in on, it takes a code from the app, as code: the key outlives the session that allowed it. */
+        /** @description Lets the terminal in, with a key that does all the account can, made in one organization the person is in: organizationId, else the one the command asked for, else the one they act in on the site. Where the account has two-factor sign-in on, it takes a code from the app, as code: the key outlives the session that allowed it. A session that passed the second step of its sign-in in the last 10 minutes is not asked again (GET /v1/auth/me says until when), except for an admin key, which always takes a code. */
         post: operations["allowCliSignIn"];
         delete?: never;
         options?: never;
@@ -4774,6 +4774,24 @@ export interface paths {
         patch: operations["updateGuild"];
         trace?: never;
     };
+    "/v1/guilds/{name}/roles/{role}/runner": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Sets what serves one role: a coding agent, the model it runs on, and the template whose sandboxes run it. {"agent": "claude", "model": "haiku", "templateName": "guild-review"} has the role served by Claude Haiku. The agent reaches its vendor by the template's own choice for it (subscription or API key: PUT /v1/templates/{id}/agents/{agent}); the guild keeps no key. Sent again, it replaces the role's runner. */
+        put: operations["setGuildRoleRunner"];
+        post?: never;
+        /** @description Takes away what serves a role: nothing in the guild names an agent or model for it any more. */
+        delete: operations["deleteGuildRoleRunner"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/guilds/{name}/templates/{templateId}": {
         parameters: {
             query?: never;
@@ -5276,6 +5294,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/apps/coding-agents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Connects a coding agent on the caller's computer as an app with a key of its own, as `npx agental@latest` does for each agent it finds. The key reaches only the sandboxes it makes, works and deletes in them, is taken at /v1/mcp alone, and its sandboxes stop by themselves as any app's do. It is listed in GET /v1/apps, and deleting it there disconnects it. Only an API key with key.manage may ask, never a person signed in to the site, an app or an admin key, and the new key is never stronger than it. The key is returned only in this response. */
+        post: operations["connectCodingAgent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -5545,6 +5580,21 @@ export interface components {
                  * @example rack-2 server-01
                  */
                 label: string;
+            } | null;
+            /** @description The image of your organization's it was made from. Null for a sandbox of agental's own image, which has the desktop and the browser where GET /v1/policy offers them. */
+            image: {
+                /**
+                 * @description The image's name, as GET /v1/images lists it.
+                 * @example my-app
+                 */
+                name: string;
+                /**
+                 * @description The number of the build it was made from.
+                 * @example 3
+                 */
+                build: number;
+                /** @description Whether its image holds a desktop and a browser to drive from outside: true for one built FROM agental:full. False for one built on the basic base (FROM agental), whose sandboxes have neither, whatever GET /v1/policy says. */
+                desktop: boolean;
             } | null;
             /** @description What it is doing, as last read: null when it is not running, not read yet, or where GET /v1/policy says metrics is false. */
             activity: {
@@ -11140,6 +11190,8 @@ export interface components {
             /** @description The roles a holder may post to, by to or toRole; null for everyone. A post to everyone, or to another role, is refused 403 post_not_allowed. An answer goes to its asker whatever this says. */
             postsTo: string[] | null;
             onAnswer: components["schemas"]["GuildHandoff"];
+            runner: components["schemas"]["GuildRunner"];
+            holder: components["schemas"]["GuildRoleHolder"];
             /**
              * @description The role's address in the guild's mail domain: its name in lower case, spaces and what an address cannot hold as hyphens. Mail to it from your organization's people becomes a request to the role. Null where the guild has no mail domain, or the name has nothing an address can hold.
              * @example blog-manager@marketing.k7m2x9qd.agental.email
@@ -11154,6 +11206,39 @@ export interface components {
             channel: string;
             /** @description True to open a follow-up request to toRole; false to post an announcement. */
             asRequest: boolean;
+        } | null;
+        /** @description The agent and model that serve the role, and the template they run on; null for none. */
+        GuildRunner: {
+            /**
+             * @description The coding agent that serves the role: claude (Claude Code), codex (Codex), copilot (Copilot CLI) or grok.
+             * @enum {string}
+             */
+            agent: "claude" | "codex" | "copilot" | "grok";
+            /**
+             * @description The model the agent runs on, as its own --model takes it (haiku, opus, gpt-5.1-codex); null for the agent's default.
+             * @example haiku
+             */
+            model: string | null;
+            /**
+             * @description The template whose sandboxes run the agent. The agent reaches its vendor by that template's own choice for it, subscription or API key. Null where the guild's templates are not shown: to an agent in GET /v1/guilds/mine, and to a key held to some sandboxes or templates.
+             * @example tpl_0123456789abcdef
+             */
+            templateId: string | null;
+        } | null;
+        /** @description For a role with a runner: the sandbox agental keeps to hold it, woken by each request to the role. Null for none, and where the guild's templates are not shown. */
+        GuildRoleHolder: {
+            /**
+             * @description making: agental is making its sandbox. ready: it sleeps, stopped, until a request to the role wakes it. failed: it could not be made, or was lost; reason says why, and setting the runner again makes it anew.
+             * @enum {string}
+             */
+            state: "making" | "ready" | "failed";
+            reason: string | null;
+            /** @description The sandbox agental made to hold the role: billed as any, running only while it answers. */
+            sandboxId: string | null;
+            /** @description The identity it holds the role as. */
+            memberId: string | null;
+            /** @description The job a request to the role runs in it. */
+            jobId: string | null;
         } | null;
         GuildFormField: {
             /**
@@ -11253,6 +11338,7 @@ export interface components {
                     /** @description The roles a holder may post to, by to or toRole; null for everyone. A post to everyone, or to another role, is refused 403 post_not_allowed. An answer goes to its asker whatever this says. */
                     postsTo: string[] | null;
                     onAnswer: components["schemas"]["GuildHandoff"];
+                    runner: components["schemas"]["GuildRunner"];
                 }[];
                 form: components["schemas"]["GuildFormField"][];
                 /** @description The templates found, each with the roles its sandboxes would take. */
@@ -11304,8 +11390,30 @@ export interface components {
                     /** @description Post the handoff as a request (true, default) or a message (false). */
                     asRequest?: boolean;
                 } | null;
+                /** @description The agent and model that serve the role, and the template they run on. Refused 409 agent_off where that template has the agent off. Left out of a change, it stays as it was; null takes it away. */
+                runner?: {
+                    /**
+                     * @description claude, codex, copilot or grok.
+                     * @enum {string}
+                     */
+                    agent: "claude" | "codex" | "copilot" | "grok";
+                    /**
+                     * @description As the agent's --model takes it, up to 100 characters; null or left out for the agent's default.
+                     * @example haiku
+                     */
+                    model?: string | null;
+                    /** @description The template its agent runs on, by its ID; or give templateName. null: the template the role's runner has now, as a guild read back with its templates hidden gives it. */
+                    templateId?: string | null;
+                    /**
+                     * @description The template its agent runs on, by its name; or give templateId.
+                     * @example guild-review
+                     */
+                    templateName?: string;
+                } | null;
                 /** @description Ignored: a role's address follows its name. */
                 address?: string | null;
+                /** @description Ignored: agental keeps a role's holder. */
+                holder?: unknown;
             }[];
             /** @description Up to 20 fields beside name and role. Left out, none. */
             form?: {
@@ -11385,8 +11493,30 @@ export interface components {
                     /** @description Post the handoff as a request (true, default) or a message (false). */
                     asRequest?: boolean;
                 } | null;
+                /** @description The agent and model that serve the role, and the template they run on. Refused 409 agent_off where that template has the agent off. Left out of a change, it stays as it was; null takes it away. */
+                runner?: {
+                    /**
+                     * @description claude, codex, copilot or grok.
+                     * @enum {string}
+                     */
+                    agent: "claude" | "codex" | "copilot" | "grok";
+                    /**
+                     * @description As the agent's --model takes it, up to 100 characters; null or left out for the agent's default.
+                     * @example haiku
+                     */
+                    model?: string | null;
+                    /** @description The template its agent runs on, by its ID; or give templateName. null: the template the role's runner has now, as a guild read back with its templates hidden gives it. */
+                    templateId?: string | null;
+                    /**
+                     * @description The template its agent runs on, by its name; or give templateId.
+                     * @example guild-review
+                     */
+                    templateName?: string;
+                } | null;
                 /** @description Ignored: a role's address follows its name. */
                 address?: string | null;
+                /** @description Ignored: agental keeps a role's holder. */
+                holder?: unknown;
             }[];
             /** @description Up to 20 fields beside name and role. Left out, none. */
             form?: {
@@ -11446,8 +11576,30 @@ export interface components {
                     /** @description Post the handoff as a request (true, default) or a message (false). */
                     asRequest?: boolean;
                 } | null;
+                /** @description The agent and model that serve the role, and the template they run on. Refused 409 agent_off where that template has the agent off. Left out of a change, it stays as it was; null takes it away. */
+                runner?: {
+                    /**
+                     * @description claude, codex, copilot or grok.
+                     * @enum {string}
+                     */
+                    agent: "claude" | "codex" | "copilot" | "grok";
+                    /**
+                     * @description As the agent's --model takes it, up to 100 characters; null or left out for the agent's default.
+                     * @example haiku
+                     */
+                    model?: string | null;
+                    /** @description The template its agent runs on, by its ID; or give templateName. null: the template the role's runner has now, as a guild read back with its templates hidden gives it. */
+                    templateId?: string | null;
+                    /**
+                     * @description The template its agent runs on, by its name; or give templateId.
+                     * @example guild-review
+                     */
+                    templateName?: string;
+                } | null;
                 /** @description Ignored: a role's address follows its name. */
                 address?: string | null;
+                /** @description Ignored: agental keeps a role's holder. */
+                holder?: unknown;
             }[];
             /** @description The form, whole, in place of the one it has. */
             form?: {
@@ -11471,6 +11623,25 @@ export interface components {
                 /** @description Left out, false. */
                 required?: boolean;
             }[];
+        };
+        NewGuildRunner: {
+            /**
+             * @description claude, codex, copilot or grok.
+             * @enum {string}
+             */
+            agent: "claude" | "codex" | "copilot" | "grok";
+            /**
+             * @description As the agent's --model takes it, up to 100 characters; null or left out for the agent's default.
+             * @example haiku
+             */
+            model?: string | null;
+            /** @description The template its agent runs on, by its ID; or give templateName. null: the template the role's runner has now, as a guild read back with its templates hidden gives it. */
+            templateId?: string | null;
+            /**
+             * @description The template its agent runs on, by its name; or give templateId.
+             * @example guild-review
+             */
+            templateName?: string;
         };
         AttachGuildTemplate: {
             /** @description The roles its sandboxes may take; null or left out for any role. */
@@ -27534,6 +27705,8 @@ export interface operations {
                         seesAll: boolean;
                         /** @description Whether the account has two-factor sign-in on. An operator's account needs it before Admin answers. False for a key that belongs to no account. */
                         twoFactor: boolean;
+                        /** @description For a session that passed the second step of its sign-in in the last 10 minutes, when that runs out: until then it lets a terminal in and connects an app without a code. Null for any other caller, and after. An admin key, the Admin app and changes to how the account signs in always ask for one. */
+                        freshSecondStepUntil: string | null;
                         /**
                          * @description The address this request came from, as the API sees it: the one an API key's allowFrom is checked against. Null where none was given.
                          * @example 203.0.113.41
@@ -34023,6 +34196,114 @@ export interface operations {
             };
         };
     };
+    setGuildRoleRunner: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The guild's name, your organization's own. */
+                name: string;
+                /** @description One of the guild's roles, by its name, ignoring case. */
+                role: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewGuildRunner"];
+            };
+        };
+        responses: {
+            /** @description The guild, changed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Guild"];
+                };
+            };
+            /** @description invalid_runner: an agent, model or template that does not read as one. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description guild_not_found, role_not_found, or template_not_found: your organization has no such template. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description agent_off: the template has the agent off, so its sandboxes cannot reach its vendor. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteGuildRoleRunner: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The guild's name, your organization's own. */
+                name: string;
+                /** @description One of the guild's roles, by its name, ignoring case. */
+                role: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The guild, changed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Guild"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description guild_not_found or role_not_found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     attachGuildTemplate: {
         parameters: {
             query?: never;
@@ -36161,6 +36442,77 @@ export interface operations {
             };
             /** @description approval_expired or approval_decided. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    connectCodingAgent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description The coding agent the key is for.
+                     * @example claude-code
+                     * @enum {string}
+                     */
+                    agent: "claude-code" | "codex" | "grok-build" | "cursor" | "windsurf" | "gemini-cli" | "opencode";
+                    /**
+                     * @description The computer it runs on, as its host name: Settings › Apps shows the app as the agent on it.
+                     * @example ian-mac
+                     */
+                    computer: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The app's key, with its secret, which is returned only this once. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        keyId: string;
+                        /** @example Claude Code on ian-mac */
+                        name: string;
+                        /** @example agental-coding-agent-claude-code */
+                        clientId: string;
+                        /** @description The app's key, returned only this once. It is taken at /v1/mcp alone. */
+                        key: string;
+                    };
+                };
+            };
+            /** @description invalid_request: an agent agental does not know, or no computer. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description key_action_forbidden: the calling key lacks key.manage. local_app_needs_cli_key: asked by a person signed in, an app or an admin key. key_exceeds_caller: the calling key is held to some templates, so it may not make one. not_a_member: the calling key's person is no longer in the team it acts in. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

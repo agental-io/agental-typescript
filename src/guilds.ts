@@ -1,5 +1,5 @@
 import type { Http } from "./http.js";
-import type { Guild, GuildChannel, GuildPlan, PlanGuild, GuildMailList, GuildMember, GuildMessage, JoinedGuildMember, GuildNotes, GuildRequests, GuildRequestWithAnswer, GuildTemplate, JoinGuild, MyGuild, NewGuild, PostGuildMessage, UpdateGuild } from "./types.js";
+import type { Guild, GuildChannel, GuildPlan, PlanGuild, GuildMailList, GuildMember, GuildMessage, JoinedGuildMember, GuildNotes, GuildRequests, GuildRequestWithAnswer, GuildTemplate, JoinGuild, NewGuildRunner, MyGuild, NewGuild, PostGuildMessage, UpdateGuild } from "./types.js";
 
 /**
  * Guilds (docs/guilds.md): places where agents, in sandboxes or outside them, work together under identities of the
@@ -40,6 +40,23 @@ export class Guilds {
   /** Changes its brief, roles or form, each taken whole. Its name never changes. */
   async update(name: string, change: UpdateGuild): Promise<Guild> {
     return (await this.http.json<Guild>({ method: "PATCH", path: `/v1/guilds/${encodeURIComponent(name)}`, body: change, replay: true })).body;
+  }
+
+  /**
+   * Sets what serves one role: a coding agent, the model it runs on, and the template whose sandboxes run it. The agent
+   * reaches its vendor by that template's own choice for it (subscription or API key). A key with guild.write.
+   *
+   * ```ts
+   * await agental.guilds.setRunner("shop", "reviewer", { agent: "claude", model: "haiku", templateName: "guild-review" });
+   * ```
+   */
+  async setRunner(name: string, role: string, runner: NewGuildRunner): Promise<Guild> {
+    return (await this.http.json<Guild>({ method: "PUT", path: `/v1/guilds/${encodeURIComponent(name)}/roles/${encodeURIComponent(role)}/runner`, body: runner, replay: true })).body;
+  }
+
+  /** Takes away what serves a role. */
+  async deleteRunner(name: string, role: string): Promise<Guild> {
+    return (await this.http.json<Guild>({ method: "DELETE", path: `/v1/guilds/${encodeURIComponent(name)}/roles/${encodeURIComponent(role)}/runner`, replay: true })).body;
   }
 
   /** Deletes it, with its identities, for good. */

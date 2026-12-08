@@ -64,6 +64,9 @@ export type PlanGuild = Schemas["PlanGuild"];
 /** A guild as a create would make it, with every problem a create would refuse it for; ok when there are none. */
 export type GuildPlan = Schemas["GuildPlan"];
 export type GuildTemplate = Schemas["GuildTemplate"];
+export type GuildRunner = Schemas["GuildRunner"];
+export type NewGuildRunner = Schemas["NewGuildRunner"];
+export type GuildRoleHolder = Schemas["GuildRoleHolder"];
 /** An identity in a guild: its name, role, answers, and who holds it. */
 export type GuildMember = Schemas["GuildMember"];
 export type JoinGuild = Schemas["JoinGuild"];
