@@ -2398,6 +2398,18 @@ test("organizations: an organization's sign-in rules are read, and two-factor si
   assert.deepEqual([sent[1]?.method, sent[1]?.path, sent[1]?.body], ["PUT", "/v1/organizations/org_acme/sign-in-rules", { requireTwoFactor: true }]);
 });
 
+test("organizations: two-factor sign-in is required with seven days' notice, and the answer says the day it starts", async () => {
+  const { agental, sent } = scripted(json(200, { requireTwoFactor: true, startsAt: "2026-12-16T09:00:00.000Z" }));
+  assert.deepEqual(await agental.organizations.requireTwoFactor("org_acme", { notice: true }), { requireTwoFactor: true, startsAt: "2026-12-16T09:00:00.000Z" });
+  assert.deepEqual(sent[0]?.body, { requireTwoFactor: true, notice: true });
+});
+
+test("organizations: notice false ends a notice that runs, and is sent only when asked", async () => {
+  const { agental, sent } = scripted(json(200, { requireTwoFactor: true, startsAt: null }));
+  await agental.organizations.requireTwoFactor("org_acme", { notice: false });
+  assert.deepEqual(sent[0]?.body, { requireTwoFactor: true, notice: false });
+});
+
 function jobRun(changes: Partial<JobRun> = {}): JobRun {
   return {
     id: "run_1",

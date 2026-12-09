@@ -626,7 +626,7 @@ export class Desktop {
 
   /**
    * What is on the screen as its programs tell it: each window, and the buttons, fields, menus
-   * and texts in it, each with its role, name, state and bounds in screen pixels, the ones
+   * and texts in it, each with its role, name, state and bounds in the screen's points, the ones
    * click takes. window keeps the windows whose title or program holds it, query the elements
    * whose name or role does, and limit says how many elements at most, 300 unless given.
    * It holds the desktop's own programs; a page in the browser is not in it. It changes nothing.
@@ -722,7 +722,7 @@ export interface ScreenshotOptions {
   format?: "png" | "jpeg";
   /** For a JPEG, from 1 to 100. 75 when it is left out. */
   quality?: number;
-  /** The part of the screen to take, in pixels of the screen. */
+  /** The part of the screen to take, in the screen's points. */
   region?: { x: number; y: number; width: number; height: number };
   /**
    * How large the picture is made against what is taken, from 0.1 to the desktop's scale (1 when

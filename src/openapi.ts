@@ -236,7 +236,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Moves a stopped sandbox's disk off its server to storage now, and returns the sandbox with 202 while the move runs. Its next start brings the disk back, which takes longer than a plain start. Its snapshots go to storage with it: the move waits until each has its copy there, and from then each is in storage only, kept, listed and used as before, and a roll-back to one takes longer. On a server your organization joined, its snapshots go inside its archive in your own bucket instead (kept your_archive), and come back on another of your servers with its next start; until then they cannot be rolled back to or made sandboxes from, and deleting the sandbox deletes them with its archive. A paused one is not archived. */
+        /** @description Moves a stopped sandbox's disk off its server to storage now, and returns the sandbox with 202 while the move runs. Its next start brings the disk back, which takes longer than a plain start. Its snapshots go to storage with it: the move waits until each has its copy there, and from then each is in storage only, kept, listed and used as before, and a roll-back to one takes longer. On a server your organization joined, its snapshots go inside its archive in your own bucket instead (kept your_archive), and come back on another of your servers with its next start; until then they cannot be rolled back to or made sandboxes from, and deleting the sandbox deletes them with its archive. A paused one is archived with its memory where its server can keep a memory in an archive; where it cannot, as on a server your organization joined, the call is refused with 409 invalid_state and the sandbox stays where it is. */
         post: operations["archiveSandbox"];
         delete?: never;
         options?: never;
@@ -2203,7 +2203,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Lists what we noticed in how the organization uses agental that costs it time or money, each with the change that puts it right: a CI pool too small, a webhook failing or turned off, credits running low, a subscription's sign-in gone stale, a connection signed out, failing to renew, ending or refused. Worked out on each call. Billing items are only for those who may read the billing: owners and admins; connections only for those who may read them, as GET /v1/connections lets them: a person, or a key with secret.read that reaches the whole account. */
+        /** @description Lists what we noticed in how the organization uses agental that costs it time or money, each with the change that puts it right: a CI pool too small, a webhook failing or turned off, credits running low, a subscription's sign-in gone stale, a connection signed out, failing to renew, ending or refused, a guild role at its monthly cap. Worked out on each call. Billing items are only for those who may read the billing: owners and admins; connections only for those who may read them, as GET /v1/connections lets them: a person, or a key with secret.read that reaches the whole account. */
         get: operations["listInsights"];
         put?: never;
         post?: never;
@@ -4849,7 +4849,7 @@ export interface paths {
         get: operations["getGuild"];
         put?: never;
         post?: never;
-        /** @description Deletes a guild, for good: its name is free at once, no template lets anything join it, and the mail it was kept goes with it. */
+        /** @description Deletes a guild, for good: its name is free at once, no template lets anything join it, and the mail it was kept goes with it. A guild with a role whose runner has a monthly cap takes a key that may also exec, sandbox.resume and sandbox.stop, as taking the cap away does: made again, it would start with no cap and no count. */
         delete: operations["deleteGuild"];
         options?: never;
         head?: never;
@@ -4865,7 +4865,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** @description Sets what serves one role: a coding agent, the model it runs on, and the template whose sandboxes run it. {"agent": "claude", "model": "haiku", "templateName": "guild-review"} has the role served by Claude Haiku. The agent reaches its vendor by the template's own choice for it (subscription or API key: PUT /v1/templates/{id}/agents/{agent}); the guild keeps no key. Sent again, it replaces the role's runner. */
+        /** @description Sets what serves one role: a coding agent, the model it runs on, and the template whose sandboxes run it. {"agent": "claude", "model": "haiku", "templateName": "guild-review"} has the role served by Claude Haiku. The agent reaches its vendor by the template's own choice for it (subscription or API key: PUT /v1/templates/{id}/agents/{agent}); the guild keeps no key. Sent again, it replaces the role's runner; a monthlyCapMicros left out keeps the role's cap. */
         put: operations["setGuildRoleRunner"];
         post?: never;
         /** @description Takes away what serves a role: nothing in the guild names an agent or model for it any more. */
@@ -6605,7 +6605,7 @@ export interface components {
             /** @description The image bytes, base64-encoded. */
             base64: string;
         };
-        /** @description The screen region the image shows, in screen pixels: the whole screen unless a region was requested. */
+        /** @description The screen region the image shows, in the screen's points: the whole screen unless a region was requested. */
         DesktopRegion: {
             x: number;
             y: number;
@@ -7541,7 +7541,7 @@ export interface components {
                 };
             };
             /**
-             * @description What else starts it, at most 10: another job's run ending (job.run_finished), its command given AGENTAL_TRIGGER_JOB, AGENTAL_TRIGGER_RUN and AGENTAL_TRIGGER_OUTCOME; or mail arriving at a sandbox's address (email.received), given AGENTAL_TRIGGER_SANDBOX and AGENTAL_TRIGGER_EMAIL, the message's id; or a request to an identity of a guild that the job's sandbox holds (guild.request), given AGENTAL_TRIGGER_GUILD, AGENTAL_TRIGGER_MEMBER and AGENTAL_TRIGGER_REQUEST (plus AGENTAL_TRIGGER_BARRIER when a waitFor barrier settles). An answer to a request the identity asked starts it too, while its sandbox is stopped and until the identity marks the answer received, given the request's ID. A request to the identity starts it only while its sandbox is stopped; one to the identity's role, taken by nobody, starts it only while every holder of the role is stopped, and then the job of one holder alone: the most recently stopped, one not archived first, and the next where its run cannot start. Its command is then typically agental guild work <guild> --as <identity> --once -- <agent>. The job's sandbox must hold the identity (400 otherwise). They are not given where an API key of the account held to some sandboxes or templates reaches the run's sandbox but not the job or sandbox that started it. A run an event starts is given the inputs' defaults, and goes by overlap as any run; events that start 60 runs of a job within a minute pause it. A chain that comes back to the job itself is refused, and a job with after: delete takes none. A sandbox's address takes mail from anyone. Given, it replaces the events the job had; [] takes them all away. A key held to some sandboxes replaces only those it is shown: the ones naming a job or sandbox it does not reach stay.
+             * @description What else starts it, at most 10: another job's run ending (job.run_finished), its command given AGENTAL_TRIGGER_JOB, AGENTAL_TRIGGER_RUN and AGENTAL_TRIGGER_OUTCOME; or mail arriving at a sandbox's address (email.received), given AGENTAL_TRIGGER_SANDBOX and AGENTAL_TRIGGER_EMAIL, the message's id; or a request to an identity of a guild that the job's sandbox holds (guild.request), given AGENTAL_TRIGGER_GUILD, AGENTAL_TRIGGER_MEMBER and AGENTAL_TRIGGER_REQUEST (plus AGENTAL_TRIGGER_BARRIER when a waitFor barrier settles). An answer to a request the identity asked starts it too, while no worker of the identity runs and until the identity marks the answer received, given the request's ID. A request to the identity starts it only while no worker of the identity runs: its sandbox is stopped, or runs with no run of the job going and no worker of the identity having read since the last run there ended. One to the identity's role, taken by nobody, starts it only while no holder of the role has a worker running, and then the job of one holder alone: one whose sandbox runs first, then the most recently stopped, one not archived first, and the next where its run cannot start. A request or answer that comes for the identity during a run starts it again as that run ends. Its command is then typically agental guild work <guild> --as <identity> --once -- <agent>. The job's sandbox must hold the identity (400 otherwise). They are not given where an API key of the account held to some sandboxes or templates reaches the run's sandbox but not the job or sandbox that started it. A run an event starts is given the inputs' defaults, and goes by overlap as any run; events that start 60 runs of a job within a minute pause it. A chain that comes back to the job itself is refused, and a job with after: delete takes none. A sandbox's address takes mail from anyone. Given, it replaces the events the job had; [] takes them all away. A key held to some sandboxes replaces only those it is shown: the ones naming a job or sandbox it does not reach stay.
              * @example [
              *       {
              *         "on": "job.run_finished",
@@ -7687,7 +7687,7 @@ export interface components {
                 };
             };
             /**
-             * @description What else starts it, at most 10: another job's run ending (job.run_finished), its command given AGENTAL_TRIGGER_JOB, AGENTAL_TRIGGER_RUN and AGENTAL_TRIGGER_OUTCOME; or mail arriving at a sandbox's address (email.received), given AGENTAL_TRIGGER_SANDBOX and AGENTAL_TRIGGER_EMAIL, the message's id; or a request to an identity of a guild that the job's sandbox holds (guild.request), given AGENTAL_TRIGGER_GUILD, AGENTAL_TRIGGER_MEMBER and AGENTAL_TRIGGER_REQUEST (plus AGENTAL_TRIGGER_BARRIER when a waitFor barrier settles). An answer to a request the identity asked starts it too, while its sandbox is stopped and until the identity marks the answer received, given the request's ID. A request to the identity starts it only while its sandbox is stopped; one to the identity's role, taken by nobody, starts it only while every holder of the role is stopped, and then the job of one holder alone: the most recently stopped, one not archived first, and the next where its run cannot start. Its command is then typically agental guild work <guild> --as <identity> --once -- <agent>. The job's sandbox must hold the identity (400 otherwise). They are not given where an API key of the account held to some sandboxes or templates reaches the run's sandbox but not the job or sandbox that started it. A run an event starts is given the inputs' defaults, and goes by overlap as any run; events that start 60 runs of a job within a minute pause it. A chain that comes back to the job itself is refused, and a job with after: delete takes none. A sandbox's address takes mail from anyone. Given, it replaces the events the job had; [] takes them all away. A key held to some sandboxes replaces only those it is shown: the ones naming a job or sandbox it does not reach stay.
+             * @description What else starts it, at most 10: another job's run ending (job.run_finished), its command given AGENTAL_TRIGGER_JOB, AGENTAL_TRIGGER_RUN and AGENTAL_TRIGGER_OUTCOME; or mail arriving at a sandbox's address (email.received), given AGENTAL_TRIGGER_SANDBOX and AGENTAL_TRIGGER_EMAIL, the message's id; or a request to an identity of a guild that the job's sandbox holds (guild.request), given AGENTAL_TRIGGER_GUILD, AGENTAL_TRIGGER_MEMBER and AGENTAL_TRIGGER_REQUEST (plus AGENTAL_TRIGGER_BARRIER when a waitFor barrier settles). An answer to a request the identity asked starts it too, while no worker of the identity runs and until the identity marks the answer received, given the request's ID. A request to the identity starts it only while no worker of the identity runs: its sandbox is stopped, or runs with no run of the job going and no worker of the identity having read since the last run there ended. One to the identity's role, taken by nobody, starts it only while no holder of the role has a worker running, and then the job of one holder alone: one whose sandbox runs first, then the most recently stopped, one not archived first, and the next where its run cannot start. A request or answer that comes for the identity during a run starts it again as that run ends. Its command is then typically agental guild work <guild> --as <identity> --once -- <agent>. The job's sandbox must hold the identity (400 otherwise). They are not given where an API key of the account held to some sandboxes or templates reaches the run's sandbox but not the job or sandbox that started it. A run an event starts is given the inputs' defaults, and goes by overlap as any run; events that start 60 runs of a job within a minute pause it. A chain that comes back to the job itself is refused, and a job with after: delete takes none. A sandbox's address takes mail from anyone. Given, it replaces the events the job had; [] takes them all away. A key held to some sandboxes replaces only those it is shown: the ones naming a job or sandbox it does not reach stay.
              * @example [
              *       {
              *         "on": "job.run_finished",
@@ -7872,7 +7872,7 @@ export interface components {
                 };
             };
             /**
-             * @description What else starts it, at most 10: another job's run ending (job.run_finished), its command given AGENTAL_TRIGGER_JOB, AGENTAL_TRIGGER_RUN and AGENTAL_TRIGGER_OUTCOME; or mail arriving at a sandbox's address (email.received), given AGENTAL_TRIGGER_SANDBOX and AGENTAL_TRIGGER_EMAIL, the message's id; or a request to an identity of a guild that the job's sandbox holds (guild.request), given AGENTAL_TRIGGER_GUILD, AGENTAL_TRIGGER_MEMBER and AGENTAL_TRIGGER_REQUEST (plus AGENTAL_TRIGGER_BARRIER when a waitFor barrier settles). An answer to a request the identity asked starts it too, while its sandbox is stopped and until the identity marks the answer received, given the request's ID. A request to the identity starts it only while its sandbox is stopped; one to the identity's role, taken by nobody, starts it only while every holder of the role is stopped, and then the job of one holder alone: the most recently stopped, one not archived first, and the next where its run cannot start. Its command is then typically agental guild work <guild> --as <identity> --once -- <agent>. The job's sandbox must hold the identity (400 otherwise). They are not given where an API key of the account held to some sandboxes or templates reaches the run's sandbox but not the job or sandbox that started it. A run an event starts is given the inputs' defaults, and goes by overlap as any run; events that start 60 runs of a job within a minute pause it. A chain that comes back to the job itself is refused, and a job with after: delete takes none. A sandbox's address takes mail from anyone. Given, it replaces the events the job had; [] takes them all away. A key held to some sandboxes replaces only those it is shown: the ones naming a job or sandbox it does not reach stay.
+             * @description What else starts it, at most 10: another job's run ending (job.run_finished), its command given AGENTAL_TRIGGER_JOB, AGENTAL_TRIGGER_RUN and AGENTAL_TRIGGER_OUTCOME; or mail arriving at a sandbox's address (email.received), given AGENTAL_TRIGGER_SANDBOX and AGENTAL_TRIGGER_EMAIL, the message's id; or a request to an identity of a guild that the job's sandbox holds (guild.request), given AGENTAL_TRIGGER_GUILD, AGENTAL_TRIGGER_MEMBER and AGENTAL_TRIGGER_REQUEST (plus AGENTAL_TRIGGER_BARRIER when a waitFor barrier settles). An answer to a request the identity asked starts it too, while no worker of the identity runs and until the identity marks the answer received, given the request's ID. A request to the identity starts it only while no worker of the identity runs: its sandbox is stopped, or runs with no run of the job going and no worker of the identity having read since the last run there ended. One to the identity's role, taken by nobody, starts it only while no holder of the role has a worker running, and then the job of one holder alone: one whose sandbox runs first, then the most recently stopped, one not archived first, and the next where its run cannot start. A request or answer that comes for the identity during a run starts it again as that run ends. Its command is then typically agental guild work <guild> --as <identity> --once -- <agent>. The job's sandbox must hold the identity (400 otherwise). They are not given where an API key of the account held to some sandboxes or templates reaches the run's sandbox but not the job or sandbox that started it. A run an event starts is given the inputs' defaults, and goes by overlap as any run; events that start 60 runs of a job within a minute pause it. A chain that comes back to the job itself is refused, and a job with after: delete takes none. A sandbox's address takes mail from anyone. Given, it replaces the events the job had; [] takes them all away. A key held to some sandboxes replaces only those it is shown: the ones naming a job or sandbox it does not reach stay.
              * @example [
              *       {
              *         "on": "job.run_finished",
@@ -7959,8 +7959,13 @@ export interface components {
             signingSecret?: string | null;
         };
         SignInRules: {
-            /** @description Whether everyone in the organization, its owners included, must have two-factor sign-in on to use it signed in. While it is on, a member signed in without it is answered 403 two_factor_required until they turn it on. API keys are not held. */
+            /** @description Whether everyone in the organization, its owners included, must have two-factor sign-in on to use it signed in. While it is on, and from startsAt where that is set, a member signed in without it is answered 403 two_factor_required until they turn it on. API keys are not held. */
             requireTwoFactor: boolean;
+            /**
+             * @description When the requirement starts to hold, while the seven days' notice given with it runs: until then nobody is refused. Null once it holds, and when nothing is required.
+             * @example 2026-12-16T09:00:00.000Z
+             */
+            startsAt: string | null;
         };
         Team: {
             id: string;
@@ -7974,6 +7979,8 @@ export interface components {
             role: "owner" | "admin" | "member";
             /** @description Whether it requires two-factor sign-in of everyone in it. */
             requireTwoFactor: boolean;
+            /** @description When that requirement starts to hold, while the seven days' notice given with it runs. Null once it holds, and when nothing is required. */
+            twoFactorStartsAt: string | null;
         };
         Member: {
             userId: string;
@@ -8130,15 +8137,15 @@ export interface components {
             /** @description Stable while the same thing goes on: its kind and what it is about. */
             id: string;
             /**
-             * @description ci_pool_full: a repository's jobs waited an hour or more this week because all its runners were busy. webhook_failing: every delivery to a webhook has failed since `since`; it is turned off after 3 days of that. webhook_off: a webhook was turned off after 3 days of failures. credits_low: what is left, top-ups counted, is under 20% of what the plan gives each month, and auto-reload is off. subscription_stale: an AI subscription's sign-in is still kept, but its vendor keeps refusing it in sandboxes (401), so it must be signed in again. connection_signed_out: a connection is signed out (the service ended it, or its token expired), until it is signed in again. connection_renewal_failing: a connection's renewals failed 3 times or more in a row for a reason on the service's side. connection_ending: a connection's token, which nothing can renew, ends within 7 days. connection_service_refused: within the day, the service answered 401 or 403 to a sandbox's requests with the connection 5 times within 5 minutes. connection_request_refused: within the day, a sandbox using the connection was refused its service's sign-in or token address. An end user's connections are one item for each variable, saying how many and never whose. New kinds are added as features are; treat one you do not know by its title and detail.
+             * @description ci_pool_full: a repository's jobs waited an hour or more this week because all its runners were busy. webhook_failing: every delivery to a webhook has failed since `since`; it is turned off after 3 days of that. webhook_off: a webhook was turned off after 3 days of failures. credits_low: what is left, top-ups counted, is under 20% of what the plan gives each month, and auto-reload is off. subscription_stale: an AI subscription's sign-in is still kept, but its vendor keeps refusing it in sandboxes (401), so it must be signed in again. connection_signed_out: a connection is signed out (the service ended it, or its token expired), until it is signed in again. connection_renewal_failing: a connection's renewals failed 3 times or more in a row for a reason on the service's side. connection_ending: a connection's token, which nothing can renew, ends within 7 days. connection_service_refused: within the day, the service answered 401 or 403 to a sandbox's requests with the connection 5 times within 5 minutes. connection_request_refused: within the day, a sandbox using the connection was refused its service's sign-in or token address. guild_role_cap_reached: a guild role's holders reached its monthly cap, so requests to it wait until the next billing month or a higher cap. An end user's connections are one item for each variable, saying how many and never whose. New kinds are added as features are; treat one you do not know by its title and detail.
              * @enum {string}
              */
-            kind: "ci_pool_full" | "webhook_failing" | "webhook_off" | "credits_low" | "subscription_stale" | "connection_signed_out" | "connection_renewal_failing" | "connection_ending" | "connection_service_refused" | "connection_request_refused";
+            kind: "ci_pool_full" | "webhook_failing" | "webhook_off" | "credits_low" | "subscription_stale" | "connection_signed_out" | "connection_renewal_failing" | "connection_ending" | "connection_service_refused" | "connection_request_refused" | "guild_role_cap_reached";
             /** @enum {string} */
-            area: "ci_runners" | "webhooks" | "billing" | "subscriptions" | "connections";
+            area: "ci_runners" | "webhooks" | "billing" | "subscriptions" | "connections" | "guilds";
             subject: {
                 /** @enum {string} */
-                type: "repository" | "webhook" | "organization" | "subscription" | "connection";
+                type: "repository" | "webhook" | "organization" | "subscription" | "connection" | "guild_role";
                 id: string;
                 name: string;
             };
@@ -11398,6 +11405,13 @@ export interface components {
              * @example tpl_0123456789abcdef
              */
             templateId: string | null;
+            /**
+             * @description The most the role's holders may cost in a billing month, in micro-dollars; null for no cap. It counts what every sandbox that held the role this billing month cost while it held it: running time, stopped disk, burst fees, residential egress and mail, at the prices the usage page shows, before allowance, credits or sponsorship, and nothing on your own servers. Once reached, requests to the role wait and wake nobody, and a run already going takes no new one, until the next billing month or a higher cap. It is not a ceiling: a run going finishes, and a stopped holder's disk is still billed. The model's tokens on your own key or subscription are not counted.
+             * @example 20000000
+             */
+            monthlyCapMicros: number | null;
+            /** @description What the role's holders cost this billing month so far, in micro-dollars, as its cap counts it. Null where it has no cap, and to an agent or a key held to some sandboxes or templates. */
+            spentThisMonthMicros: number | null;
         } | null;
         /** @description For a role with a runner: the sandbox agental keeps to hold it, woken by each request to the role. Null for none, and where the guild's templates are not shown. */
         GuildRoleHolder: {
@@ -11583,6 +11597,13 @@ export interface components {
                      * @example guild-review
                      */
                     templateName?: string;
+                    /**
+                     * @description The most the role's holders may cost in a billing month, in micro-dollars, from 10000 ($0.01) to 100000000000, counted as GuildRunner says; null for no cap. Left out, the role keeps the cap it has, and the cap stays with the role when its runner is taken away. A key with guild.write may set or lower it; raising it or taking it away takes a key that may also do what the holder's runs do: exec, sandbox.resume and sandbox.stop. The model's tokens on your own key or subscription are not counted.
+                     * @example 20000000
+                     */
+                    monthlyCapMicros?: number | null;
+                    /** @description Ignored: what the role's holders cost is counted by agental. */
+                    spentThisMonthMicros?: unknown;
                 } | null;
                 /** @description Ignored: a role's address follows its name. */
                 address?: string | null;
@@ -11686,6 +11707,13 @@ export interface components {
                      * @example guild-review
                      */
                     templateName?: string;
+                    /**
+                     * @description The most the role's holders may cost in a billing month, in micro-dollars, from 10000 ($0.01) to 100000000000, counted as GuildRunner says; null for no cap. Left out, the role keeps the cap it has, and the cap stays with the role when its runner is taken away. A key with guild.write may set or lower it; raising it or taking it away takes a key that may also do what the holder's runs do: exec, sandbox.resume and sandbox.stop. The model's tokens on your own key or subscription are not counted.
+                     * @example 20000000
+                     */
+                    monthlyCapMicros?: number | null;
+                    /** @description Ignored: what the role's holders cost is counted by agental. */
+                    spentThisMonthMicros?: unknown;
                 } | null;
                 /** @description Ignored: a role's address follows its name. */
                 address?: string | null;
@@ -11769,6 +11797,13 @@ export interface components {
                      * @example guild-review
                      */
                     templateName?: string;
+                    /**
+                     * @description The most the role's holders may cost in a billing month, in micro-dollars, from 10000 ($0.01) to 100000000000, counted as GuildRunner says; null for no cap. Left out, the role keeps the cap it has, and the cap stays with the role when its runner is taken away. A key with guild.write may set or lower it; raising it or taking it away takes a key that may also do what the holder's runs do: exec, sandbox.resume and sandbox.stop. The model's tokens on your own key or subscription are not counted.
+                     * @example 20000000
+                     */
+                    monthlyCapMicros?: number | null;
+                    /** @description Ignored: what the role's holders cost is counted by agental. */
+                    spentThisMonthMicros?: unknown;
                 } | null;
                 /** @description Ignored: a role's address follows its name. */
                 address?: string | null;
@@ -11816,6 +11851,13 @@ export interface components {
              * @example guild-review
              */
             templateName?: string;
+            /**
+             * @description The most the role's holders may cost in a billing month, in micro-dollars, from 10000 ($0.01) to 100000000000, counted as GuildRunner says; null for no cap. Left out, the role keeps the cap it has, and the cap stays with the role when its runner is taken away. A key with guild.write may set or lower it; raising it or taking it away takes a key that may also do what the holder's runs do: exec, sandbox.resume and sandbox.stop. The model's tokens on your own key or subscription are not counted.
+             * @example 20000000
+             */
+            monthlyCapMicros?: number | null;
+            /** @description Ignored: what the role's holders cost is counted by agental. */
+            spentThisMonthMicros?: unknown;
         };
         AttachGuildTemplate: {
             /** @description The roles its sandboxes may take; null or left out for any role. */
@@ -17315,13 +17357,13 @@ export interface operations {
                 format?: "png" | "jpeg";
                 /** @description JPEG quality, 1 to 100; only with format=jpeg. Default 75. */
                 quality?: number;
-                /** @description Left edge of the region, in screen pixels. x, y, width and height go together: give all four to capture only that region, or none for the whole screen. */
+                /** @description Left edge of the region, in the screen's points. x, y, width and height go together: give all four to capture only that region, or none for the whole screen. */
                 x?: number | null;
-                /** @description Top edge of the region, in screen pixels. x, y, width and height go together: give all four to capture only that region, or none for the whole screen. */
+                /** @description Top edge of the region, in the screen's points. x, y, width and height go together: give all four to capture only that region, or none for the whole screen. */
                 y?: number | null;
-                /** @description Width of the region, in screen pixels. x, y, width and height go together: give all four to capture only that region, or none for the whole screen. */
+                /** @description Width of the region, in the screen's points. x, y, width and height go together: give all four to capture only that region, or none for the whole screen. */
                 width?: number;
-                /** @description Height of the region, in screen pixels. x, y, width and height go together: give all four to capture only that region, or none for the whole screen. */
+                /** @description Height of the region, in the screen's points. x, y, width and height go together: give all four to capture only that region, or none for the whole screen. */
                 height?: number;
                 /** @description Scale factor for the image, from 0.1 to the desktop's scale (default 1): 0.5 is half as wide and half as high. On a desktop drawn at scale 2 (GET /v1/sandboxes/{id}/desktop), 2 is every pixel of it, twice as wide and high as the screen's size; elsewhere more than 1 is refused. A point (x, y) in the image is at (region.x + x / scale, region.y + y / scale) on the screen. */
                 scale?: number;
@@ -18810,6 +18852,8 @@ export interface operations {
                             membersAllowed: boolean;
                             /** @description Whether it requires two-factor sign-in of everyone in it: see GET /v1/organizations/{id}/sign-in-rules. */
                             requireTwoFactor: boolean;
+                            /** @description When that requirement starts to hold, while the seven days' notice given with it runs. Null once it holds, and when nothing is required. */
+                            twoFactorStartsAt: string | null;
                             /**
                              * @description The plan it is on, free included, where the caller may read its bill: their own, or a team they own or are an admin of. Null for a member, or where plans are not kept.
                              * @example plan500
@@ -18925,6 +18969,8 @@ export interface operations {
                             membersAllowed: boolean;
                             /** @description Whether it requires two-factor sign-in of everyone in it: see GET /v1/organizations/{id}/sign-in-rules. */
                             requireTwoFactor: boolean;
+                            /** @description When that requirement starts to hold, while the seven days' notice given with it runs. Null once it holds, and when nothing is required. */
+                            twoFactorStartsAt: string | null;
                         }[];
                     };
                 };
@@ -19010,6 +19056,8 @@ export interface operations {
                             membersAllowed: boolean;
                             /** @description Whether it requires two-factor sign-in of everyone in it: see GET /v1/organizations/{id}/sign-in-rules. */
                             requireTwoFactor: boolean;
+                            /** @description When that requirement starts to hold, while the seven days' notice given with it runs. Null once it holds, and when nothing is required. */
+                            twoFactorStartsAt: string | null;
                         };
                         /** @enum {boolean} */
                         created: true;
@@ -19708,7 +19756,7 @@ export interface operations {
                      */
                     url: string;
                     /**
-                     * @description The events to send, at most 20 entries: sandbox.created, sandbox.started, sandbox.stopped, sandbox.paused (a stop that kept its memory, never also sent as sandbox.stopped; a pause whose memory could not be kept is sandbox.stopped with memoryKept false), sandbox.resumed (a start that carried on from a pause, never also sent as sandbox.started; a resume whose memory could not be put back is sandbox.started with resumed false), sandbox.archived, sandbox.error, sandbox.moved, sandbox.deleted, sandbox.auto_stop_set, sandbox.labels_changed, sandbox.low_cpu, sandbox.upgraded (a spot sandbox made standard), sandbox.reclaim_chance (a spot sandbox's chance of being stopped crossed its warnAt), sandbox.lost (its only copy was on a server that failed for good), sandbox.restart_planned (agental will stop it no sooner than stopAt, at least a minute on, and start it again: to move it, or for a security fix), prompt.created, email.received, email.delivered, email.bounced, member.invited, member.joined, member.removed, member.role_changed, key.revoked, organization.sign_in_rules_changed, template.created, template.updated, template.secrets_changed (named, never with a value), template.labels_changed, template.deleted, and Headroom's limits.burst_started, limits.burst_ended, limits.refused, limits.running_count_reached, limits.budget_threshold and limits.budget_reached, which concern the organization rather than a sandbox, and a job's job.created, job.updated, job.deleted, job.run_started, job.run_finished, job.run_failed, job.recovered and job.paused, and the account's tailnet's tailscale.node_down (a sandbox's node found down, tried again within the hour) and tailscale.disconnected (the account disconnected its Tailscale client), and a guild's guild.message, guild.request_open (sent with its guild.message), guild.barrier_ready, guild.member_joined, guild.member_left, guild.paused and guild.resumed, and an approval's approval.requested and approval.decided, and a connection's connection.connected, connection.signed_out (with why), connection.removed, connection.sign_in_failed (with why: not approved, not finished, or lost), connection.renewal_failed (with why, failures in a row and nextTryAt; at the first of a run of failures, and again when its reason changes) and connection.request_refused (a sandbox asked for a connection's token or sign-in address and was refused, with the sandbox, the host and how many; once a day per sandbox at most) and connection.service_refused (the service answered a sandbox's requests with the connection's token 401 or 403, 5 times or more within 5 minutes, with the hosts and how many of each; then once an hour per sandbox and connection at most), each naming the connection, its user for one of your users', and its app, never a token. A group name with .*, as limits.*, job.* or sandbox.*, means every event in the group, including ones added later; * alone means every event, the default. A * anywhere else, or a name that is not one of these, is rejected. An event has the same id in every webhook it is sent to, and sandbox.* and limits.* events are also sent as log records to the collector set with PUT /v1/telemetry.
+                     * @description The events to send, at most 20 entries: sandbox.created, sandbox.started, sandbox.stopped, sandbox.paused (a stop that kept its memory, never also sent as sandbox.stopped; a pause whose memory could not be kept is sandbox.stopped with memoryKept false), sandbox.resumed (a start that carried on from a pause, never also sent as sandbox.started; a resume whose memory could not be put back is sandbox.started with resumed false), sandbox.archived, sandbox.error, sandbox.moved, sandbox.deleted, sandbox.auto_stop_set, sandbox.labels_changed, sandbox.low_cpu, sandbox.upgraded (a spot sandbox made standard), sandbox.reclaim_chance (a spot sandbox's chance of being stopped crossed its warnAt), sandbox.lost (its only copy was on a server that failed for good), sandbox.restart_planned (agental will stop it no sooner than stopAt, at least a minute on, and start it again: to move it, or for a security fix), prompt.created, email.received, email.delivered, email.bounced, member.invited, member.joined, member.removed, member.role_changed, key.revoked, organization.sign_in_rules_changed, template.created, template.updated, template.secrets_changed (named, never with a value), template.labels_changed, template.deleted, and Headroom's limits.burst_started, limits.burst_ended, limits.refused, limits.running_count_reached, limits.budget_threshold and limits.budget_reached, which concern the organization rather than a sandbox, and a job's job.created, job.updated, job.deleted, job.run_started, job.run_finished, job.run_failed, job.recovered and job.paused, and the account's tailnet's tailscale.node_down (a sandbox's node found down, tried again within the hour) and tailscale.disconnected (the account disconnected its Tailscale client), and a guild's guild.message, guild.request_open (sent with its guild.message), guild.barrier_ready, guild.member_joined, guild.member_left, guild.paused, guild.resumed and guild.role_cap_reached (a role's holders reached its monthly cap: requests to it wait), and an approval's approval.requested and approval.decided, and a connection's connection.connected, connection.signed_out (with why), connection.removed, connection.sign_in_failed (with why: not approved, not finished, or lost), connection.renewal_failed (with why, failures in a row and nextTryAt; at the first of a run of failures, and again when its reason changes) and connection.request_refused (a sandbox asked for a connection's token or sign-in address and was refused, with the sandbox, the host and how many; once a day per sandbox at most) and connection.service_refused (the service answered a sandbox's requests with the connection's token 401 or 403, 5 times or more within 5 minutes, with the hosts and how many of each; then once an hour per sandbox and connection at most), each naming the connection, its user for one of your users', and its app, never a token. A group name with .*, as limits.*, job.* or sandbox.*, means every event in the group, including ones added later; * alone means every event, the default. A * anywhere else, or a name that is not one of these, is rejected. An event has the same id in every webhook it is sent to, and sandbox.* and limits.* events are also sent as log records to the collector set with PUT /v1/telemetry.
                      * @example [
                      *       "sandbox.created",
                      *       "sandbox.error",
@@ -19943,7 +19991,7 @@ export interface operations {
                      */
                     url?: string;
                     /**
-                     * @description The events to send, at most 20 entries: sandbox.created, sandbox.started, sandbox.stopped, sandbox.paused (a stop that kept its memory, never also sent as sandbox.stopped; a pause whose memory could not be kept is sandbox.stopped with memoryKept false), sandbox.resumed (a start that carried on from a pause, never also sent as sandbox.started; a resume whose memory could not be put back is sandbox.started with resumed false), sandbox.archived, sandbox.error, sandbox.moved, sandbox.deleted, sandbox.auto_stop_set, sandbox.labels_changed, sandbox.low_cpu, sandbox.upgraded (a spot sandbox made standard), sandbox.reclaim_chance (a spot sandbox's chance of being stopped crossed its warnAt), sandbox.lost (its only copy was on a server that failed for good), sandbox.restart_planned (agental will stop it no sooner than stopAt, at least a minute on, and start it again: to move it, or for a security fix), prompt.created, email.received, email.delivered, email.bounced, member.invited, member.joined, member.removed, member.role_changed, key.revoked, organization.sign_in_rules_changed, template.created, template.updated, template.secrets_changed (named, never with a value), template.labels_changed, template.deleted, and Headroom's limits.burst_started, limits.burst_ended, limits.refused, limits.running_count_reached, limits.budget_threshold and limits.budget_reached, which concern the organization rather than a sandbox, and a job's job.created, job.updated, job.deleted, job.run_started, job.run_finished, job.run_failed, job.recovered and job.paused, and the account's tailnet's tailscale.node_down (a sandbox's node found down, tried again within the hour) and tailscale.disconnected (the account disconnected its Tailscale client), and a guild's guild.message, guild.request_open (sent with its guild.message), guild.barrier_ready, guild.member_joined, guild.member_left, guild.paused and guild.resumed, and an approval's approval.requested and approval.decided, and a connection's connection.connected, connection.signed_out (with why), connection.removed, connection.sign_in_failed (with why: not approved, not finished, or lost), connection.renewal_failed (with why, failures in a row and nextTryAt; at the first of a run of failures, and again when its reason changes) and connection.request_refused (a sandbox asked for a connection's token or sign-in address and was refused, with the sandbox, the host and how many; once a day per sandbox at most) and connection.service_refused (the service answered a sandbox's requests with the connection's token 401 or 403, 5 times or more within 5 minutes, with the hosts and how many of each; then once an hour per sandbox and connection at most), each naming the connection, its user for one of your users', and its app, never a token. A group name with .*, as limits.*, job.* or sandbox.*, means every event in the group, including ones added later; * alone means every event, the default. A * anywhere else, or a name that is not one of these, is rejected. An event has the same id in every webhook it is sent to, and sandbox.* and limits.* events are also sent as log records to the collector set with PUT /v1/telemetry.
+                     * @description The events to send, at most 20 entries: sandbox.created, sandbox.started, sandbox.stopped, sandbox.paused (a stop that kept its memory, never also sent as sandbox.stopped; a pause whose memory could not be kept is sandbox.stopped with memoryKept false), sandbox.resumed (a start that carried on from a pause, never also sent as sandbox.started; a resume whose memory could not be put back is sandbox.started with resumed false), sandbox.archived, sandbox.error, sandbox.moved, sandbox.deleted, sandbox.auto_stop_set, sandbox.labels_changed, sandbox.low_cpu, sandbox.upgraded (a spot sandbox made standard), sandbox.reclaim_chance (a spot sandbox's chance of being stopped crossed its warnAt), sandbox.lost (its only copy was on a server that failed for good), sandbox.restart_planned (agental will stop it no sooner than stopAt, at least a minute on, and start it again: to move it, or for a security fix), prompt.created, email.received, email.delivered, email.bounced, member.invited, member.joined, member.removed, member.role_changed, key.revoked, organization.sign_in_rules_changed, template.created, template.updated, template.secrets_changed (named, never with a value), template.labels_changed, template.deleted, and Headroom's limits.burst_started, limits.burst_ended, limits.refused, limits.running_count_reached, limits.budget_threshold and limits.budget_reached, which concern the organization rather than a sandbox, and a job's job.created, job.updated, job.deleted, job.run_started, job.run_finished, job.run_failed, job.recovered and job.paused, and the account's tailnet's tailscale.node_down (a sandbox's node found down, tried again within the hour) and tailscale.disconnected (the account disconnected its Tailscale client), and a guild's guild.message, guild.request_open (sent with its guild.message), guild.barrier_ready, guild.member_joined, guild.member_left, guild.paused, guild.resumed and guild.role_cap_reached (a role's holders reached its monthly cap: requests to it wait), and an approval's approval.requested and approval.decided, and a connection's connection.connected, connection.signed_out (with why), connection.removed, connection.sign_in_failed (with why: not approved, not finished, or lost), connection.renewal_failed (with why, failures in a row and nextTryAt; at the first of a run of failures, and again when its reason changes) and connection.request_refused (a sandbox asked for a connection's token or sign-in address and was refused, with the sandbox, the host and how many; once a day per sandbox at most) and connection.service_refused (the service answered a sandbox's requests with the connection's token 401 or 403, 5 times or more within 5 minutes, with the hosts and how many of each; then once an hour per sandbox and connection at most), each naming the connection, its user for one of your users', and its app, never a token. A group name with .*, as limits.*, job.* or sandbox.*, means every event in the group, including ones added later; * alone means every event, the default. A * anywhere else, or a name that is not one of these, is rejected. An event has the same id in every webhook it is sent to, and sandbox.* and limits.* events are also sent as log records to the collector set with PUT /v1/telemetry.
                      * @example [
                      *       "sandbox.created",
                      *       "sandbox.error",
@@ -21878,8 +21926,10 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    /** @description Whether everyone in the organization, its owners included, must have two-factor sign-in on to use it signed in. While it is on, a member signed in without it is answered 403 two_factor_required until they turn it on. API keys are not held. */
+                    /** @description Whether everyone in the organization, its owners included, must have two-factor sign-in on to use it signed in. While it is on, and from startsAt where that is set, a member signed in without it is answered 403 two_factor_required until they turn it on. API keys are not held. */
                     requireTwoFactor: boolean;
+                    /** @description With requireTwoFactor true. true: give everyone seven days: the requirement holds from startsAt, and those without two-factor are emailed now and reminded a day before. Left out or false, a requirement being turned on holds at once. false while a notice runs ends it, and the requirement holds at once; left out, a running notice is left as it is. The day is never moved later. */
+                    notice?: boolean;
                     /**
                      * @description To stop requiring it: six digits from the owner's authenticator app now, or a backup code. Not needed to start requiring it.
                      * @example 482913
@@ -21889,7 +21939,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The rules now. Only an owner changes them. Requiring two-factor sign-in takes an owner whose own account has it on, signed in or with a key; it holds from the next request, and each member without it is emailed once. Stopping takes an owner signed in, with a code: never an API key. */
+            /** @description The rules now. Only an owner changes them. Requiring two-factor sign-in takes an owner whose own account has it on, signed in or with a key; it holds from the next request, or seven days from now with notice, and each member without it is emailed. Stopping takes an owner signed in, with a code: never an API key. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -22385,6 +22435,8 @@ export interface operations {
                         expiresAt: string;
                         /** @description Whether the team requires two-factor sign-in. The invite can be accepted without it; signed in, the team is reached only with it on. */
                         requireTwoFactor: boolean;
+                        /** @description When that starts to hold, while its notice runs; null otherwise. */
+                        twoFactorStartsAt: string | null;
                     };
                 };
             };
@@ -22643,7 +22695,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description What needs attention now, the most pressing first: billing, then subscriptions, then connections, then webhooks, then CI runners. Empty when nothing does. */
+            /** @description What needs attention now, the most pressing first: billing, then subscriptions, then connections, then guilds, then webhooks, then CI runners. Empty when nothing does. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -27548,7 +27600,7 @@ export interface operations {
                     "application/json": components["schemas"]["CreatedApiKey"];
                 };
             };
-            /** @description invalid_request: neither preset nor actions was sent, or both were; expiresAt is not in the future; or an allowFrom entry is not an address or range; the message says which. sandbox_off_templates: a sandbox in sandboxIds is on a template templateIds does not name. code_required: a person signed in with two-factor sign-in on sent no code. invalid_code: the code is wrong. code_used: the six digits from the app were already used. action_not_grantable: actions names one only an app is given, on the page where a person allows it. */
+            /** @description invalid_request: neither preset nor actions was sent, or both were; expiresAt is not in the future; or an allowFrom entry is not an address or range; the message says which. sandbox_off_templates: a sandbox in sandboxIds is on a template templateIds does not name. code_required: a person signed in with two-factor sign-in on sent no code. invalid_code: the code is wrong. code_used: the six digits from the app were already used. action_not_grantable: actions names one only an app is given, on the page where a person allows it. name_reserved: agental is agental's own name. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -34282,7 +34334,7 @@ export interface operations {
                     "application/json": components["schemas"]["GuildTriggerWithSecret"];
                 };
             };
-            /** @description invalid_request, unknown_role: a name that is not one, header given for a signature other than hmac-sha256, or a role the guild has not. */
+            /** @description invalid_request, unknown_role: a name that is not one, header given for a signature other than hmac-sha256, or a role the guild has not. name_reserved: agental is agental's own name in a guild. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -34640,7 +34692,7 @@ export interface operations {
                     "application/json": components["schemas"]["Guild"];
                 };
             };
-            /** @description invalid_guild_name, invalid_brief, invalid_roles or invalid_form: what was sent does not read as it should. */
+            /** @description invalid_guild_name, invalid_brief, invalid_roles or invalid_form: what was sent does not read as it should. name_reserved: a role is named agental, agental's own name in a guild. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -34747,6 +34799,15 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description key_action_forbidden: the guild has a role with a monthly cap, and the key may not also exec, sandbox.resume and sandbox.stop. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description guild_not_found: your organization has no guild of that name. */
             404: {
                 headers: {
@@ -34783,7 +34844,7 @@ export interface operations {
                     "application/json": components["schemas"]["Guild"];
                 };
             };
-            /** @description invalid_brief, invalid_roles or invalid_form. */
+            /** @description invalid_brief, invalid_roles or invalid_form. name_reserved: a new role is named agental, agental's own name in a guild. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -34848,7 +34909,7 @@ export interface operations {
                     "application/json": components["schemas"]["Guild"];
                 };
             };
-            /** @description invalid_runner: an agent, model or template that does not read as one. */
+            /** @description invalid_runner: an agent, model, template or monthly cap that does not read as one. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -34859,6 +34920,15 @@ export interface operations {
             };
             /** @description Missing or invalid API key. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description key_limited: the key is held to some sandboxes or templates. key_action_forbidden: raising or taking away the monthly cap takes exec, sandbox.resume and sandbox.stop too. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -35094,7 +35164,7 @@ export interface operations {
                     "application/json": components["schemas"]["JoinedGuildMember"];
                 };
             };
-            /** @description invalid_member_name, unknown_role or invalid_answers. not_an_agent: a person signed in joins nothing. */
+            /** @description invalid_member_name, unknown_role or invalid_answers. not_an_agent: a person signed in joins nothing. name_reserved: agental is agental's own name in a guild. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -35583,6 +35653,8 @@ export interface operations {
                         open: components["schemas"]["GuildMessage"][];
                         answered: components["schemas"]["GuildRequestWithAnswer"][];
                         barriers: components["schemas"]["GuildBarrierWithRequests"][];
+                        /** @description With as: true where the identity is agental's holder of a role whose monthly cap is reached. It takes no new request (a claim is refused 409 role_cap_reached) and finishes what it took; agental guild work takes nothing new while it is so. */
+                        roleCapReached: boolean;
                     };
                 };
             };
@@ -36098,7 +36170,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description request_taken: another holder has it. request_closed. */
+            /** @description request_taken: another holder has it. request_closed. role_cap_reached: you are agental's holder of a role whose monthly cap is reached, and take no new request. */
             409: {
                 headers: {
                     [name: string]: unknown;

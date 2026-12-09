@@ -80,8 +80,13 @@ export class Guilds {
    * Sets what serves one role: a coding agent, the model it runs on, and the template whose sandboxes run it. The agent
    * reaches its vendor by that template's own choice for it (subscription or API key). A key with guild.write.
    *
+   * monthlyCapMicros caps what the role's sandboxes cost in a billing month ($20 is 20_000_000): at the cap, requests to
+   * the role wait for the next month or a higher cap. Left out, the role keeps its cap; null takes it away. Raising or
+   * taking it away takes a key that may also exec, resume and stop sandboxes. It counts agental's charges, not model
+   * tokens on your own key, and a run going finishes: it is not a ceiling.
+   *
    * ```ts
-   * await agental.guilds.setRunner("shop", "reviewer", { agent: "claude", model: "haiku", templateName: "guild-review" });
+   * await agental.guilds.setRunner("shop", "reviewer", { agent: "claude", model: "haiku", templateName: "guild-review", monthlyCapMicros: 20_000_000 });
    * ```
    */
   async setRunner(name: string, role: string, runner: NewGuildRunner): Promise<Guild> {

@@ -743,9 +743,13 @@ class Organizations {
    * in it whose account has it off, an owner included, is refused there while signed in, with
    * 403 two_factor_required, until they turn it on. API keys and what is running are not held.
    * Only an owner does, and one whose own account has two-factor on. A key cannot stop requiring it: an owner does, signed in, with a code.
+   * With notice, it starts seven days from now, at the answer's startsAt: those without two-factor
+   * are emailed now and reminded a day before, and nobody is refused until then. With notice false
+   * while a notice runs, it starts at once; without the option a running notice is left as it is.
+   * The day is never moved later.
    */
-  async requireTwoFactor(id: string): Promise<SignInRules> {
-    return (await this.http.json<SignInRules>({ method: "PUT", path: `${this.path(id)}/sign-in-rules`, body: { requireTwoFactor: true }, replay: true })).body;
+  async requireTwoFactor(id: string, options: { notice?: boolean } = {}): Promise<SignInRules> {
+    return (await this.http.json<SignInRules>({ method: "PUT", path: `${this.path(id)}/sign-in-rules`, body: { requireTwoFactor: true, ...(options.notice === undefined ? {} : { notice: options.notice }) }, replay: true })).body;
   }
 
   /** A team's members, the earliest first. Every member reads them. */
