@@ -58,6 +58,12 @@ export type TailscaleIntegration = Schemas["TailscaleIntegration"];
 /** A guild: its brief, roles, join form and the templates whose sandboxes may join it. */
 export type Guild = Schemas["Guild"];
 export type NewGuild = Schemas["NewGuild"];
+/** A ready-made guild to make or plan: a pattern, the template whose sandboxes run its agents, and each role's cap. */
+export type NewReadyMadeGuild = Schemas["NewReadyMadeGuild"];
+/** The patterns a ready-made guild is made from. */
+export type GuildPattern = NewReadyMadeGuild["from"];
+/** A guild as a create answers it: a ready-made one with the addresses it came with, and their secrets, once. */
+export type CreatedGuild = Schemas["CreatedGuild"];
 export type UpdateGuild = Schemas["UpdateGuild"];
 /** A guild to check before it is made: what a create takes, and the templates whose sandboxes would join it. */
 export type PlanGuild = Schemas["PlanGuild"];

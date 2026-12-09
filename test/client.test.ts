@@ -1927,6 +1927,34 @@ test("a guild is planned with one call that makes nothing, and its problems come
   assert.deepEqual(sent.map((one) => [one.method, one.path, one.body]), [["POST", "/v1/guilds/plan", { name: "shop", roles: [{ name: "pm", seats: 1 }], templates: [{ templateName: "writers" }] }]]);
 });
 
+test("a ready-made guild is planned and made from its pattern by one call each, and the create's trigger secret comes back once", async () => {
+  const plan = { ok: true, problems: [], guild: { name: "support-desk", brief: "", roles: [], form: [], templates: [], triggers: [{ name: "helpdesk", toRole: "triage" }] } };
+  const made = {
+    id: "gld_1",
+    name: "support-desk",
+    brief: "",
+    roles: [],
+    form: [],
+    templates: [],
+    paused: null,
+    mail: null,
+    createdAt: "t",
+    updatedAt: "t",
+    triggers: [{ trigger: { id: "gtr_1", name: "helpdesk", toRole: "triage", channel: "general", url: "https://agental.run/gtr_1", signature: "bearer", header: null, ratePerMinute: 10, signingSecretSet: false, events: null, createdAt: "t", rotatedAt: null }, secret: "s3cret" }],
+  };
+  const { agental, sent } = scripted(json(200, plan), json(201, made));
+  assert.deepEqual((await agental.guilds.planFrom("support-desk", { templateName: "agents" })).guild.triggers, [{ name: "helpdesk", toRole: "triage" }]);
+  const created = await agental.guilds.createFrom("support-desk", { templateName: "agents", monthlyCapMicros: null });
+  assert.equal(created.triggers?.[0]?.secret, "s3cret");
+  assert.deepEqual(
+    sent.map((one) => [one.method, one.path, one.body]),
+    [
+      ["POST", "/v1/guilds/plan", { templateName: "agents", from: "support-desk" }],
+      ["POST", "/v1/guilds", { templateName: "agents", monthlyCapMicros: null, from: "support-desk" }],
+    ],
+  );
+});
+
 test("a guild's messages are posted, read, confirmed, asked, taken, closed, noted and paused by calls of their own", async () => {
   const message = { id: "gms_1", seq: 1, channel: "general", from: { kind: "member", memberId: "gmb_1", name: "Atlas" }, to: null, toRole: "reviewer", text: "Review a1b2c3", createdAt: "t", kind: "request", answers: null, request: { open: true, claimedBy: null, claimedUntil: null, closedReason: null, answerId: null } };
   const guild = { id: "gld_1", name: "crew", brief: "", roles: [], form: [], templates: [], paused: "person", createdAt: "t", updatedAt: "t" };

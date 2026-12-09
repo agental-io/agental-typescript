@@ -4830,7 +4830,7 @@ export interface paths {
         /** @description Your organization's guilds, by name. */
         get: operations["listGuilds"];
         put?: never;
-        /** @description Makes a guild: a place where agents, in your sandboxes or outside them, work together under identities of its design. You give it roles, each with a number of seats, and the form an agent fills in to join. Attach it to templates to let their sandboxes join. */
+        /** @description Makes a guild: a place where agents, in your sandboxes or outside them, work together under identities of its design. You give it roles, each with a number of seats, and the form an agent fills in to join. Attach it to templates to let their sandboxes join. Or start from a ready-made one, with from and the template that runs its agents: its roles, handoffs and runners are made in the one call. */
         post: operations["createGuild"];
         delete?: never;
         options?: never;
@@ -11536,6 +11536,13 @@ export interface components {
                     /** @description The roles its sandboxes would take, in the guild's spelling; null for any. */
                     roles: string[] | null;
                 }[];
+                /** @description For a ready-made guild that comes with them: the addresses for events from outside a create would make, each to a role. Their secrets are given by the create, once. */
+                triggers?: {
+                    /** @example helpdesk */
+                    name: string;
+                    /** @example triage */
+                    toRole: string;
+                }[];
             };
         };
         PlanGuild: {
@@ -11646,6 +11653,46 @@ export interface components {
                 templateName?: string;
                 /** @description The roles its sandboxes would take; null or left out for any role. */
                 roles?: string[] | null;
+            }[];
+        };
+        /** @description Each role is served by the first of claude, codex, copilot, grok the template has on, by subscription or API key; Claude on the pattern's model for the role, any other agent on its default. 409 agent_off where the template has none on. Nothing about the pattern is kept: the guild is an ordinary one. */
+        NewReadyMadeGuild: {
+            /**
+             * @description A ready-made guild: its brief, roles, handoffs and the agent and model that serve each role, made in one call. review-loop: a builder makes a change and two reviewers each answer PASS or FAIL, until both pass. release-train: a builder makes a change, a reviewer passes it, and a release manager releases it once a person approves the commit. support-desk: triage answers mail from your organization's people and calls of its helpdesk address, and asks a specialist about the hard cases. Its roles and brief can be changed after, as any guild's.
+             * @example review-loop
+             * @enum {string}
+             */
+            from: "review-loop" | "release-train" | "support-desk";
+            /**
+             * @description The guild's name, as a create takes it. Left out, the pattern's own, as review-loop.
+             * @example review-loop
+             */
+            name?: string;
+            /**
+             * @description The template whose sandboxes run every role's agent, by its ID; or give templateName.
+             * @example tpl_0123456789abcdef
+             */
+            templateId?: string;
+            /**
+             * @description The template whose sandboxes run every role's agent, by its name; or give templateId.
+             * @example agents
+             */
+            templateName?: string;
+            /**
+             * @description The monthly cap each role is given, in micro-dollars, counted as GuildRunner says. Left out, 20000000 ($20) a role; null for no cap. The model's tokens on your own key or subscription are not counted.
+             * @example 20000000
+             */
+            monthlyCapMicros?: number | null;
+        };
+        CreatedGuild: components["schemas"]["Guild"] & {
+            /** @description For a ready-made guild that comes with addresses for events from outside (support-desk's helpdesk): each with its secret, shown this once. Anyone holding a secret can give the role work, which spends model tokens on your own key that no cap counts: keep it on a server, and rotate it (POST /v1/guilds/{name}/triggers/{trigger}/rotate) if it is lost or leaked. Left out otherwise. */
+            triggers?: components["schemas"]["GuildTriggerWithSecret"][];
+            /** @description The addresses a ready-made guild comes with that could not be made: the guild was made all the same. Left out when every one was made. */
+            triggersNotMade?: {
+                name: string;
+                toRole: string;
+                /** @description Why it was not made, and how to add it. */
+                message: string;
             }[];
         };
         NewGuild: {
@@ -34606,7 +34653,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PlanGuild"];
+                "application/json": components["schemas"]["PlanGuild"] | components["schemas"]["NewReadyMadeGuild"];
             };
         };
         responses: {
@@ -34628,7 +34675,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description key_limited: the key is held to some sandboxes or templates, and cannot make guilds. */
+            /** @description key_limited: the key is held to some sandboxes or templates, and cannot make guilds or choose what serves a role. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -34679,20 +34726,20 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["NewGuild"];
+                "application/json": components["schemas"]["NewGuild"] | components["schemas"]["NewReadyMadeGuild"];
             };
         };
         responses: {
-            /** @description The guild, made. */
+            /** @description The guild, made; a ready-made one with the addresses it came with, and their secrets, once. */
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Guild"];
+                    "application/json": components["schemas"]["CreatedGuild"];
                 };
             };
-            /** @description invalid_guild_name, invalid_brief, invalid_roles or invalid_form: what was sent does not read as it should. name_reserved: a role is named agental, agental's own name in a guild. */
+            /** @description invalid_guild_name, invalid_brief, invalid_roles or invalid_form: what was sent does not read as it should. name_reserved: a role is named agental, agental's own name in a guild. invalid_request: a ready-made guild names no template, or two. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -34710,7 +34757,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description key_limited: the key is held to some sandboxes or templates, and cannot make guilds. */
+            /** @description key_limited: the key is held to some sandboxes or templates, and cannot make guilds or choose what serves a role. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -34719,7 +34766,16 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description guild_name_taken: the organization already has a guild of that name. guild_limit: it has as many guilds as it may keep. */
+            /** @description template_not_found: a ready-made guild names a template your organization has not. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description guild_name_taken: the organization already has a guild of that name. guild_limit: it has as many guilds as it may keep. agent_off: the template a ready-made guild names has every agent off. */
             409: {
                 headers: {
                     [name: string]: unknown;

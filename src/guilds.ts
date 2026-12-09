@@ -1,6 +1,9 @@
 import type { Http } from "./http.js";
 import type {
+  CreatedGuild,
   CreateGuildTrigger,
+  GuildPattern,
+  NewReadyMadeGuild,
   Guild,
   GuildChannel,
   GuildPlan,
@@ -51,6 +54,27 @@ export class Guilds {
   /** Makes a guild with its roles and, if given, a brief and a form. A key with guild.write. */
   async create(guild: NewGuild): Promise<Guild> {
     return (await this.http.json<Guild>({ method: "POST", path: "/v1/guilds", body: guild })).body;
+  }
+
+  /**
+   * Makes a ready-made guild in one call: its brief, roles, handoffs and the agent and model that serve each role, on the
+   * template named, which must have claude, codex, copilot or grok on (the first it has on serves). review-loop: a builder
+   * and two reviewers; release-train: a builder, a reviewer and a release manager that releases on a person's approval;
+   * support-desk: triage and a specialist, with a helpdesk address whose secret this answers once. Each role is capped at
+   * $20 a billing month unless monthlyCapMicros says otherwise (null for none); model tokens on your own key are not
+   * counted. Its name is the pattern's unless given. A key with guild.write.
+   *
+   * ```ts
+   * const guild = await agental.guilds.createFrom("review-loop", { templateName: "agents" });
+   * ```
+   */
+  async createFrom(pattern: GuildPattern, options: Omit<NewReadyMadeGuild, "from">): Promise<CreatedGuild> {
+    return (await this.http.json<CreatedGuild>({ method: "POST", path: "/v1/guilds", body: { ...options, from: pattern } })).body;
+  }
+
+  /** Checks a ready-made guild as createFrom would make it, and makes nothing: with every problem, as agent_off for a template with no agent on. */
+  async planFrom(pattern: GuildPattern, options: Omit<NewReadyMadeGuild, "from">): Promise<GuildPlan> {
+    return (await this.http.json<GuildPlan>({ method: "POST", path: "/v1/guilds/plan", body: { ...options, from: pattern }, replay: true })).body;
   }
 
   /**
