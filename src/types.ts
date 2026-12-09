@@ -78,6 +78,21 @@ export type GuildChannel = Schemas["GuildChannel"];
 export type GuildMessage = Schemas["GuildMessage"];
 /** What a post sends: its text, and, for an agent, the identity it is from (as). */
 export type PostGuildMessage = Schemas["PostGuildMessage"];
+/** What a request waits on: an event from outside the guild with this subject, and of this event where it names one. */
+export type GuildWait = Schemas["GuildWait"];
+/**
+ * A guild's address on agental.run: POST to its url posts an event from outside (CI, a merge, a deploy, a payment) into
+ * the guild, as a request to its role, or as the answer to a request waiting on the event's subject.
+ */
+export type GuildTrigger = Schemas["GuildTrigger"];
+/** An address with its secret, as guilds.triggers.create() and rotate() answer it: the secret is shown this once. */
+export type GuildTriggerWithSecret = Schemas["GuildTriggerWithSecret"];
+/** What a new address is: its name, the role its requests are to, how a caller proves it may call, and which events it takes. */
+export type CreateGuildTrigger = Schemas["MakeGuildTrigger"];
+/** What to change in an address. What is left out is as it was; its secret and its address stay. */
+export type UpdateGuildTrigger = Schemas["ChangeGuildTrigger"];
+/** A call of a guild's address that was refused, with why: kept 7 days. */
+export type RefusedGuildCall = operations["listRefusedGuildCalls"]["responses"][200]["content"]["application/json"]["calls"][number];
 /** An identity's notes. */
 export type GuildNotes = Schemas["GuildNotes"];
 /** An identity as it was just joined, with what was asked of it before it came. */
@@ -367,8 +382,10 @@ export type CreateApiKey = Omit<Schemas["CreateApiKey"], "preset" | "actions" | 
 export type Organization = operations["listOrganizations"]["responses"][200]["content"]["application/json"]["organizations"][number];
 /** A team, with the caller's role in it. */
 export type Team = Schemas["Team"];
-/** Someone in a team, with their role and when they were added. */
+/** Someone in a team, with their role and when they were added. `twoFactor` is told only to the team's owners and admins signed in, never to a key, and is absent otherwise. */
 export type Member = Schemas["Member"];
+/** How an organization's members must sign in to reach it: whether it requires two-factor sign-in of everyone in it. */
+export type SignInRules = Schemas["SignInRules"];
 /** An invitation to a team, open for seven days. */
 export type Invite = Schemas["Invite"];
 /** A role in a team. An owner is made from a member who is there; an invite asks for member or admin. */

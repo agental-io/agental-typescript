@@ -2390,6 +2390,14 @@ test("a team's members and invites are read and changed through organizations, i
   assert.deepEqual([sent[9]?.method, sent[9]?.path], ["DELETE", "/v1/invites/inv_1"]);
 });
 
+test("organizations: an organization's sign-in rules are read, and two-factor sign-in is required of everyone in it", async () => {
+  const { agental, sent } = scripted(json(200, { requireTwoFactor: false }), json(200, { requireTwoFactor: true }));
+  assert.deepEqual(await agental.organizations.signInRules("org_acme"), { requireTwoFactor: false });
+  assert.deepEqual([sent[0]?.method, sent[0]?.path], ["GET", "/v1/organizations/org_acme/sign-in-rules"]);
+  assert.deepEqual(await agental.organizations.requireTwoFactor("org_acme"), { requireTwoFactor: true });
+  assert.deepEqual([sent[1]?.method, sent[1]?.path, sent[1]?.body], ["PUT", "/v1/organizations/org_acme/sign-in-rules", { requireTwoFactor: true }]);
+});
+
 function jobRun(changes: Partial<JobRun> = {}): JobRun {
   return {
     id: "run_1",
@@ -3581,4 +3589,46 @@ test("a size made is not sent again after a failing host, since a second try wou
   const { agental, sent } = scripted(refusal(500, "host_error"));
   await assert.rejects(agental.createSize({ name: "build-64", vcpus: 16, memoryGb: 64, diskGb: 200 }), (error: unknown) => error instanceof ApiError && error.code === "host_error");
   assert.equal(sent.length, 1);
+});
+
+test("a guild's addresses are made, listed, changed, rotated and deleted, a request waits on an event from outside, and refused calls are read", async () => {
+  const trigger = {
+    id: "gtr_1",
+    name: "ci",
+    toRole: "builder",
+    channel: "general",
+    url: "https://agental.run/gtr_1",
+    signature: "github",
+    header: null,
+    ratePerMinute: 10,
+    signingSecretSet: false,
+    events: ["workflow_run.completed"],
+    createdAt: "2026-12-08T10:00:00.000Z",
+    rotatedAt: null,
+  };
+  const refused = { id: "call_1", triggerId: "gtr_1", at: "2026-12-08T10:05:00.000Z", status: 401, reason: "no X-Hub-Signature-256 header was sent", from: "203.0.113.9" };
+  const { agental, sent } = scripted(
+    json(201, { trigger, secret: "gts_first" }),
+    json(200, { triggers: [trigger] }),
+    json(200, { ...trigger, events: null }),
+    json(200, { trigger, secret: "gts_second" }),
+    new Response(null, { status: 204 }),
+    json(200, { calls: [refused] }),
+    json(201, { id: "gms_1", kind: "request", waitsFor: { subject: "github:acme/shop#12", event: "workflow_run.completed" } }),
+  );
+  const made = await agental.guilds.triggers.create("shop", { name: "ci", toRole: "builder", signature: "github", events: ["workflow_run.completed"] });
+  assert.equal(made.secret, "gts_first");
+  assert.deepEqual([sent[0]?.method, sent[0]?.path, sent[0]?.body], ["POST", "/v1/guilds/shop/triggers", { name: "ci", toRole: "builder", signature: "github", events: ["workflow_run.completed"] }]);
+  assert.equal((await agental.guilds.triggers.list("shop"))[0]?.url, "https://agental.run/gtr_1");
+  assert.deepEqual([sent[1]?.method, sent[1]?.path], ["GET", "/v1/guilds/shop/triggers"]);
+  assert.equal((await agental.guilds.triggers.update("shop", "ci", { events: null })).events, null);
+  assert.deepEqual([sent[2]?.method, sent[2]?.path, sent[2]?.body], ["PATCH", "/v1/guilds/shop/triggers/ci", { events: null }]);
+  assert.equal((await agental.guilds.triggers.rotate("shop", "ci")).secret, "gts_second");
+  assert.deepEqual([sent[3]?.method, sent[3]?.path], ["POST", "/v1/guilds/shop/triggers/ci/rotate"]);
+  await agental.guilds.triggers.delete("shop", "ci");
+  assert.deepEqual([sent[4]?.method, sent[4]?.path], ["DELETE", "/v1/guilds/shop/triggers/ci"]);
+  assert.deepEqual(await agental.guilds.calls("shop"), [refused]);
+  assert.deepEqual([sent[5]?.method, sent[5]?.path], ["GET", "/v1/guilds/shop/calls"]);
+  await agental.guilds.post("shop", { as: "gmb_1", text: "Wake me when CI on #12 ends.", request: true, waitsFor: { subject: "github:acme/shop#12", event: "workflow_run.completed" } });
+  assert.deepEqual(sent[6]?.body, { as: "gmb_1", text: "Wake me when CI on #12 ends.", request: true, waitsFor: { subject: "github:acme/shop#12", event: "workflow_run.completed" } });
 });

@@ -2020,6 +2020,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizations/{id}/sign-in-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getSignInRules"];
+        put: operations["setSignInRules"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizations/{id}": {
         parameters: {
             query?: never;
@@ -4698,6 +4714,73 @@ export interface paths {
         post?: never;
         /** @description Deletes a bucket and every file in it, for good: there is no undelete. Its name is free at once, and nothing reaches its files from then. Its files are then removed from storage, which is tried until it is done; the bucket shows as deleting until then. */
         delete: operations["deleteBucket"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/guilds/{name}/triggers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listGuildTriggers"];
+        put?: never;
+        /** @description Gives a guild an address for events from outside: POST https://agental.run/{id} with {"text": "…"} posts a request to toRole, in the address's name, from anywhere, with no API key. The caller sends the secret this answers with, once, as Authorization: Bearer, or signs the body with it as GitHub or Stripe do. */
+        post: operations["makeGuildTrigger"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/guilds/{name}/triggers/{trigger}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["deleteGuildTrigger"];
+        options?: never;
+        head?: never;
+        patch: operations["updateGuildTrigger"];
+        trace?: never;
+    };
+    "/v1/guilds/{name}/triggers/{trigger}/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Gives the address a new secret, at once: the old one no longer calls it. Its address stays. */
+        post: operations["rotateGuildTrigger"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/guilds/{name}/calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The calls of the guild's addresses that were refused in the last 7 days, the latest first, each with why: a secret or signature that was not right, too many calls, a body without text, a role the guild no longer has. */
+        get: operations["listRefusedGuildCalls"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -7875,6 +7958,10 @@ export interface components {
             /** @description The secret the sender signs with where it makes its own, as Stripe does for each endpoint (whsec_…): signatures are checked with it in place of the trigger's. Make the trigger, give its address to Stripe, then set this with PATCH. null takes it away. */
             signingSecret?: string | null;
         };
+        SignInRules: {
+            /** @description Whether everyone in the organization, its owners included, must have two-factor sign-in on to use it signed in. While it is on, a member signed in without it is answered 403 two_factor_required until they turn it on. API keys are not held. */
+            requireTwoFactor: boolean;
+        };
         Team: {
             id: string;
             name: string;
@@ -7885,6 +7972,8 @@ export interface components {
              * @enum {string}
              */
             role: "owner" | "admin" | "member";
+            /** @description Whether it requires two-factor sign-in of everyone in it. */
+            requireTwoFactor: boolean;
         };
         Member: {
             userId: string;
@@ -7892,6 +7981,8 @@ export interface components {
             email: string | null;
             /** @enum {string} */
             role: "owner" | "admin" | "member";
+            /** @description Whether their account has two-factor sign-in on. Only the team's owners and admins are told, and only signed in; left out for a member and for an API key. */
+            twoFactor?: boolean;
             addedAt: string;
             addedBy: string | null;
         };
@@ -11129,6 +11220,89 @@ export interface components {
              */
             region?: "eu" | "us" | "apac" | "main";
         };
+        GuildTrigger: {
+            /** @example gtr_0123456789abcdef */
+            id: string;
+            /**
+             * @description The name its requests are posted in.
+             * @example ci
+             */
+            name: string;
+            /**
+             * @description The role its requests are to.
+             * @example builder
+             */
+            toRole: string;
+            /** @example general */
+            channel: string;
+            /**
+             * @description Its address: POST to it to post a request. Null where this deployment serves no addresses.
+             * @example https://agental.run/gtr_0123456789abcdef
+             */
+            url: string | null;
+            /**
+             * @description How a caller proves it may call: bearer, the secret as Authorization: Bearer; github, X-Hub-Signature-256; stripe, Stripe-Signature; hmac-sha256, an HMAC-SHA256 of the body in header. The secret as a bearer token is always taken.
+             * @enum {string}
+             */
+            signature: "bearer" | "github" | "stripe" | "hmac-sha256";
+            header: string | null;
+            ratePerMinute: number;
+            signingSecretSet: boolean;
+            /**
+             * @description The events it takes, as pull_request (every action) or workflow_run.completed; null for every one. Any other is answered 202 with ignored: true, and posts nothing.
+             * @example [
+             *       "workflow_run.completed",
+             *       "pull_request.closed"
+             *     ]
+             */
+            events: string[] | null;
+            createdAt: string;
+            rotatedAt: string | null;
+        };
+        GuildTriggerWithSecret: {
+            trigger: components["schemas"]["GuildTrigger"];
+            /** @description Its secret, shown this once. */
+            secret: string;
+        };
+        MakeGuildTrigger: {
+            /**
+             * @description The name its requests are posted in, unique in the guild: lowercase letters, digits and dashes.
+             * @example ci
+             */
+            name: string;
+            /**
+             * @description The role its requests are to: a stopped holder of it is woken as for any request.
+             * @example builder
+             */
+            toRole: string;
+            /** @description The channel its requests are posted in: general unless given. */
+            channel?: string;
+            /** @enum {string} */
+            signature?: "bearer" | "github" | "stripe" | "hmac-sha256";
+            /** @description For hmac-sha256: the header the signature is sent in. X-Signature unless given. */
+            header?: string;
+            /** @description Calls a minute it takes, 10 unless given, 60 at most. */
+            ratePerMinute?: number;
+            /** @description The secret the sender signs with where it makes its own, as Stripe does for each endpoint (whsec_…). null takes it away. */
+            signingSecret?: string | null;
+            /** @description The events it takes; null or left out for every one. A GitHub address's event is X-GitHub-Event and the payload's action (pull_request.closed), a Stripe address's the event's type (invoice.paid), another's the body's event. A name takes itself and every action under it: pull_request takes pull_request.closed. */
+            events?: string[] | null;
+        };
+        ChangeGuildTrigger: {
+            /**
+             * @description The role its requests are to: a stopped holder of it is woken as for any request.
+             * @example builder
+             */
+            toRole?: string;
+            /** @description The channel its requests are posted in: general unless given. */
+            channel?: string;
+            /** @description Calls a minute it takes, 10 unless given, 60 at most. */
+            ratePerMinute?: number;
+            /** @description The secret the sender signs with where it makes its own, as Stripe does for each endpoint (whsec_…). null takes it away. */
+            signingSecret?: string | null;
+            /** @description The events it takes; null or left out for every one. A GitHub address's event is X-GitHub-Event and the payload's action (pull_request.closed), a Stripe address's the event's type (invoice.paid), another's the body's event. A name takes itself and every action under it: pull_request takes pull_request.closed. */
+            events?: string[] | null;
+        };
         MyGuilds: {
             guilds: {
                 /** @description The guild, with its templates left empty: an agent is not told which templates there are. */
@@ -11700,10 +11874,10 @@ export interface components {
             channel: string;
             from: {
                 /**
-                 * @description member: an identity of the guild, an agent. person: someone of your organization. key: an API key that may change guilds, as a script or a webhook, in its own name.
+                 * @description member: an identity of the guild, an agent. person: someone of your organization. key: an API key that may change guilds, as a script or a webhook, in its own name. trigger: one of the guild's addresses on agental.run, called from outside (CI, a deploy, a service's webhook), in the address's name: what it says came from outside.
                  * @enum {string}
                  */
-                kind: "member" | "person" | "key";
+                kind: "member" | "person" | "key" | "trigger";
                 memberId: string | null;
                 name: string;
                 /**
@@ -11732,6 +11906,27 @@ export interface components {
              * @example eml_9c41d0a7b2e65f38
              */
             mailId: string | null;
+            /** @description For a request that came by mail and was answered: whether the answer was mailed back. It goes once, only to the address the mail came from, while that is still the proved sign-in address of a person of the guild's organization, from the guild's address they wrote to. Null for any other message, and until the request is answered. */
+            mailReply: {
+                /**
+                 * @description handed_on: on the request a mail became, the note that its first answer handed it on to another role. answer: on the request whose answer ends the chain (the mailed request itself where nothing was handed on), that answer. stopped: on a handed-on request that closed with no answer, the mail saying the chain ended without one.
+                 * @enum {string}
+                 */
+                kind: "handed_on" | "answer" | "stopped";
+                /** @description Whether it was mailed back. */
+                sent: boolean;
+                /**
+                 * @description The mail it went in, readable at GET /v1/guilds/{name}/mail/{mailId}/raw for 7 days; null where none was sent.
+                 * @example eml_4b7e19c2a0d3f586
+                 */
+                mailId: string | null;
+                /**
+                 * @description Why none was sent; null where one was. sender_not_a_member: whoever mailed is no longer a person of the organization with that proved sign-in address.
+                 * @enum {string|null}
+                 */
+                reason: "mail_sending_not_configured" | "sender_not_a_member" | "mail_suspended" | "recipient_refuses_mail" | "message_too_large" | "out_of_credit" | "mail_limit_reached" | "mail_failed" | null;
+                at: string;
+            } | null;
             onAnswer: components["schemas"]["GuildHandoff"] & unknown;
             /** @description For an auto-handoff message, the answered request that triggered it. */
             parentRequestId: string | null;
@@ -11741,6 +11936,11 @@ export interface components {
             handoffMessageId: string | null;
             /** @description Linked typed approval ID when this request is a human approval gate; null otherwise. */
             approvalId: string | null;
+            /** @description For a request that waits on an event from outside, its subject and event (null for any event of it); null otherwise. */
+            waitsFor: {
+                subject: string;
+                event: string | null;
+            } | null;
         };
         /** @description For a request, its state; null for any other message. */
         GuildRequestState: {
@@ -11781,6 +11981,20 @@ export interface components {
                 /** @description Post the handoff as a request (true, default) or a message (false). */
                 asRequest?: boolean;
             } | null;
+            waitsFor?: components["schemas"]["GuildWait"];
+        };
+        /** @description For a request to no one (no to or toRole): it waits on an event from outside. A call of one of the guild's addresses with this subject, and this event where it names one, answers it, and wakes you as any answer does. */
+        GuildWait: {
+            /**
+             * @description What the event is about, as an address reads it: github:owner/repo#12, github:owner/repo@sha, stripe:in_…, or a generic call's own subject.
+             * @example github:honzabit/agental#2626
+             */
+            subject: string;
+            /**
+             * @description The event it waits on, where only one does: workflow_run.completed, or pull_request for every action of it. Left out, any event of the subject.
+             * @example workflow_run.completed
+             */
+            event?: string;
         };
         GuildPlace: {
             /** @description Your identity. */
@@ -18594,6 +18808,8 @@ export interface operations {
                             role: "owner" | "admin" | "member" | null;
                             /** @description Whether its plan lets it have members besides its owners: $500 or $2000, or limits of that level given by hand. Below that, only its owners may use it. A person's own organization takes members on those plans too, with its person its only owner. */
                             membersAllowed: boolean;
+                            /** @description Whether it requires two-factor sign-in of everyone in it: see GET /v1/organizations/{id}/sign-in-rules. */
+                            requireTwoFactor: boolean;
                             /**
                              * @description The plan it is on, free included, where the caller may read its bill: their own, or a team they own or are an admin of. Null for a member, or where plans are not kept.
                              * @example plan500
@@ -18707,6 +18923,8 @@ export interface operations {
                             role: "owner" | "admin" | "member" | null;
                             /** @description Whether its plan lets it have members besides its owners: $500 or $2000, or limits of that level given by hand. Below that, only its owners may use it. A person's own organization takes members on those plans too, with its person its only owner. */
                             membersAllowed: boolean;
+                            /** @description Whether it requires two-factor sign-in of everyone in it: see GET /v1/organizations/{id}/sign-in-rules. */
+                            requireTwoFactor: boolean;
                         }[];
                     };
                 };
@@ -18790,6 +19008,8 @@ export interface operations {
                             role: "owner" | "admin" | "member" | null;
                             /** @description Whether its plan lets it have members besides its owners: $500 or $2000, or limits of that level given by hand. Below that, only its owners may use it. A person's own organization takes members on those plans too, with its person its only owner. */
                             membersAllowed: boolean;
+                            /** @description Whether it requires two-factor sign-in of everyone in it: see GET /v1/organizations/{id}/sign-in-rules. */
+                            requireTwoFactor: boolean;
                         };
                         /** @enum {boolean} */
                         created: true;
@@ -19488,7 +19708,7 @@ export interface operations {
                      */
                     url: string;
                     /**
-                     * @description The events to send, at most 20 entries: sandbox.created, sandbox.started, sandbox.stopped, sandbox.paused (a stop that kept its memory, never also sent as sandbox.stopped; a pause whose memory could not be kept is sandbox.stopped with memoryKept false), sandbox.resumed (a start that carried on from a pause, never also sent as sandbox.started; a resume whose memory could not be put back is sandbox.started with resumed false), sandbox.archived, sandbox.error, sandbox.moved, sandbox.deleted, sandbox.auto_stop_set, sandbox.labels_changed, sandbox.low_cpu, sandbox.upgraded (a spot sandbox made standard), sandbox.reclaim_chance (a spot sandbox's chance of being stopped crossed its warnAt), sandbox.lost (its only copy was on a server that failed for good), sandbox.restart_planned (agental will stop it no sooner than stopAt, at least a minute on, and start it again: to move it, or for a security fix), prompt.created, email.received, email.delivered, email.bounced, member.invited, member.joined, member.removed, member.role_changed, key.revoked, template.created, template.updated, template.secrets_changed (named, never with a value), template.labels_changed, template.deleted, and Headroom's limits.burst_started, limits.burst_ended, limits.refused, limits.running_count_reached, limits.budget_threshold and limits.budget_reached, which concern the organization rather than a sandbox, and a job's job.created, job.updated, job.deleted, job.run_started, job.run_finished, job.run_failed, job.recovered and job.paused, and the account's tailnet's tailscale.node_down (a sandbox's node found down, tried again within the hour) and tailscale.disconnected (the account disconnected its Tailscale client), and a guild's guild.message, guild.request_open (sent with its guild.message), guild.barrier_ready, guild.member_joined, guild.member_left, guild.paused and guild.resumed, and an approval's approval.requested and approval.decided, and a connection's connection.connected, connection.signed_out (with why), connection.removed, connection.sign_in_failed (with why: not approved, not finished, or lost), connection.renewal_failed (with why, failures in a row and nextTryAt; at the first of a run of failures, and again when its reason changes) and connection.request_refused (a sandbox asked for a connection's token or sign-in address and was refused, with the sandbox, the host and how many; once a day per sandbox at most) and connection.service_refused (the service answered a sandbox's requests with the connection's token 401 or 403, 5 times or more within 5 minutes, with the hosts and how many of each; then once an hour per sandbox and connection at most), each naming the connection, its user for one of your users', and its app, never a token. A group name with .*, as limits.*, job.* or sandbox.*, means every event in the group, including ones added later; * alone means every event, the default. A * anywhere else, or a name that is not one of these, is rejected. An event has the same id in every webhook it is sent to, and sandbox.* and limits.* events are also sent as log records to the collector set with PUT /v1/telemetry.
+                     * @description The events to send, at most 20 entries: sandbox.created, sandbox.started, sandbox.stopped, sandbox.paused (a stop that kept its memory, never also sent as sandbox.stopped; a pause whose memory could not be kept is sandbox.stopped with memoryKept false), sandbox.resumed (a start that carried on from a pause, never also sent as sandbox.started; a resume whose memory could not be put back is sandbox.started with resumed false), sandbox.archived, sandbox.error, sandbox.moved, sandbox.deleted, sandbox.auto_stop_set, sandbox.labels_changed, sandbox.low_cpu, sandbox.upgraded (a spot sandbox made standard), sandbox.reclaim_chance (a spot sandbox's chance of being stopped crossed its warnAt), sandbox.lost (its only copy was on a server that failed for good), sandbox.restart_planned (agental will stop it no sooner than stopAt, at least a minute on, and start it again: to move it, or for a security fix), prompt.created, email.received, email.delivered, email.bounced, member.invited, member.joined, member.removed, member.role_changed, key.revoked, organization.sign_in_rules_changed, template.created, template.updated, template.secrets_changed (named, never with a value), template.labels_changed, template.deleted, and Headroom's limits.burst_started, limits.burst_ended, limits.refused, limits.running_count_reached, limits.budget_threshold and limits.budget_reached, which concern the organization rather than a sandbox, and a job's job.created, job.updated, job.deleted, job.run_started, job.run_finished, job.run_failed, job.recovered and job.paused, and the account's tailnet's tailscale.node_down (a sandbox's node found down, tried again within the hour) and tailscale.disconnected (the account disconnected its Tailscale client), and a guild's guild.message, guild.request_open (sent with its guild.message), guild.barrier_ready, guild.member_joined, guild.member_left, guild.paused and guild.resumed, and an approval's approval.requested and approval.decided, and a connection's connection.connected, connection.signed_out (with why), connection.removed, connection.sign_in_failed (with why: not approved, not finished, or lost), connection.renewal_failed (with why, failures in a row and nextTryAt; at the first of a run of failures, and again when its reason changes) and connection.request_refused (a sandbox asked for a connection's token or sign-in address and was refused, with the sandbox, the host and how many; once a day per sandbox at most) and connection.service_refused (the service answered a sandbox's requests with the connection's token 401 or 403, 5 times or more within 5 minutes, with the hosts and how many of each; then once an hour per sandbox and connection at most), each naming the connection, its user for one of your users', and its app, never a token. A group name with .*, as limits.*, job.* or sandbox.*, means every event in the group, including ones added later; * alone means every event, the default. A * anywhere else, or a name that is not one of these, is rejected. An event has the same id in every webhook it is sent to, and sandbox.* and limits.* events are also sent as log records to the collector set with PUT /v1/telemetry.
                      * @example [
                      *       "sandbox.created",
                      *       "sandbox.error",
@@ -19723,7 +19943,7 @@ export interface operations {
                      */
                     url?: string;
                     /**
-                     * @description The events to send, at most 20 entries: sandbox.created, sandbox.started, sandbox.stopped, sandbox.paused (a stop that kept its memory, never also sent as sandbox.stopped; a pause whose memory could not be kept is sandbox.stopped with memoryKept false), sandbox.resumed (a start that carried on from a pause, never also sent as sandbox.started; a resume whose memory could not be put back is sandbox.started with resumed false), sandbox.archived, sandbox.error, sandbox.moved, sandbox.deleted, sandbox.auto_stop_set, sandbox.labels_changed, sandbox.low_cpu, sandbox.upgraded (a spot sandbox made standard), sandbox.reclaim_chance (a spot sandbox's chance of being stopped crossed its warnAt), sandbox.lost (its only copy was on a server that failed for good), sandbox.restart_planned (agental will stop it no sooner than stopAt, at least a minute on, and start it again: to move it, or for a security fix), prompt.created, email.received, email.delivered, email.bounced, member.invited, member.joined, member.removed, member.role_changed, key.revoked, template.created, template.updated, template.secrets_changed (named, never with a value), template.labels_changed, template.deleted, and Headroom's limits.burst_started, limits.burst_ended, limits.refused, limits.running_count_reached, limits.budget_threshold and limits.budget_reached, which concern the organization rather than a sandbox, and a job's job.created, job.updated, job.deleted, job.run_started, job.run_finished, job.run_failed, job.recovered and job.paused, and the account's tailnet's tailscale.node_down (a sandbox's node found down, tried again within the hour) and tailscale.disconnected (the account disconnected its Tailscale client), and a guild's guild.message, guild.request_open (sent with its guild.message), guild.barrier_ready, guild.member_joined, guild.member_left, guild.paused and guild.resumed, and an approval's approval.requested and approval.decided, and a connection's connection.connected, connection.signed_out (with why), connection.removed, connection.sign_in_failed (with why: not approved, not finished, or lost), connection.renewal_failed (with why, failures in a row and nextTryAt; at the first of a run of failures, and again when its reason changes) and connection.request_refused (a sandbox asked for a connection's token or sign-in address and was refused, with the sandbox, the host and how many; once a day per sandbox at most) and connection.service_refused (the service answered a sandbox's requests with the connection's token 401 or 403, 5 times or more within 5 minutes, with the hosts and how many of each; then once an hour per sandbox and connection at most), each naming the connection, its user for one of your users', and its app, never a token. A group name with .*, as limits.*, job.* or sandbox.*, means every event in the group, including ones added later; * alone means every event, the default. A * anywhere else, or a name that is not one of these, is rejected. An event has the same id in every webhook it is sent to, and sandbox.* and limits.* events are also sent as log records to the collector set with PUT /v1/telemetry.
+                     * @description The events to send, at most 20 entries: sandbox.created, sandbox.started, sandbox.stopped, sandbox.paused (a stop that kept its memory, never also sent as sandbox.stopped; a pause whose memory could not be kept is sandbox.stopped with memoryKept false), sandbox.resumed (a start that carried on from a pause, never also sent as sandbox.started; a resume whose memory could not be put back is sandbox.started with resumed false), sandbox.archived, sandbox.error, sandbox.moved, sandbox.deleted, sandbox.auto_stop_set, sandbox.labels_changed, sandbox.low_cpu, sandbox.upgraded (a spot sandbox made standard), sandbox.reclaim_chance (a spot sandbox's chance of being stopped crossed its warnAt), sandbox.lost (its only copy was on a server that failed for good), sandbox.restart_planned (agental will stop it no sooner than stopAt, at least a minute on, and start it again: to move it, or for a security fix), prompt.created, email.received, email.delivered, email.bounced, member.invited, member.joined, member.removed, member.role_changed, key.revoked, organization.sign_in_rules_changed, template.created, template.updated, template.secrets_changed (named, never with a value), template.labels_changed, template.deleted, and Headroom's limits.burst_started, limits.burst_ended, limits.refused, limits.running_count_reached, limits.budget_threshold and limits.budget_reached, which concern the organization rather than a sandbox, and a job's job.created, job.updated, job.deleted, job.run_started, job.run_finished, job.run_failed, job.recovered and job.paused, and the account's tailnet's tailscale.node_down (a sandbox's node found down, tried again within the hour) and tailscale.disconnected (the account disconnected its Tailscale client), and a guild's guild.message, guild.request_open (sent with its guild.message), guild.barrier_ready, guild.member_joined, guild.member_left, guild.paused and guild.resumed, and an approval's approval.requested and approval.decided, and a connection's connection.connected, connection.signed_out (with why), connection.removed, connection.sign_in_failed (with why: not approved, not finished, or lost), connection.renewal_failed (with why, failures in a row and nextTryAt; at the first of a run of failures, and again when its reason changes) and connection.request_refused (a sandbox asked for a connection's token or sign-in address and was refused, with the sandbox, the host and how many; once a day per sandbox at most) and connection.service_refused (the service answered a sandbox's requests with the connection's token 401 or 403, 5 times or more within 5 minutes, with the hosts and how many of each; then once an hour per sandbox and connection at most), each naming the connection, its user for one of your users', and its app, never a token. A group name with .*, as limits.*, job.* or sandbox.*, means every event in the group, including ones added later; * alone means every event, the default. A * anywhere else, or a name that is not one of these, is rejected. An event has the same id in every webhook it is sent to, and sandbox.* and limits.* events are also sent as log records to the collector set with PUT /v1/telemetry.
                      * @example [
                      *       "sandbox.created",
                      *       "sandbox.error",
@@ -21606,6 +21826,116 @@ export interface operations {
             };
         };
     };
+    getSignInRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description How the organization's members must sign in to reach it. Every member reads it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInRules"];
+                };
+            };
+            /** @description role_required: the caller's role in the team does not allow it. key_action_forbidden: the API key used lacks the action the route takes. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setSignInRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Whether everyone in the organization, its owners included, must have two-factor sign-in on to use it signed in. While it is on, a member signed in without it is answered 403 two_factor_required until they turn it on. API keys are not held. */
+                    requireTwoFactor: boolean;
+                    /**
+                     * @description To stop requiring it: six digits from the owner's authenticator app now, or a backup code. Not needed to start requiring it.
+                     * @example 482913
+                     */
+                    code?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The rules now. Only an owner changes them. Requiring two-factor sign-in takes an owner whose own account has it on, signed in or with a key; it holds from the next request, and each member without it is emailed once. Stopping takes an owner signed in, with a code: never an API key. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInRules"];
+                };
+            };
+            /** @description code_required, invalid_code or code_used: stopping the requirement takes the owner's own code. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description role_required: only an owner changes the rules. two_factor_required: the owner's own account has two-factor sign-in off. session_required: an API key cannot stop requiring it. key_action_forbidden. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description rate_limited: five wrong codes from this session in a quarter of an hour. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     deleteOrganization: {
         parameters: {
             query?: never;
@@ -22053,6 +22383,8 @@ export interface operations {
                         /** @enum {string} */
                         status: "open" | "accepted" | "revoked" | "expired";
                         expiresAt: string;
+                        /** @description Whether the team requires two-factor sign-in. The invite can be accepted without it; signed in, the team is reached only with it on. */
+                        requireTwoFactor: boolean;
                     };
                 };
             };
@@ -33872,6 +34204,299 @@ export interface operations {
                 };
             };
             /** @description bucket_not_found: your organization has no bucket of that name. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listGuildTriggers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The guild's name. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The guild's addresses, oldest first. Their secrets are never shown again. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        triggers: components["schemas"]["GuildTrigger"][];
+                    };
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_found: there is no such guild or address, or none the caller reaches. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    makeGuildTrigger: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The guild's name. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MakeGuildTrigger"];
+            };
+        };
+        responses: {
+            /** @description Made, with its secret, shown this once. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuildTriggerWithSecret"];
+                };
+            };
+            /** @description invalid_request, unknown_role: a name that is not one, header given for a signature other than hmac-sha256, or a role the guild has not. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_found: there is no such guild or address, or none the caller reaches. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description name_taken or too_many_triggers: the guild has an address of that name, or 10 already. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteGuildTrigger: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+                /** @description The address's id or name. */
+                trigger: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted: its address no longer posts. Requests it posted stay. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_found: there is no such guild or address, or none the caller reaches. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateGuildTrigger: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+                /** @description The address's id or name. */
+                trigger: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeGuildTrigger"];
+            };
+        };
+        responses: {
+            /** @description Changed. Its secret and address stay. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuildTrigger"];
+                };
+            };
+            /** @description unknown_role: a role the guild has not. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_found: there is no such guild or address, or none the caller reaches. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    rotateGuildTrigger: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+                /** @description The address's id or name. */
+                trigger: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Its new secret, shown this once. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuildTriggerWithSecret"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_found: there is no such guild or address, or none the caller reaches. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listRefusedGuildCalls: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The guild's name. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Refused calls, 100 at most. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        calls: {
+                            id: string;
+                            triggerId: string;
+                            at: string;
+                            status: number;
+                            reason: string;
+                            from: string | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_found: there is no such guild or address, or none the caller reaches. */
             404: {
                 headers: {
                     [name: string]: unknown;

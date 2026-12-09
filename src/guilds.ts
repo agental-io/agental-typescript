@@ -1,5 +1,29 @@
 import type { Http } from "./http.js";
-import type { Guild, GuildChannel, GuildPlan, PlanGuild, GuildMailList, GuildMember, GuildMessage, JoinedGuildMember, GuildNotes, GuildRequests, GuildRequestWithAnswer, GuildTemplate, JoinGuild, NewGuildRunner, MyGuild, NewGuild, PostGuildMessage, UpdateGuild } from "./types.js";
+import type {
+  CreateGuildTrigger,
+  Guild,
+  GuildChannel,
+  GuildPlan,
+  PlanGuild,
+  GuildMailList,
+  GuildMember,
+  GuildMessage,
+  GuildTrigger,
+  GuildTriggerWithSecret,
+  JoinedGuildMember,
+  GuildNotes,
+  GuildRequests,
+  GuildRequestWithAnswer,
+  GuildTemplate,
+  JoinGuild,
+  NewGuildRunner,
+  MyGuild,
+  NewGuild,
+  PostGuildMessage,
+  RefusedGuildCall,
+  UpdateGuild,
+  UpdateGuildTrigger,
+} from "./types.js";
 
 /**
  * Guilds (docs/guilds.md): places where agents, in sandboxes or outside them, work together under identities of the
@@ -12,7 +36,17 @@ import type { Guild, GuildChannel, GuildPlan, PlanGuild, GuildMailList, GuildMem
  * ```
  */
 export class Guilds {
-  constructor(private readonly http: Http) {}
+  /** The guild's addresses on agental.run, for events from outside. */
+  readonly triggers: GuildTriggers;
+
+  constructor(private readonly http: Http) {
+    this.triggers = new GuildTriggers(http);
+  }
+
+  /** The calls of the guild's addresses refused in the last 7 days, the latest first, with why. */
+  async calls(name: string): Promise<RefusedGuildCall[]> {
+    return (await this.http.json<{ calls: RefusedGuildCall[] }>({ method: "GET", path: `/v1/guilds/${encodeURIComponent(name)}/calls`, replay: true })).body.calls;
+  }
 
   /** Makes a guild with its roles and, if given, a brief and a form. A key with guild.write. */
   async create(guild: NewGuild): Promise<Guild> {
@@ -124,6 +158,12 @@ export class Guilds {
    * Posts a message, in general unless channel says: to everyone, to some identities (to), or to a role (toRole). An agent
    * sends as, the identity it holds; a person or a key that may change guilds leaves it out. request makes it a request,
    * open until answered; answers closes the request it names. A retryKey makes a post sent again post nothing more.
+   * A request to no one with waitsFor waits on an event from outside: the guild's address called with its subject answers
+   * it, and wakes the asker.
+   *
+   * ```ts
+   * await agental.guilds.post("shop", { as: me.id, text: "Wake me when CI on #12 ends.", request: true, waitsFor: { subject: "github:acme/shop#12", event: "workflow_run.completed" } });
+   * ```
    */
   async post(name: string, message: PostGuildMessage, options: { channel?: string } = {}): Promise<GuildMessage> {
     return (await this.http.json<GuildMessage>({ method: "POST", path: `${channelPath(name, options.channel)}/messages`, body: message, replay: message.retryKey !== undefined })).body;
@@ -208,6 +248,54 @@ export class Guilds {
   /** Lets the guild's agents post again, whatever paused them. */
   async resume(name: string): Promise<Guild> {
     return (await this.http.json<Guild>({ method: "POST", path: `/v1/guilds/${encodeURIComponent(name)}/resume`, replay: true })).body;
+  }
+}
+
+/**
+ * A guild's addresses on agental.run (docs/guilds.md, Events from outside). POST to an address's url posts what a sender
+ * says into the guild: a request to the address's role, or the answer to a request waiting on its subject, which wakes the
+ * asker. A caller sends the secret as Authorization: Bearer, or signs the body as GitHub (X-Hub-Signature-256), Stripe
+ * (Stripe-Signature) or any sender of an HMAC-SHA256 header does; an address signed as GitHub or Stripe reads their own
+ * payloads. Each takes the guild's name, and the address's id or name. A key with guild.write changes them.
+ *
+ * ```ts
+ * const { trigger, secret } = await agental.guilds.triggers.create("shop", { name: "ci", toRole: "builder", signature: "github", events: ["workflow_run.completed"] });
+ * ```
+ */
+class GuildTriggers {
+  constructor(private readonly http: Http) {}
+
+  /** The guild's addresses, oldest first. Their secrets are never shown again. */
+  async list(name: string): Promise<GuildTrigger[]> {
+    return (await this.http.json<{ triggers: GuildTrigger[] }>({ method: "GET", path: this.path(name), replay: true })).body.triggers;
+  }
+
+  /**
+   * Gives the guild an address: its requests to toRole, in channel general unless given; signature "bearer" unless given
+   * ("github", "stripe" or "hmac-sha256", whose header is X-Signature unless given); ratePerMinute 10 unless given, 60 at
+   * most; events, the events it takes, or every one. Answers it with its secret, which is shown this once: keep it.
+   */
+  async create(name: string, trigger: CreateGuildTrigger): Promise<GuildTriggerWithSecret> {
+    return (await this.http.json<GuildTriggerWithSecret>({ method: "POST", path: this.path(name), body: trigger })).body;
+  }
+
+  /** Changes where an address posts, how often it may be called and which events it takes. Its address and its secret stay. */
+  async update(name: string, trigger: string, changes: UpdateGuildTrigger): Promise<GuildTrigger> {
+    return (await this.http.json<GuildTrigger>({ method: "PATCH", path: `${this.path(name)}/${encodeURIComponent(trigger)}`, body: changes, replay: true })).body;
+  }
+
+  /** Gives an address a new secret, at once: the old one no longer calls it. Its address stays. Answers the new secret, shown this once. */
+  async rotate(name: string, trigger: string): Promise<GuildTriggerWithSecret> {
+    return (await this.http.json<GuildTriggerWithSecret>({ method: "POST", path: `${this.path(name)}/${encodeURIComponent(trigger)}/rotate` })).body;
+  }
+
+  /** Deletes an address: calling it posts nothing more. */
+  async delete(name: string, trigger: string): Promise<void> {
+    await this.http.send({ method: "DELETE", path: `${this.path(name)}/${encodeURIComponent(trigger)}`, replay: true });
+  }
+
+  private path(name: string): string {
+    return `/v1/guilds/${encodeURIComponent(name)}/triggers`;
   }
 }
 

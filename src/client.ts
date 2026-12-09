@@ -55,6 +55,7 @@ import type {
   OffloadLoad,
   OffloadSent,
   UpdateWindow,
+  SignInRules,
   Team,
   TeamRole,
   Telemetry,
@@ -730,6 +731,21 @@ class Organizations {
   /** Renames a team. Only an owner does. */
   async rename(id: string, name: string): Promise<Team> {
     return (await this.http.json<Team>({ method: "PATCH", path: this.path(id), body: { name }, replay: true })).body;
+  }
+
+  /** How an organization's members must sign in to reach it. Every member reads it. */
+  async signInRules(id: string): Promise<SignInRules> {
+    return (await this.http.json<SignInRules>({ method: "GET", path: `${this.path(id)}/sign-in-rules`, replay: true })).body;
+  }
+
+  /**
+   * Requires two-factor sign-in of everyone in the organization: from the next request, anyone
+   * in it whose account has it off, an owner included, is refused there while signed in, with
+   * 403 two_factor_required, until they turn it on. API keys and what is running are not held.
+   * Only an owner does, and one whose own account has two-factor on. A key cannot stop requiring it: an owner does, signed in, with a code.
+   */
+  async requireTwoFactor(id: string): Promise<SignInRules> {
+    return (await this.http.json<SignInRules>({ method: "PUT", path: `${this.path(id)}/sign-in-rules`, body: { requireTwoFactor: true }, replay: true })).body;
   }
 
   /** A team's members, the earliest first. Every member reads them. */
