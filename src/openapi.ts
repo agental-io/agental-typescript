@@ -219,7 +219,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Starts a stopped sandbox and returns it running, with 200. It boots from its disk, so processes from before the stop are gone; a paused one resumes, as POST /v1/sandboxes/{id}/resume does. A running sandbox is returned as it is. An archived sandbox returns 202 while its disk is brought back: read it until its status is running. So does one whose server is too full to start it: its disk moves through storage to a server in its region with room, and it starts there, for one start's burst fee. Where none has room, or it cannot move (it has snapshots, or is paused), the start is refused with 409 and says why, and its disk stays as it is. */
+        /** @description Starts a stopped sandbox and returns it running, with 200. It boots from its disk, so processes from before the stop are gone; a paused one resumes, as POST /v1/sandboxes/{id}/resume does. A running sandbox is returned as it is. An archived sandbox returns 202 while its disk is brought back: read it until its status is running. So does one whose server is too full to start it: its disk moves to a server in its region with room, and it starts there, for one start's burst fee. Where none has room, or it cannot move (it has snapshots, or is paused), the start is accepted with 202 all the same and waits up to two and a half minutes for room: it starts as soon as there is some, and otherwise ends stopped again, error saying why, its disk as it was and the start not charged. */
         post: operations["startSandbox"];
         delete?: never;
         options?: never;
@@ -407,7 +407,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Resumes a paused sandbox (POST /v1/sandboxes/{id}/pause): it carries on from where it was, with every process as it was, and is returned running with 200. A paused sandbox that is archived returns 202 while it is brought back: read it until its status is running. One whose server is too full is not moved, since its memory stays on that server: it is refused with 409 capacity_exceeded. A sandbox stopped with its disk only is refused with 409 not_paused: start it instead. A running sandbox is returned as it is. If no server can bring its memory back now, it is refused with 409 memory_cannot_resume, and its files and memory are kept; POST /v1/sandboxes/{id}/start with withoutMemory boots it from its files and lets that memory go. */
+        /** @description Resumes a paused sandbox (POST /v1/sandboxes/{id}/pause): it carries on from where it was, with every process as it was, and is returned running with 200. A paused sandbox that is archived returns 202 while it is brought back: read it until its status is running. One whose server is too full is not moved, since its memory stays on that server: its resume is accepted with 202 and waits up to two and a half minutes for room there; it resumes as soon as there is some, and otherwise ends paused again, error saying why, its memory and files as they were and the resume not charged. A sandbox stopped with its disk only is refused with 409 not_paused: start it instead. A running sandbox is returned as it is. If no server can bring its memory back now, it is refused with 409 memory_cannot_resume, and its files and memory are kept; POST /v1/sandboxes/{id}/start with withoutMemory boots it from its files and lets that memory go. */
         post: operations["resumeSandbox"];
         delete?: never;
         options?: never;
@@ -13368,7 +13368,7 @@ export interface operations {
                     "application/json": components["schemas"]["Sandbox"];
                 };
             };
-            /** @description The sandbox is archived, or its server was too full to start it and its disk is moving to another, so the start was accepted and its machine is being brought back, which takes longer the larger its disk. It is answered with the status restoring. Read it every 10 seconds until its status is running. If its status is stopped again, the start failed, and error says why. Sending the start again meanwhile answers 202 again. */
+            /** @description The sandbox is archived, or its server was too full to start it and its disk is moving to another, so the start was accepted and its machine is being brought back, which takes longer the larger its disk; or no server has room for it now, and its start waits up to two and a half minutes for some. It is answered with the status restoring. Read it every 10 seconds until its status is running. If its status is stopped again, the start failed or found no room in that time, and error says why. Sending the start again meanwhile answers 202 again. */
             202: {
                 headers: {
                     [name: string]: unknown;
@@ -13404,7 +13404,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description invalid_state: the sandbox is neither running nor stopped, as one still being created or in error. under_way: it is being resized, and is started when that has ended. capacity_exceeded: its server has no room to start it now, and no other can take it, or it is archived with its memory and every server that can bring that memory back is full; try again later. memory_cannot_resume: it was stopped with its memory and no server can bring that memory back now; its files and memory are kept, and a start with withoutMemory boots it from its files. spot_capacity_exceeded: a spot sandbox, and its server has no spare room for it now (or, archived, no server of its region has); try again later, or turn off spot. */
+            /** @description invalid_state: the sandbox is neither running nor stopped, as one still being created or in error. under_way: it is being resized, and is started when that has ended. capacity_exceeded: its server has no address free on its network to run it, its machine was found switched off and its server has no room to start it again now, or it is archived and no server that can bring it back has room; try again later. A stopped sandbox whose server is too full is not refused so: its start waits, with 202. memory_cannot_resume: it was stopped with its memory and no server can bring that memory back now; its files and memory are kept, and a start with withoutMemory boots it from its files. spot_capacity_exceeded: a spot sandbox, and its server has no spare room for it now (or, archived, no server of its region has); try again later, or turn off spot. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -14257,7 +14257,7 @@ export interface operations {
                     "application/json": components["schemas"]["Sandbox"];
                 };
             };
-            /** @description The sandbox is archived, so the resume was accepted and its machine is being brought back. It is answered with the status restoring. Read it until its status is running. */
+            /** @description The sandbox is archived, so the resume was accepted and its machine is being brought back; or its server is too full to resume it now, and the resume waits up to two and a half minutes for room there. It is answered with the status restoring. Read it every 10 seconds until its status is running. If it is paused again, the resume failed or found no room in that time, and error says why. */
             202: {
                 headers: {
                     [name: string]: unknown;
@@ -14284,7 +14284,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description not_paused: the sandbox is stopped with its disk only, so there is nothing to resume; start it with POST /v1/sandboxes/{id}/start. invalid_state: the sandbox is neither running nor stopped, as one still being created or in error. under_way: it is being resized. capacity_exceeded: its server has no room to start it now, and it is not moved, since its memory is there (or, archived, every server that can bring that memory back is full); try again later, or start it with withoutMemory, which lets the memory go. memory_cannot_resume: no server can load its memory now; its files and memory are kept, and a start with withoutMemory boots it from its files. */
+            /** @description not_paused: the sandbox is stopped with its disk only, so there is nothing to resume; start it with POST /v1/sandboxes/{id}/start. invalid_state: the sandbox is neither running nor stopped, as one still being created or in error. under_way: it is being resized. capacity_exceeded: its server has no address free on its network to run it, or it is archived and every server that can bring its memory back is full; try again later, or start it with withoutMemory, which lets the memory go. One whose server is too full is not refused so: its resume waits, with 202. memory_cannot_resume: no server can load its memory now; its files and memory are kept, and a start with withoutMemory boots it from its files. */
             409: {
                 headers: {
                     [name: string]: unknown;
