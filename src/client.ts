@@ -560,7 +560,7 @@ class Sandboxes {
     return new Sandbox(this.http, info, burstFeeMicros);
   }
 
-  /** One of your sandboxes, by its id. */
+  /** One of your sandboxes, by its id or its name, as list shows them. */
   async get(id: string): Promise<Sandbox> {
     const { body } = await this.http.json<SandboxInfo>({ method: "GET", path: `/v1/sandboxes/${encodeURIComponent(id)}`, replay: true });
     return new Sandbox(this.http, body);

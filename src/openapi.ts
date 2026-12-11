@@ -202,7 +202,7 @@ export interface paths {
         get: operations["getSandbox"];
         put?: never;
         post?: never;
-        /** @description Deletes a sandbox and its disk, running or stopped. It cannot be undone. Send the header X-Agental-Confirm-Delete with the sandbox's ID, or nothing is deleted. Its snapshots are kept until you delete them, but for those inside its archive in your organization's own bucket (kept your_archive), which are deleted with it. A sandbox that jobs run in is deleted only with pauseJobs=true, which pauses them. */
+        /** @description Deletes a sandbox and its disk, running or stopped. It cannot be undone. Send the header X-Agental-Confirm-Delete with the sandbox's ID or its name, or nothing is deleted. Its snapshots are kept until you delete them, but for those inside its archive in your organization's own bucket (kept your_archive), which are deleted with it. A sandbox that jobs run in is deleted only with pauseJobs=true, which pauses them. */
         delete: operations["deleteSandbox"];
         options?: never;
         head?: never;
@@ -5984,7 +5984,7 @@ export interface components {
              */
             image?: string | null;
             /**
-             * @description The template to make it from, one of your own. Left out, it is your account's default. The sandbox is on that template from then on: its commands get the template's variables and files, and the template's start says its size and what it starts from, where size and snapshotId here do not.
+             * @description The template to make it from, one of your own, by its id or its name. Left out, it is your account's default. The sandbox is on that template from then on: its commands get the template's variables and files, and the template's start says its size and what it starts from, where size and snapshotId here do not.
              * @example tpl_0123456789abcdef
              */
             templateId?: string;
@@ -10805,7 +10805,7 @@ export interface components {
              */
             webhookSecret?: string;
             /**
-             * @description A template of this account to create session sandboxes from. Omitted or null: the account's default template.
+             * @description A template of this account to create session sandboxes from, by its id or its name; the answer names it by its id. Omitted or null: the account's default template.
              * @example tpl_97b3405a8aad303a
              */
             templateId?: string | null;
@@ -10847,7 +10847,7 @@ export interface components {
              */
             webhookSecret?: string | null;
             /**
-             * @description A template of this account, or null for the account's default template. Omitted: unchanged.
+             * @description A template of this account, by its id or its name, or null for the account's default template. Omitted: unchanged.
              * @example tpl_97b3405a8aad303a
              */
             templateId?: string | null;
@@ -13588,7 +13588,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -13632,7 +13632,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -13646,7 +13646,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description confirm_delete_required: X-Agental-Confirm-Delete is missing, or is not this sandbox's ID. Nothing was deleted. */
+            /** @description confirm_delete_required: X-Agental-Confirm-Delete is missing, or is neither this sandbox's ID nor its name. Nothing was deleted. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -13707,7 +13707,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -13817,7 +13817,7 @@ export interface operations {
                 "agental-max-burst-fee"?: string;
             };
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -13910,7 +13910,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -13978,7 +13978,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -14059,7 +14059,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -14148,7 +14148,7 @@ export interface operations {
                 "agental-max-burst-fee"?: string;
             };
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -14284,7 +14284,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -14443,7 +14443,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
                 /** @description The tag: lowercase letters, digits and hyphens, 1 to 63 characters, not starting or ending with a hyphen. */
                 tag: string;
@@ -14495,7 +14495,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
                 /** @description The tag: lowercase letters, digits and hyphens, 1 to 63 characters, not starting or ending with a hyphen. */
                 tag: string;
@@ -14556,7 +14556,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -14597,7 +14597,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -14660,7 +14660,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -14713,7 +14713,7 @@ export interface operations {
                 "agental-max-burst-fee"?: string;
             };
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -14784,7 +14784,7 @@ export interface operations {
                 "agental-max-burst-fee"?: string;
             };
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -14857,7 +14857,7 @@ export interface operations {
                 "agental-max-burst-fee"?: string;
             };
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -14979,7 +14979,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -15113,7 +15113,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -15190,7 +15190,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -15294,7 +15294,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -15369,7 +15369,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -15453,7 +15453,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -15530,7 +15530,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -15614,7 +15614,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -15676,7 +15676,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -15717,7 +15717,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -15798,7 +15798,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
                 /** @description The command's ID, from POST /v1/sandboxes/{id}/commands. */
                 commandId: string;
@@ -15841,7 +15841,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
                 /** @description The command's ID, from POST /v1/sandboxes/{id}/commands. */
                 commandId: string;
@@ -15897,7 +15897,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
                 /** @description The command's ID, from POST /v1/sandboxes/{id}/commands. */
                 commandId: string;
@@ -15961,7 +15961,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
                 /** @description The command's ID, from POST /v1/sandboxes/{id}/commands. */
                 commandId: string;
@@ -16026,7 +16026,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
                 /** @description The command's ID, from POST /v1/sandboxes/{id}/commands. */
                 commandId: string;
@@ -16069,7 +16069,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
                 /** @description The command's ID, from POST /v1/sandboxes/{id}/commands. */
                 commandId: string;
@@ -16125,7 +16125,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -16188,7 +16188,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -16231,7 +16231,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -16855,7 +16855,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -16898,7 +16898,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -16961,7 +16961,7 @@ export interface operations {
                 "idempotency-key"?: string;
             };
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -17058,7 +17058,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -17356,7 +17356,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -17411,7 +17411,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -17460,7 +17460,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -17716,7 +17716,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -17757,7 +17757,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -17831,7 +17831,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -17891,7 +17891,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -17961,7 +17961,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -18020,7 +18020,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -18103,7 +18103,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -18171,7 +18171,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -18212,7 +18212,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -18288,7 +18288,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
                 /** @description The link's id. */
                 linkId: string;
@@ -18329,7 +18329,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -18421,7 +18421,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -18502,7 +18502,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -18605,7 +18605,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -18698,7 +18698,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -18774,7 +18774,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -18850,7 +18850,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -18891,7 +18891,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -18957,7 +18957,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -18998,7 +18998,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -19048,7 +19048,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -19107,7 +19107,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -19148,7 +19148,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -19209,7 +19209,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -19284,7 +19284,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
                 /** @description The key's id, as the list gives it. */
                 keyId: string;
@@ -19897,7 +19897,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -19954,7 +19954,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -20853,7 +20853,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -20925,7 +20925,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The sandbox's ID. */
+                /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
             };
             cookie?: never;
@@ -23721,7 +23721,7 @@ export interface operations {
                 "application/json": {
                     /** @description 1 to 100 sandboxes of each size. Null: the deployment's. Left out: as it was. */
                     poolMax?: number | null;
-                    /** @description One of the organization's templates. Null: the empty runs-on template. Left out: as it was. */
+                    /** @description One of the organization's templates, by its id or its name; the answer names it by its id. Null: the empty runs-on template. Left out: as it was. */
                     templateId?: string | null;
                     /**
                      * @description The size a plain runs-on: agental job gets, one the plan makes. Null: its template's, or medium. Left out: as it was.
@@ -25590,7 +25590,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The template's ID. */
+                /** @description The template: its id or its name. */
                 id: string;
             };
             cookie?: never;
@@ -25634,7 +25634,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description The template's ID. */
+                /** @description The template: its id or its name. */
                 id: string;
             };
             cookie?: never;
@@ -25682,7 +25682,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The template's ID. */
+                /** @description The template: its id or its name. */
                 id: string;
             };
             cookie?: never;
@@ -25745,7 +25745,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The template's ID. */
+                /** @description The template: its id or its name. */
                 id: string;
                 /** @description The tag: lowercase letters, digits and hyphens, 1 to 63 characters, not starting or ending with a hyphen. */
                 tag: string;
@@ -25797,7 +25797,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The template's ID. */
+                /** @description The template: its id or its name. */
                 id: string;
                 /** @description The tag: lowercase letters, digits and hyphens, 1 to 63 characters, not starting or ending with a hyphen. */
                 tag: string;
@@ -25849,7 +25849,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The template's ID. */
+                /** @description The template: its id or its name. */
                 id: string;
             };
             cookie?: never;
@@ -25890,7 +25890,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The template's ID. */
+                /** @description The template: its id or its name. */
                 id: string;
             };
             cookie?: never;
@@ -25995,7 +25995,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The template's ID. */
+                /** @description The template: its id or its name. */
                 id: string;
             };
             cookie?: never;
@@ -26036,7 +26036,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The template's ID. */
+                /** @description The template: its id or its name. */
                 id: string;
                 /** @description The variable's name: letters, digits and underscores, not starting with a digit, up to 128 characters. */
                 name: string;
@@ -26079,7 +26079,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The template's ID. */
+                /** @description The template: its id or its name. */
                 id: string;
                 /** @description The variable's name: letters, digits and underscores, not starting with a digit, up to 128 characters. */
                 name: string;
@@ -26164,7 +26164,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The template's ID. */
+                /** @description The template: its id or its name. */
                 id: string;
                 /** @description The variable's name: letters, digits and underscores, not starting with a digit, up to 128 characters. */
                 name: string;
@@ -26205,7 +26205,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The template's ID. */
+                /** @description The template: its id or its name. */
                 id: string;
                 /** @description The variable's name: letters, digits and underscores, not starting with a digit, up to 128 characters. */
                 name: string;
@@ -26291,7 +26291,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description The template's ID. */
+                /** @description The template: its id or its name. */
                 id: string;
             };
             cookie?: never;
@@ -26341,7 +26341,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The template's ID. */
+                /** @description The template: its id or its name. */
                 id: string;
             };
             cookie?: never;
@@ -26442,7 +26442,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description The template's ID. */
+                /** @description The template: its id or its name. */
                 id: string;
             };
             cookie?: never;
@@ -26490,7 +26490,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The template's ID. */
+                /** @description The template: its id or its name. */
                 id: string;
                 /** @description The variable's name: letters, digits and underscores, not starting with a digit, up to 128 characters. */
                 name: string;
@@ -26560,7 +26560,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The template's ID. */
+                /** @description The template: its id or its name. */
                 id: string;
                 /** @description The variable's name: letters, digits and underscores, not starting with a digit, up to 128 characters. */
                 name: string;
@@ -26601,7 +26601,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The template's ID. */
+                /** @description The template: its id or its name. */
                 id: string;
             };
             cookie?: never;
@@ -26642,7 +26642,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The template's ID. */
+                /** @description The template: its id or its name. */
                 id: string;
             };
             cookie?: never;
@@ -26714,7 +26714,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The template's ID. */
+                /** @description The template: its id or its name. */
                 id: string;
             };
             cookie?: never;
@@ -26755,7 +26755,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The template's ID. */
+                /** @description The template: its id or its name. */
                 id: string;
             };
             cookie?: never;
@@ -26814,7 +26814,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The template's ID. */
+                /** @description The template: its id or its name. */
                 id: string;
             };
             cookie?: never;
@@ -26864,7 +26864,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The template's ID. */
+                /** @description The template: its id or its name. */
                 id: string;
             };
             cookie?: never;
@@ -26954,7 +26954,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The template's ID. */
+                /** @description The template: its id or its name. */
                 id: string;
                 /** @description The key's id, as the list gives it. */
                 keyId: string;
@@ -27004,7 +27004,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The template's ID. */
+                /** @description The template: its id or its name. */
                 id: string;
             };
             cookie?: never;
@@ -27045,7 +27045,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The template's ID. */
+                /** @description The template: its id or its name. */
                 id: string;
             };
             cookie?: never;
@@ -36165,7 +36165,7 @@ export interface operations {
             path: {
                 /** @description The guild's name, your organization's own. */
                 name: string;
-                /** @description The template's ID. */
+                /** @description The template: its id or its name. */
                 templateId: string;
             };
             cookie?: never;
@@ -36221,7 +36221,7 @@ export interface operations {
             path: {
                 /** @description The guild's name, your organization's own. */
                 name: string;
-                /** @description The template's ID. */
+                /** @description The template: its id or its name. */
                 templateId: string;
             };
             cookie?: never;

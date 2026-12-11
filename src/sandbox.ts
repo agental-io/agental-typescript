@@ -93,7 +93,7 @@ export interface CreateOptions extends BurstOptions {
   /** Lowercase letters, digits and hyphens, up to 63 characters. Left out, one is made up. */
   name?: string;
   /**
-   * The template to make it from, or its id. Left out, it is your account's default. The
+   * The template to make it from, or its id or its name. Left out, it is your account's default. The
    * sandbox is on it from then on, and gets its variables and files.
    */
   template?: Template | string;

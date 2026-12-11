@@ -393,6 +393,7 @@ export class Templates {
     return body.templates.map((info) => new Template(this.http, info));
   }
 
+  /** One of your templates, by its id or its name, as list shows them. */
   async get(id: string): Promise<Template> {
     return new Template(this.http, (await this.http.json<TemplateInfo>({ method: "GET", path: `/v1/templates/${encodeURIComponent(id)}`, replay: true })).body);
   }

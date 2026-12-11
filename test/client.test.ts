@@ -134,6 +134,17 @@ function scripted(...answers: Array<Response | Error>): { agental: Agental; sent
   return { agental, sent };
 }
 
+test("a sandbox and a template are taken by their name as by their id, and the API reads either (#3076, #3111)", async () => {
+  const { agental, sent } = scripted(json(200, sandbox({ name: "v1" })), json(200, template({ name: "rl-image" })), json(201, sandbox()));
+  const found = await agental.sandboxes.get("v1");
+  // What it does next goes to its id, as the API answered it.
+  assert.equal(found.id, "sbx_0123456789abcdef");
+  assert.equal((await agental.templates.get("rl-image")).name, "rl-image");
+  await agental.sandboxes.create({ template: "rl-image" });
+  assert.deepEqual(sent.map((one) => `${one.method} ${one.path}`), ["GET /v1/sandboxes/v1", "GET /v1/templates/rl-image", "POST /v1/sandboxes"]);
+  assert.equal((sent[2]?.body as { templateId?: string }).templateId, "rl-image");
+});
+
 test("a create sends a key and a name of its own, and the key of whoever calls it", async () => {
   const { agental, sent } = scripted(json(201, sandbox()), json(201, sandbox()));
   const made = await agental.sandboxes.create({ size: "medium" });
