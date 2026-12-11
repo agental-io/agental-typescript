@@ -5,6 +5,7 @@ export type { AgentalOptions } from "./http.js";
 export { Browser, Commands, Desktop, Email, Files, Sandbox, Ssh } from "./sandbox.js";
 export { Secrets, Template, Templates } from "./template.js";
 export { AccountSecrets, type AccountSecret } from "./secrets.js";
+export { AuditLog, type AuditEntry, type AuditLogFilter, type AuditLogPage } from "./audit-log.js";
 export { EVERY_TEMPLATE, OrgSshKeys, type OrgSshKey, type OrgSshKeyAdded, type OrgSshKeyChange } from "./org-ssh-keys.js";
 export { Subscriptions, type AgentChoice, type AgentUse, type Subscription, type SubscriptionAgent } from "./subscriptions.js";
 export { Tailscale } from "./tailscale.js";
@@ -173,6 +174,9 @@ export type {
   UpdateJob,
   PutJob,
   SignInRules,
+  Sso,
+  SsoConnection,
+  SsoDomain,
   Team,
   TeamRole,
   Telemetry,

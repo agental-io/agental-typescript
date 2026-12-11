@@ -1451,7 +1451,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Returns the totals of GET /v1/usage and nothing else: the running time of the caller's sandboxes and its cost at list price, with stopped time, snapshots beyond the free ones and mail. Its answer is the same size however many sandboxes ran. Without since, the window is the current UTC month to date. With apiKeyId, only sandboxes those keys created are counted. List-price figures are not charges: GET /v1/billing shows what is charged. */
+        /** @description Returns the totals of GET /v1/usage and nothing else: the running time of the caller's sandboxes and its cost at list price, with stopped time, snapshots beyond the free ones and mail. Its answer is the same size however many sandboxes ran. Without since, the window is the current UTC month to date. With apiKeyId, only sandboxes those keys created are counted; with sandboxId, only those sandboxes. List-price figures are not charges: GET /v1/billing shows what is charged. */
         get: operations["getUsageTotal"];
         put?: never;
         post?: never;
@@ -1485,7 +1485,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Returns the caller's usage by UTC day and nothing else: each day's running time and its cost at list price, with stopped time, snapshots beyond the free ones and mail beside it, as GET /v1/usage's days, and the snapshots kept. Lighter than GET /v1/usage on a busy account, as it has no line per sandbox, key, member or hour. Without since, the window is the current UTC month to date. List-price figures are not charges: GET /v1/billing shows what is charged. */
+        /** @description Returns the caller's usage by UTC day and nothing else: each day's running time and its cost at list price, with stopped time, snapshots beyond the free ones and mail beside it, as GET /v1/usage's days, and the snapshots kept. Lighter than GET /v1/usage on a busy account, as it has no line per sandbox, key, member or hour. Without since, the window is the current UTC month to date. With sandboxId, only those sandboxes. List-price figures are not charges: GET /v1/billing shows what is charged. */
         get: operations["getUsageDays"];
         put?: never;
         post?: never;
@@ -2143,6 +2143,90 @@ export interface paths {
         put?: never;
         post: operations["acceptInvite"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sso/find": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Find where an address signs in through single sign-on
+         * @description Looks up the work email's domain among the domains organizations proved, and starts a sign-in through that organization's identity provider: the answer is the provider's address to send the browser to, and the cookies that tie the sign-in to this browser. Every address with no single sign-on is answered the same 404 sso_not_found, whatever the reason. The browser comes back to /api/auth/sso/callback, and then to next, or to /login?via=sso&error=… where the sign-in did not finish. Where the site checks that a person is asking (Turnstile), the token goes in X-Turnstile-Token, as with an ask for a sign-in code.
+         */
+        post: operations["findSso"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{id}/sso": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getSso"];
+        put: operations["setSso"];
+        post?: never;
+        delete: operations["removeSso"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{id}/sso/domains": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["addSsoDomain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{id}/sso/domains/{domain}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["verifySsoDomain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{id}/sso/domains/{domain}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["removeSsoDomain"];
         options?: never;
         head?: never;
         patch?: never;
@@ -5308,6 +5392,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/audit-log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists the organization's audit log, newest first: who did what in it, and when. On Business and Enterprise. Read by the organization's owners and admins, and by their API keys with audit.read that reach the whole account. Entries are kept 30 days, and 90 on Enterprise. */
+        get: operations["listAuditLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/audit-log/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The organization's audit log between two times, newest first, as one file: CSV, or JSON lines (one entry, as the list gives it, a line). Read by whoever may read the list. Without since, from the oldest entry kept; without until, up to now. */
+        get: operations["exportAuditLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/approvals": {
         parameters: {
             query?: never;
@@ -7990,6 +8108,10 @@ export interface components {
             role: "owner" | "admin" | "member";
             /** @description Whether their account has two-factor sign-in on. Only the team's owners and admins are told, and only signed in; left out for a member and for an API key. */
             twoFactor?: boolean;
+            /** @description Whether they joined because the team's single sign-on signed them in, rather than by an invite. Told as twoFactor is. */
+            addedBySso?: boolean;
+            /** @description When they last signed in through the team's single sign-on, or null. Told as twoFactor is. */
+            ssoSignedInAt?: string | null;
             addedAt: string;
             addedBy: string | null;
         };
@@ -8009,6 +8131,60 @@ export interface components {
              * @enum {string}
              */
             delivery: "sent" | "email_not_configured";
+        };
+        SsoFound: {
+            /** @example https://example.okta.com/oauth2/v1/authorize?… */
+            url: string;
+        };
+        Sso: {
+            connection: components["schemas"]["SsoConnection"];
+            domains: components["schemas"]["SsoDomain"][];
+            /**
+             * @description The redirect URI to give the app at the identity provider: the same for every connection, so it is known before one is set up.
+             * @example https://agental.io/api/auth/sso/callback
+             */
+            callbackUrl: string;
+            /** @description What the team's plan includes of single sign-on now. */
+            plan: {
+                oidc: boolean;
+                saml: boolean;
+                scim: boolean;
+                requireSso: boolean;
+            };
+        };
+        /** @description The team's connection to its identity provider, or null. Never its client secret. */
+        SsoConnection: {
+            /**
+             * @description The connection's id, sso_….
+             * @example sso_0123456789abcdef
+             */
+            id: string;
+            /** @enum {string} */
+            protocol: "oidc";
+            /** @example https://example.okta.com */
+            issuer: string;
+            clientId: string;
+            /** @description Where the provider's OpenID configuration is read: the issuer with /.well-known/openid-configuration. */
+            discoveryUrl: string;
+            createdAt: string;
+            updatedAt: string;
+        } | null;
+        SsoDomain: {
+            /** @example example.com */
+            domain: string;
+            /**
+             * @description proved once its TXT record was found. Only addresses at a proved domain sign in through the connection: one at a domain under it is not, until that domain is proved too.
+             * @enum {string}
+             */
+            status: "pending" | "proved";
+            /** @description The TXT record that proves the domain, to add at its DNS. */
+            record: {
+                /** @example _agental.example.com */
+                name: string;
+                /** @example agental-verify=… */
+                value: string;
+            };
+            provedAt: string | null;
         };
         RunsOnRepositories: {
             /** @description Whether GitHub Actions jobs run on sandboxes here. False: nothing is listed, and settings cannot be set. */
@@ -8254,7 +8430,7 @@ export interface components {
                  *       "exec"
                  *     ]
                  */
-                actions: ("sandbox.read" | "sandbox.create" | "sandbox.fork" | "sandbox.update" | "sandbox.auto-stop" | "sandbox.stop" | "sandbox.resume" | "sandbox.delete" | "sandbox.delete-own" | "exec" | "job.read" | "job.write" | "job.run" | "file.read" | "file.write" | "agent.prompt" | "ssh" | "desktop" | "host" | "site.open" | "network.write" | "secret.read" | "secret.write" | "connection.read" | "connection.link" | "tailscale.read" | "tailscale.write" | "email.read" | "email.send" | "email.manage" | "snapshot.read" | "snapshot.write" | "template.read" | "template.write" | "bucket.read" | "bucket.write" | "image.read" | "image.build" | "image.cancel" | "image.delete" | "guild.read" | "guild.write" | "guild.join" | "key.manage" | "account.read" | "account.admin" | "members.read" | "members.admin" | "guild.as-person" | "*")[];
+                actions: ("sandbox.read" | "sandbox.create" | "sandbox.fork" | "sandbox.update" | "sandbox.auto-stop" | "sandbox.stop" | "sandbox.resume" | "sandbox.delete" | "sandbox.delete-own" | "exec" | "job.read" | "job.write" | "job.run" | "file.read" | "file.write" | "agent.prompt" | "ssh" | "desktop" | "host" | "site.open" | "network.write" | "secret.read" | "secret.write" | "connection.read" | "connection.link" | "tailscale.read" | "tailscale.write" | "email.read" | "email.send" | "email.manage" | "snapshot.read" | "snapshot.write" | "template.read" | "template.write" | "bucket.read" | "bucket.write" | "image.read" | "image.build" | "image.cancel" | "image.delete" | "guild.read" | "guild.write" | "guild.join" | "key.manage" | "account.read" | "account.admin" | "audit.read" | "members.read" | "members.admin" | "guild.as-person" | "*")[];
                 /** @description The sandboxes the key is limited to, together with templateIds. Empty, with templateIds also empty and madeOnly false, means every sandbox of the account. */
                 sandboxIds: string[];
                 /** @description True for a key that can reach only the sandboxes it created and their snapshots. */
@@ -9054,7 +9230,7 @@ export interface components {
              *       "exec"
              *     ]
              */
-            actions: ("sandbox.read" | "sandbox.create" | "sandbox.fork" | "sandbox.update" | "sandbox.auto-stop" | "sandbox.stop" | "sandbox.resume" | "sandbox.delete" | "sandbox.delete-own" | "exec" | "job.read" | "job.write" | "job.run" | "file.read" | "file.write" | "agent.prompt" | "ssh" | "desktop" | "host" | "site.open" | "network.write" | "secret.read" | "secret.write" | "connection.read" | "connection.link" | "tailscale.read" | "tailscale.write" | "email.read" | "email.send" | "email.manage" | "snapshot.read" | "snapshot.write" | "template.read" | "template.write" | "bucket.read" | "bucket.write" | "image.read" | "image.build" | "image.cancel" | "image.delete" | "guild.read" | "guild.write" | "guild.join" | "key.manage" | "account.read" | "account.admin" | "members.read" | "members.admin" | "guild.as-person" | "*")[];
+            actions: ("sandbox.read" | "sandbox.create" | "sandbox.fork" | "sandbox.update" | "sandbox.auto-stop" | "sandbox.stop" | "sandbox.resume" | "sandbox.delete" | "sandbox.delete-own" | "exec" | "job.read" | "job.write" | "job.run" | "file.read" | "file.write" | "agent.prompt" | "ssh" | "desktop" | "host" | "site.open" | "network.write" | "secret.read" | "secret.write" | "connection.read" | "connection.link" | "tailscale.read" | "tailscale.write" | "email.read" | "email.send" | "email.manage" | "snapshot.read" | "snapshot.write" | "template.read" | "template.write" | "bucket.read" | "bucket.write" | "image.read" | "image.build" | "image.cancel" | "image.delete" | "guild.read" | "guild.write" | "guild.join" | "key.manage" | "account.read" | "account.admin" | "audit.read" | "members.read" | "members.admin" | "guild.as-person" | "*")[];
             /** @description The sandboxes the key is limited to, together with templateIds. Empty, with templateIds also empty and madeOnly false, means every sandbox of the account. */
             sandboxIds: string[];
             /** @description True for a key that can reach only the sandboxes it created and their snapshots. */
@@ -9096,7 +9272,7 @@ export interface components {
              *       "email.send"
              *     ]
              */
-            actions?: ("sandbox.read" | "sandbox.create" | "sandbox.fork" | "sandbox.update" | "sandbox.auto-stop" | "sandbox.stop" | "sandbox.resume" | "sandbox.delete" | "sandbox.delete-own" | "exec" | "job.read" | "job.write" | "job.run" | "file.read" | "file.write" | "agent.prompt" | "ssh" | "desktop" | "host" | "site.open" | "network.write" | "secret.read" | "secret.write" | "connection.read" | "connection.link" | "tailscale.read" | "tailscale.write" | "email.read" | "email.send" | "email.manage" | "snapshot.read" | "snapshot.write" | "template.read" | "template.write" | "bucket.read" | "bucket.write" | "image.read" | "image.build" | "image.cancel" | "image.delete" | "guild.read" | "guild.write" | "guild.join" | "key.manage" | "account.read" | "account.admin" | "members.read" | "members.admin" | "guild.as-person" | "*")[];
+            actions?: ("sandbox.read" | "sandbox.create" | "sandbox.fork" | "sandbox.update" | "sandbox.auto-stop" | "sandbox.stop" | "sandbox.resume" | "sandbox.delete" | "sandbox.delete-own" | "exec" | "job.read" | "job.write" | "job.run" | "file.read" | "file.write" | "agent.prompt" | "ssh" | "desktop" | "host" | "site.open" | "network.write" | "secret.read" | "secret.write" | "connection.read" | "connection.link" | "tailscale.read" | "tailscale.write" | "email.read" | "email.send" | "email.manage" | "snapshot.read" | "snapshot.write" | "template.read" | "template.write" | "bucket.read" | "bucket.write" | "image.read" | "image.build" | "image.cancel" | "image.delete" | "guild.read" | "guild.write" | "guild.join" | "key.manage" | "account.read" | "account.admin" | "audit.read" | "members.read" | "members.admin" | "guild.as-person" | "*")[];
             /** @description Limits the key to these sandboxes, and the ones it creates. With templateIds, the key reaches only the sandboxes on those templates, so each sandbox here must be on one of them (400 sandbox_off_templates otherwise), and one moved to another template since leaves its reach. Every other sandbox, snapshot and route of the account returns 404 to it. */
             sandboxIds?: string[];
             /**
@@ -12222,6 +12398,48 @@ export interface components {
             /** @description The identity requesting approval (required for sandboxes and join keys). */
             as?: string;
             retryKey?: string;
+        };
+        AuditEntry: {
+            /** @example aud_0123456789abcdef */
+            id: string;
+            /** @example 2026-12-10T17:04:00.000Z */
+            createdAt: string;
+            /**
+             * @description What was done, as group.verb.
+             * @example key.created
+             */
+            action: string;
+            actor: {
+                /**
+                 * @description A person, an API key, a sandbox's own token, an agent outside agental in a guild, or agental itself (an operator, or something agental did on its own).
+                 * @enum {string}
+                 */
+                kind: "user" | "key" | "sandbox" | "guild_member" | "agental";
+                /** @description The person's, key's, sandbox's or guild identity's id. Null for agental. */
+                id: string | null;
+                /**
+                 * @description How it was known when it acted: a person's email, a key's name.
+                 * @example ada@example.com
+                 */
+                label: string;
+            };
+            /**
+             * @description The address the request came from. Null for what agental did outside a request.
+             * @example 203.0.113.7
+             */
+            ip: string | null;
+            userAgent: string | null;
+            /** @description What it was done to, with its name then. */
+            target: {
+                /** @example api_key */
+                kind: string;
+                id: string;
+                name: string | null;
+            } | null;
+            /** @description What changed, in a few values. Never a secret's value, a token or a code. */
+            details: {
+                [key: string]: unknown;
+            };
         };
         NewApproval: {
             /**
@@ -19260,6 +19478,8 @@ export interface operations {
                 until?: string;
                 /** @description Only the sandboxes these API keys made: one key id, or several separated by commas, at most 100, with `console` for those made in the console and `runs-on` for those GitHub Actions jobs ran on. The total, `stopped`, `mail`, `sandboxes`, `days` and `hours` are narrowed to them, and `snapshots`, which are the account's, is zero; `keys` stays the whole account's. */
                 apiKeyId?: string;
+                /** @description Only these sandboxes: one sandbox id, or several separated by commas, at most 500. Everything is narrowed to them, and `snapshots`, which are the account's, is zero. A sandbox the caller cannot reach, or that does not exist, counts for nothing: the answer is never the whole account's. */
+                sandboxId?: string;
             };
             header?: never;
             path?: never;
@@ -19364,6 +19584,8 @@ export interface operations {
                 since?: string;
                 /** @description End of the window, as an ISO 8601 time. Default now; a later time is treated as now. */
                 until?: string;
+                /** @description Only these sandboxes: one sandbox id, or several separated by commas, at most 500. Everything is narrowed to them, and `snapshots`, which are the account's, is zero. A sandbox the caller cannot reach, or that does not exist, counts for nothing: the answer is never the whole account's. */
+                sandboxId?: string;
             };
             header?: never;
             path?: never;
@@ -19803,7 +20025,7 @@ export interface operations {
                      */
                     url: string;
                     /**
-                     * @description The events to send, at most 20 entries: sandbox.created, sandbox.started, sandbox.stopped, sandbox.paused (a stop that kept its memory, never also sent as sandbox.stopped; a pause whose memory could not be kept is sandbox.stopped with memoryKept false), sandbox.resumed (a start that carried on from a pause, never also sent as sandbox.started; a resume whose memory could not be put back is sandbox.started with resumed false), sandbox.archived, sandbox.error, sandbox.moved, sandbox.deleted, sandbox.auto_stop_set, sandbox.labels_changed, sandbox.low_cpu, sandbox.upgraded (a spot sandbox made standard), sandbox.reclaim_chance (a spot sandbox's chance of being stopped crossed its warnAt), sandbox.lost (its only copy was on a server that failed for good), sandbox.restart_planned (agental will stop it no sooner than stopAt, at least a minute on, and start it again: to move it, or for a security fix), prompt.created, email.received, email.delivered, email.bounced, member.invited, member.joined, member.removed, member.role_changed, key.revoked, organization.sign_in_rules_changed, template.created, template.updated, template.secrets_changed (named, never with a value), template.labels_changed, template.deleted, and Headroom's limits.burst_started, limits.burst_ended, limits.refused, limits.running_count_reached, limits.budget_threshold and limits.budget_reached, which concern the organization rather than a sandbox, and a job's job.created, job.updated, job.deleted, job.run_started, job.run_finished, job.run_failed, job.recovered and job.paused, and the account's tailnet's tailscale.node_down (a sandbox's node found down, tried again within the hour) and tailscale.disconnected (the account disconnected its Tailscale client), and a guild's guild.message, guild.request_open (sent with its guild.message), guild.barrier_ready, guild.member_joined, guild.member_left, guild.paused, guild.resumed and guild.role_cap_reached (a role's holders reached its monthly cap: requests to it wait), and an approval's approval.requested and approval.decided, and a connection's connection.connected, connection.signed_out (with why), connection.removed, connection.sign_in_failed (with why: not approved, not finished, or lost), connection.renewal_failed (with why, failures in a row and nextTryAt; at the first of a run of failures, and again when its reason changes) and connection.request_refused (a sandbox asked for a connection's token or sign-in address and was refused, with the sandbox, the host and how many; once a day per sandbox at most) and connection.service_refused (the service answered a sandbox's requests with the connection's token 401 or 403, 5 times or more within 5 minutes, with the hosts and how many of each; then once an hour per sandbox and connection at most), each naming the connection, its user for one of your users', and its app, never a token. A group name with .*, as limits.*, job.* or sandbox.*, means every event in the group, including ones added later; * alone means every event, the default. A * anywhere else, or a name that is not one of these, is rejected. An event has the same id in every webhook it is sent to, and sandbox.* and limits.* events are also sent as log records to the collector set with PUT /v1/telemetry.
+                     * @description The events to send, at most 20 entries: sandbox.created, sandbox.started, sandbox.stopped, sandbox.paused (a stop that kept its memory, never also sent as sandbox.stopped; a pause whose memory could not be kept is sandbox.stopped with memoryKept false), sandbox.resumed (a start that carried on from a pause, never also sent as sandbox.started; a resume whose memory could not be put back is sandbox.started with resumed false), sandbox.archived, sandbox.error, sandbox.moved, sandbox.deleted, sandbox.auto_stop_set, sandbox.labels_changed, sandbox.low_cpu, sandbox.upgraded (a spot sandbox made standard), sandbox.reclaim_chance (a spot sandbox's chance of being stopped crossed its warnAt), sandbox.lost (its only copy was on a server that failed for good), sandbox.restart_planned (agental will stop it no sooner than stopAt, at least a minute on, and start it again: to move it, or for a security fix), prompt.created, email.received, email.delivered, email.bounced, member.invited, member.joined, member.removed, member.role_changed, key.revoked, organization.sign_in_rules_changed, organization.sso_changed (a single sign-on connection set up, changed or removed, never its secret), organization.sso_domain_verified, template.created, template.updated, template.secrets_changed (named, never with a value), template.labels_changed, template.deleted, and Headroom's limits.burst_started, limits.burst_ended, limits.refused, limits.running_count_reached, limits.budget_threshold and limits.budget_reached, which concern the organization rather than a sandbox, and a job's job.created, job.updated, job.deleted, job.run_started, job.run_finished, job.run_failed, job.recovered and job.paused, and the account's tailnet's tailscale.node_down (a sandbox's node found down, tried again within the hour) and tailscale.disconnected (the account disconnected its Tailscale client), and a guild's guild.message, guild.request_open (sent with its guild.message), guild.barrier_ready, guild.member_joined, guild.member_left, guild.paused, guild.resumed and guild.role_cap_reached (a role's holders reached its monthly cap: requests to it wait), and an approval's approval.requested and approval.decided, and a connection's connection.connected, connection.signed_out (with why), connection.removed, connection.sign_in_failed (with why: not approved, not finished, or lost), connection.renewal_failed (with why, failures in a row and nextTryAt; at the first of a run of failures, and again when its reason changes) and connection.request_refused (a sandbox asked for a connection's token or sign-in address and was refused, with the sandbox, the host and how many; once a day per sandbox at most) and connection.service_refused (the service answered a sandbox's requests with the connection's token 401 or 403, 5 times or more within 5 minutes, with the hosts and how many of each; then once an hour per sandbox and connection at most), each naming the connection, its user for one of your users', and its app, never a token. A group name with .*, as limits.*, job.* or sandbox.*, means every event in the group, including ones added later; * alone means every event, the default. A * anywhere else, or a name that is not one of these, is rejected. An event has the same id in every webhook it is sent to, and sandbox.* and limits.* events are also sent as log records to the collector set with PUT /v1/telemetry.
                      * @example [
                      *       "sandbox.created",
                      *       "sandbox.error",
@@ -20038,7 +20260,7 @@ export interface operations {
                      */
                     url?: string;
                     /**
-                     * @description The events to send, at most 20 entries: sandbox.created, sandbox.started, sandbox.stopped, sandbox.paused (a stop that kept its memory, never also sent as sandbox.stopped; a pause whose memory could not be kept is sandbox.stopped with memoryKept false), sandbox.resumed (a start that carried on from a pause, never also sent as sandbox.started; a resume whose memory could not be put back is sandbox.started with resumed false), sandbox.archived, sandbox.error, sandbox.moved, sandbox.deleted, sandbox.auto_stop_set, sandbox.labels_changed, sandbox.low_cpu, sandbox.upgraded (a spot sandbox made standard), sandbox.reclaim_chance (a spot sandbox's chance of being stopped crossed its warnAt), sandbox.lost (its only copy was on a server that failed for good), sandbox.restart_planned (agental will stop it no sooner than stopAt, at least a minute on, and start it again: to move it, or for a security fix), prompt.created, email.received, email.delivered, email.bounced, member.invited, member.joined, member.removed, member.role_changed, key.revoked, organization.sign_in_rules_changed, template.created, template.updated, template.secrets_changed (named, never with a value), template.labels_changed, template.deleted, and Headroom's limits.burst_started, limits.burst_ended, limits.refused, limits.running_count_reached, limits.budget_threshold and limits.budget_reached, which concern the organization rather than a sandbox, and a job's job.created, job.updated, job.deleted, job.run_started, job.run_finished, job.run_failed, job.recovered and job.paused, and the account's tailnet's tailscale.node_down (a sandbox's node found down, tried again within the hour) and tailscale.disconnected (the account disconnected its Tailscale client), and a guild's guild.message, guild.request_open (sent with its guild.message), guild.barrier_ready, guild.member_joined, guild.member_left, guild.paused, guild.resumed and guild.role_cap_reached (a role's holders reached its monthly cap: requests to it wait), and an approval's approval.requested and approval.decided, and a connection's connection.connected, connection.signed_out (with why), connection.removed, connection.sign_in_failed (with why: not approved, not finished, or lost), connection.renewal_failed (with why, failures in a row and nextTryAt; at the first of a run of failures, and again when its reason changes) and connection.request_refused (a sandbox asked for a connection's token or sign-in address and was refused, with the sandbox, the host and how many; once a day per sandbox at most) and connection.service_refused (the service answered a sandbox's requests with the connection's token 401 or 403, 5 times or more within 5 minutes, with the hosts and how many of each; then once an hour per sandbox and connection at most), each naming the connection, its user for one of your users', and its app, never a token. A group name with .*, as limits.*, job.* or sandbox.*, means every event in the group, including ones added later; * alone means every event, the default. A * anywhere else, or a name that is not one of these, is rejected. An event has the same id in every webhook it is sent to, and sandbox.* and limits.* events are also sent as log records to the collector set with PUT /v1/telemetry.
+                     * @description The events to send, at most 20 entries: sandbox.created, sandbox.started, sandbox.stopped, sandbox.paused (a stop that kept its memory, never also sent as sandbox.stopped; a pause whose memory could not be kept is sandbox.stopped with memoryKept false), sandbox.resumed (a start that carried on from a pause, never also sent as sandbox.started; a resume whose memory could not be put back is sandbox.started with resumed false), sandbox.archived, sandbox.error, sandbox.moved, sandbox.deleted, sandbox.auto_stop_set, sandbox.labels_changed, sandbox.low_cpu, sandbox.upgraded (a spot sandbox made standard), sandbox.reclaim_chance (a spot sandbox's chance of being stopped crossed its warnAt), sandbox.lost (its only copy was on a server that failed for good), sandbox.restart_planned (agental will stop it no sooner than stopAt, at least a minute on, and start it again: to move it, or for a security fix), prompt.created, email.received, email.delivered, email.bounced, member.invited, member.joined, member.removed, member.role_changed, key.revoked, organization.sign_in_rules_changed, organization.sso_changed (a single sign-on connection set up, changed or removed, never its secret), organization.sso_domain_verified, template.created, template.updated, template.secrets_changed (named, never with a value), template.labels_changed, template.deleted, and Headroom's limits.burst_started, limits.burst_ended, limits.refused, limits.running_count_reached, limits.budget_threshold and limits.budget_reached, which concern the organization rather than a sandbox, and a job's job.created, job.updated, job.deleted, job.run_started, job.run_finished, job.run_failed, job.recovered and job.paused, and the account's tailnet's tailscale.node_down (a sandbox's node found down, tried again within the hour) and tailscale.disconnected (the account disconnected its Tailscale client), and a guild's guild.message, guild.request_open (sent with its guild.message), guild.barrier_ready, guild.member_joined, guild.member_left, guild.paused, guild.resumed and guild.role_cap_reached (a role's holders reached its monthly cap: requests to it wait), and an approval's approval.requested and approval.decided, and a connection's connection.connected, connection.signed_out (with why), connection.removed, connection.sign_in_failed (with why: not approved, not finished, or lost), connection.renewal_failed (with why, failures in a row and nextTryAt; at the first of a run of failures, and again when its reason changes) and connection.request_refused (a sandbox asked for a connection's token or sign-in address and was refused, with the sandbox, the host and how many; once a day per sandbox at most) and connection.service_refused (the service answered a sandbox's requests with the connection's token 401 or 403, 5 times or more within 5 minutes, with the hosts and how many of each; then once an hour per sandbox and connection at most), each naming the connection, its user for one of your users', and its app, never a token. A group name with .*, as limits.*, job.* or sandbox.*, means every event in the group, including ones added later; * alone means every event, the default. A * anywhere else, or a name that is not one of these, is rejected. An event has the same id in every webhook it is sent to, and sandbox.* and limits.* events are also sent as log records to the collector set with PUT /v1/telemetry.
                      * @example [
                      *       "sandbox.created",
                      *       "sandbox.error",
@@ -22538,6 +22760,446 @@ export interface operations {
             };
             /** @description invite_closed: the invite was revoked, has expired, or was accepted by someone else. */
             410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    findSso: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description The person's work email.
+                     * @example dana@example.com
+                     */
+                    email: string;
+                    /**
+                     * @description Where to go once signed in: a path on the site, or a page of the console. Anything else is the console's home.
+                     * @example /app
+                     */
+                    next?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Where to send the browser: the identity provider's sign-in page. Sets the cookies the sign-in comes back with. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SsoFound"];
+                };
+            };
+            /** @description turnstile_failed: the check that a person is asking did not pass. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description sso_not_found: no single sign-on for this address. The same answer for every address that has none. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description rate_limited: too many asks from this address in a minute. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description sso_provider_failed: the organization's identity provider could not be used: it did not answer, or did not answer as OIDC asks, or is not on the public internet. unavailable: the check that a person is asking, or the provider's DNS, did not answer. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getSso: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The team's single sign-on: its connection, its domains, and what its plan includes. Owners and admins read it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sso"];
+                };
+            };
+            /** @description role_required: only an owner changes single sign-on, and owners and admins read it. session_required: an API key cannot change it. key_action_forbidden. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description personal_organization: single sign-on is for a team. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setSso: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    protocol: "oidc";
+                    /**
+                     * @description The identity provider's issuer, an https URL.
+                     * @example https://example.okta.com
+                     */
+                    issuer: string;
+                    clientId: string;
+                    /** @description Needed to set up a first connection. Left out, the one saved is kept. Never answered. */
+                    clientSecret?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The team's single sign-on with the connection saved. Only an owner signed in sets it up. Nobody signs in through it until a domain is proved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sso"];
+                };
+            };
+            /** @description invalid_issuer, or client_secret_required: a first connection needs its client secret. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description plan_required: single sign-on by OIDC comes with the $100 plan and up, and with an Enterprise contract. role_required, session_required, key_action_forbidden. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description personal_organization: single sign-on is for a team. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    removeSso: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description Six digits from the owner's authenticator app now, or a backup code. Required: without it, or with no body, the answer is code_required.
+                     * @example 482913
+                     */
+                    code?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Removed: nobody signs in through it from now on. Its domains stay proved. Only an owner signed in, with a code from their authenticator app. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description code_required, invalid_code or code_used. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description role_required. two_factor_required: the owner's own account has two-factor sign-in off. session_required: an API key cannot remove it. key_action_forbidden. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_found: the team has no connection. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description personal_organization: single sign-on is for a team. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description rate_limited: five wrong codes from this session in a quarter of an hour. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    addSsoDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @example example.com */
+                    domain: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The domain, pending, with the TXT record that proves it. Only an owner signed in adds one. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SsoDomain"];
+                };
+            };
+            /** @description invalid_domain: not a domain a company owns. A public suffix (com, co.uk) or an address is not one. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description plan_required: single sign-on by OIDC comes with the $100 plan and up, and with an Enterprise contract. role_required, session_required, key_action_forbidden. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description domain_exists, too_many_domains (50 at most), or personal_organization. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    verifySsoDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                domain: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The domain, proved: its TXT record was found. One organization at a time proves a domain. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SsoDomain"];
+                };
+            };
+            /** @description role_required: only an owner changes single sign-on, and owners and admins read it. session_required: an API key cannot change it. key_action_forbidden. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description domain_not_proved: the TXT record was not found yet. domain_taken: another organization has proved the domain. personal_organization. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description unavailable: the domain's DNS did not answer. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    removeSsoDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                domain: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed: nobody at it signs in through the team's connection from now on. Only an owner signed in. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description role_required: only an owner changes single sign-on, and owners and admins read it. session_required: an API key cannot change it. key_action_forbidden. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description personal_organization: single sign-on is for a team. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -32422,7 +33084,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        /** @description The month replayed: the one before the account's current month. Null where that month is not known whole: the account is younger than it, or its current month did not begin as months do (a free month after a plan ended mid-month, a paid one begun after the 28th). */
+                        /** @description The month replayed: the one before the account's current month. Null where that month is not known whole: the account is younger than it, it did not run wholly on the account's current plan (the plan was bought or changed in it, or since), or its current month did not begin as months do (a free month after a plan ended mid-month, a paid one begun after the 28th). */
                         period: {
                             start: string;
                             end: string;
@@ -36920,6 +37582,120 @@ export interface operations {
             };
             /** @description guild_not_found or approval_not_found. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listAuditLog: {
+        parameters: {
+            query?: {
+                /** @description Entries at or after this time. */
+                since?: string;
+                /** @description Entries before this time. */
+                until?: string;
+                /** @description One kind of action, as key.created, or a group, as key.*. */
+                action?: string;
+                /** @description The id of who acted, as the entry names them: a person's, or a key's for what was done with a key; or agental. */
+                actor?: string;
+                /** @description The id of what it was done to. */
+                target?: string;
+                /** @description The nextCursor of the page before. */
+                cursor?: string;
+                /** @description Entries per page, up to 500; 100 when left out. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of entries. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        entries: components["schemas"]["AuditEntry"][];
+                        /** @description Pass as cursor for the next page. Null on the last page. */
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description invalid_request: a cursor that is not one a page gave. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description plan_required: the plan has no audit log. role_required: the caller is not an owner or admin. key_action_forbidden: the key is held to some sandboxes or templates. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    exportAuditLog: {
+        parameters: {
+            query: {
+                /** @description csv, or json for JSON lines. */
+                format: "csv" | "json";
+                /** @description Entries at or after this time. */
+                since?: string;
+                /** @description Entries before this time. */
+                until?: string;
+                /** @description One kind of action, as key.created, or a group, as key.*. */
+                action?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The entries, as a file to save. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                    "application/x-ndjson": string;
+                };
+            };
+            /** @description Missing or invalid credentials. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description plan_required, role_required or key_action_forbidden, as the list's. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

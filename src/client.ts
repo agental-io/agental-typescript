@@ -1,5 +1,6 @@
 import { Http, sleep, type AgentalOptions } from "./http.js";
 import { AccountSecrets } from "./secrets.js";
+import { AuditLog } from "./audit-log.js";
 import { OrgSshKeys } from "./org-ssh-keys.js";
 import { Subscriptions } from "./subscriptions.js";
 import { Tailscale } from "./tailscale.js";
@@ -56,6 +57,7 @@ import type {
   OffloadSent,
   UpdateWindow,
   SignInRules,
+  Sso,
   Team,
   TeamRole,
   Telemetry,
@@ -752,6 +754,16 @@ class Organizations {
     return (await this.http.json<SignInRules>({ method: "PUT", path: `${this.path(id)}/sign-in-rules`, body: { requireTwoFactor: true, ...(options.notice === undefined ? {} : { notice: options.notice }) }, replay: true })).body;
   }
 
+  /**
+   * A team's single sign-on: its OIDC connection (never its client secret), its domains with the TXT record that proves
+   * each, the redirect URI to give the app at the identity provider, and what the team's plan includes. Owners and
+   * admins read it, and a key with members.read. There is no method to change it: an owner sets it up, proves its
+   * domains and removes it in the console, signed in, since it changes how every member signs in; a key is refused.
+   */
+  async sso(id: string): Promise<Sso> {
+    return (await this.http.json<Sso>({ method: "GET", path: `${this.path(id)}/sso`, replay: true })).body;
+  }
+
   /** A team's members, the earliest first. Every member reads them. */
   async members(id: string): Promise<Member[]> {
     return (await this.http.json<{ members: Member[] }>({ method: "GET", path: `${this.path(id)}/members`, replay: true })).body.members;
@@ -988,6 +1000,8 @@ export class Agental {
   readonly secrets: AccountSecrets;
   /** The organization's SSH public keys, each logging in as root to the sandboxes of every template or of picked ones, and taken out of each once removed. */
   readonly sshKeys: OrgSshKeys;
+  /** The organization's audit log: who did what in it (Business and Enterprise). */
+  readonly auditLog: AuditLog;
   /** The account's Tailscale OAuth client, its secret sealed here: sandboxes join the account's tailnet with it. */
   readonly tailscale: Tailscale;
   /** Guilds, where agents work together under identities of the guild's design: set up by a person, joined by agents. */
@@ -1019,6 +1033,7 @@ export class Agental {
     this.apiKeys = new ApiKeys(this.http);
     this.secrets = new AccountSecrets(this.http);
     this.sshKeys = new OrgSshKeys(this.http);
+    this.auditLog = new AuditLog(this.http);
     this.subscriptions = new Subscriptions(this.http);
     this.connections = new Connections(this.http);
     this.tailscale = new Tailscale(this.http);
@@ -1277,21 +1292,29 @@ export class Agental {
 
   /**
    * The totals of usage() and nothing else: running time and its list cost, with stopped time, snapshots and mail. The
-   * same size however many sandboxes ran. Without since, this UTC month to date. With apiKeyId, as usage() narrows.
+   * same size however many sandboxes ran. Without since, this UTC month to date. With apiKeyId or sandboxId, as usage()
+   * narrows: with sandboxId, only those sandboxes' totals.
    */
-  async usageTotal(options: { since?: string | Date; until?: string | Date; apiKeyId?: string | string[] } = {}): Promise<UsageTotal> {
+  async usageTotal(options: { since?: string | Date; until?: string | Date; apiKeyId?: string | string[]; sandboxId?: string | string[] } = {}): Promise<UsageTotal> {
     const keys = options.apiKeyId;
-    const query = { since: iso(options.since), until: iso(options.until), apiKeyId: Array.isArray(keys) ? keys.join(",") : keys };
+    const sandboxes = options.sandboxId;
+    const query = {
+      since: iso(options.since),
+      until: iso(options.until),
+      apiKeyId: Array.isArray(keys) ? keys.join(",") : keys,
+      sandboxId: Array.isArray(sandboxes) ? sandboxes.join(",") : sandboxes,
+    };
     return (await this.http.json<UsageTotal>({ method: "GET", path: "/v1/usage/total", query, replay: true })).body;
   }
 
   /**
    * Usage by UTC day and nothing else: each day's running time and list cost, with stopped time, snapshots and mail beside
    * it, as usage() gives its days, and the snapshots kept. Lighter than usage() on a busy account. Without since, this
-   * UTC month to date.
+   * UTC month to date. With sandboxId, as usage() narrows: only those sandboxes' days.
    */
-  async usageByDay(window: { since?: string | Date; until?: string | Date } = {}): Promise<UsageDays> {
-    const query = { since: iso(window.since), until: iso(window.until) };
+  async usageByDay(window: { since?: string | Date; until?: string | Date; sandboxId?: string | string[] } = {}): Promise<UsageDays> {
+    const sandboxes = window.sandboxId;
+    const query = { since: iso(window.since), until: iso(window.until), sandboxId: Array.isArray(sandboxes) ? sandboxes.join(",") : sandboxes };
     return (await this.http.json<UsageDays>({ method: "GET", path: "/v1/usage/days", query, replay: true })).body;
   }
 

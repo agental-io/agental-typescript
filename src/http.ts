@@ -144,7 +144,10 @@ export function sleep(ms: number, signal?: AbortSignal): Promise<void> {
 /** Sends requests to the API, and sends again the ones that are safe to. */
 export class Http {
   readonly pollIntervalMs: number;
-  private readonly apiKey: string;
+  // A #private field, not TypeScript's private: JSON.stringify and Node's util.inspect and
+  // console.log never see it, so no Sandbox, Template or other object holding this client prints
+  // the key there. A browser's devtools still show it when a logged object is opened.
+  readonly #apiKey: string;
   private readonly baseUrl: string;
   private readonly fetch: typeof fetch;
   readonly maxRetries: number;
@@ -167,7 +170,7 @@ export class Http {
         "No API key. Pass apiKey, or set AGENTAL_API_KEY, or sign in on this computer with npx agental@latest. Keys are made in the console, under API keys.",
       );
     }
-    this.apiKey = apiKey;
+    this.#apiKey = apiKey;
     this.baseUrl = (baseUrl ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
     if (!options.fetch) {
       refuseNodeThatStallsRequests(runtime()?.versions);
@@ -177,6 +180,18 @@ export class Http {
     this.retryDelayMs = options.retryDelayMs ?? 1000;
     this.pollIntervalMs = options.pollIntervalMs ?? 2000;
     this.webSocket = options.WebSocket;
+  }
+
+  /**
+   * What JSON.stringify and console.log show of the client, and of every object holding it:
+   * the API's address alone. The fetch given may close over the key too, so it is left out.
+   */
+  toJSON(): { baseUrl: string } {
+    return { baseUrl: this.baseUrl };
+  }
+
+  [Symbol.for("nodejs.util.inspect.custom")](): string {
+    return `Http { baseUrl: ${JSON.stringify(this.baseUrl)} }`;
   }
 
   /** The WebSocket a terminal is opened with: the one given, else the runtime's own. */
@@ -220,7 +235,7 @@ export class Http {
     const init: RequestInit = {
       method: call.method,
       headers: {
-        Authorization: `Bearer ${this.apiKey}`,
+        Authorization: `Bearer ${this.#apiKey}`,
         Accept: "application/json",
         ...userAgent(),
         ...(call.body === undefined ? {} : { "Content-Type": "application/json" }),

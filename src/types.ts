@@ -388,8 +388,20 @@ export type CreateApiKey = Omit<Schemas["CreateApiKey"], "preset" | "actions" | 
 export type Organization = operations["listOrganizations"]["responses"][200]["content"]["application/json"]["organizations"][number];
 /** A team, with the caller's role in it. */
 export type Team = Schemas["Team"];
-/** Someone in a team, with their role and when they were added. `twoFactor` is told only to the team's owners and admins signed in, never to a key, and is absent otherwise. */
+/**
+ * Someone in a team, with their role and when they were added. `twoFactor`, `addedBySso` and `ssoSignedInAt` are told only to
+ * the team's owners and admins signed in, never to a key, and are absent otherwise.
+ */
 export type Member = Schemas["Member"];
+/**
+ * A team's single sign-on: its connection to its identity provider (never its client secret), its domains, the redirect URI
+ * to give the provider's app, and what its plan includes. Set up only in the console, by an owner signed in.
+ */
+export type Sso = Schemas["Sso"];
+/** A team's OIDC connection to its identity provider. */
+export type SsoConnection = Schemas["SsoConnection"];
+/** A domain a team proves by a TXT record, so that addresses at it sign in through its connection. */
+export type SsoDomain = Schemas["SsoDomain"];
 /** How an organization's members must sign in to reach it: whether it requires two-factor sign-in of everyone in it. */
 export type SignInRules = Schemas["SignInRules"];
 /** An invitation to a team, open for seven days. */

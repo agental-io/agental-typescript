@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { inspect } from "node:util";
 
 import {
   AccountSecrets,
@@ -2438,6 +2439,23 @@ test("organizations: notice false ends a notice that runs, and is sent only when
   assert.deepEqual(sent[0]?.body, { requireTwoFactor: true, notice: false });
 });
 
+test("organizations: a team's single sign-on is read, with the record each waiting domain needs, and there is no way to change it with a key", async () => {
+  const sso = {
+    connection: { id: "sso_1", protocol: "oidc" as const, issuer: "https://acme.okta.com", clientId: "0oa9x2", discoveryUrl: "https://acme.okta.com/.well-known/openid-configuration", createdAt: "2026-12-10T09:00:00.000Z", updatedAt: "2026-12-10T09:00:00.000Z" },
+    domains: [{ domain: "acme.com", status: "pending" as const, record: { name: "_agental.acme.com", value: "agental-verify=one" }, provedAt: null }],
+    callbackUrl: "https://agental.io/api/auth/sso/callback",
+    plan: { oidc: true, saml: false, scim: false, requireSso: false },
+  };
+  const { agental, sent } = scripted(json(200, sso));
+  const read = await agental.organizations.sso("org_acme");
+  assert.deepEqual(read, sso);
+  assert.equal(read.domains[0]?.record.name, "_agental.acme.com");
+  assert.deepEqual([sent[0]?.method, sent[0]?.path], ["GET", "/v1/organizations/org_acme/sso"]);
+  // Setup is an owner's, signed in, in the console: the SDK offers no call a key would always be refused.
+  const methods = Object.getOwnPropertyNames(Object.getPrototypeOf(agental.organizations));
+  assert.deepEqual(methods.filter((name) => /sso/i.test(name)), ["sso"]);
+});
+
 function jobRun(changes: Partial<JobRun> = {}): JobRun {
   return {
     id: "run_1",
@@ -3671,4 +3689,67 @@ test("a guild's addresses are made, listed, changed, rotated and deleted, a requ
   assert.deepEqual([sent[5]?.method, sent[5]?.path], ["GET", "/v1/guilds/shop/calls"]);
   await agental.guilds.post("shop", { as: "gmb_1", text: "Wake me when CI on #12 ends.", request: true, waitsFor: { subject: "github:acme/shop#12", event: "workflow_run.completed" } });
   assert.deepEqual(sent[6]?.body, { as: "gmb_1", text: "Wake me when CI on #12 ends.", request: true, waitsFor: { subject: "github:acme/shop#12", event: "workflow_run.completed" } });
+});
+
+test("SEC-KEY-2: no object of the SDK prints the API key: not in JSON, util.inspect or console.log, however deep", async () => {
+  const key = "ag_secret_key_that_must_not_print";
+  const agental = new Agental({
+    apiKey: key,
+    baseUrl: "https://api.test/",
+    retryDelayMs: 0,
+    fetch: async (input) => {
+      const url = new URL(String(input));
+      return url.pathname.startsWith("/v1/templates/") ? json(200, template()) : json(200, sandbox());
+    },
+  });
+  const box = await agental.sandboxes.get("sbx_0123456789abcdef");
+  const tpl = await agental.templates.get("tpl_0000000000000002");
+  const roots: Record<string, unknown> = { agental, sandbox: box, template: tpl, files: box.files, commands: box.commands, secrets: tpl.secrets };
+
+  // Every object reachable from them by any own property, hidden ones too.
+  const seen = new Set<object>();
+  const walk = (value: unknown, where: string): void => {
+    if (typeof value === "string") {
+      assert.ok(!value.includes(key), `the key is held in plain sight at ${where}`);
+      return;
+    }
+    if ((typeof value !== "object" && typeof value !== "function") || value === null || seen.has(value)) {
+      return;
+    }
+    seen.add(value);
+    for (const name of Object.getOwnPropertyNames(value)) {
+      const property = Object.getOwnPropertyDescriptor(value, name);
+      if (property && "value" in property) {
+        walk(property.value, `${where}.${name}`);
+      }
+    }
+  };
+  for (const [name, root] of Object.entries(roots)) {
+    walk(root, name);
+    assert.ok(!JSON.stringify(root).includes(key), `JSON.stringify(${name}) prints the key`);
+    assert.ok(!inspect(root, { depth: Infinity, showHidden: true, getters: true }).includes(key), `util.inspect(${name}) prints the key`);
+    assert.ok(!inspect(root, { depth: Infinity, customInspect: false, showHidden: true }).includes(key), `util.inspect(${name}) without custom inspects prints the key`);
+  }
+  assert.ok(seen.size > 20, "the walk reached the objects that hold the client");
+  assert.match(JSON.stringify(box), /"http":\{"baseUrl":"https:\/\/api\.test"\}/);
+});
+
+test("the audit log is read a page at a time, every entry by entries(), and exported as a file's text", async () => {
+  const entry = { id: "aud_1", createdAt: "2026-12-10T09:00:00.000Z", action: "key.created", actor: { kind: "user" as const, id: "usr_1", label: "ada@example.com" }, ip: null, userAgent: null, target: null, details: {} };
+  const { agental, sent } = scripted(
+    json(200, { entries: [entry], nextCursor: null }),
+    json(200, { entries: [entry], nextCursor: "aud_1" }),
+    json(200, { entries: [{ ...entry, id: "aud_0" }], nextCursor: null }),
+    new Response("id,createdAt\n", { status: 200, headers: { "content-type": "text/csv" } }),
+  );
+  assert.deepEqual((await agental.auditLog.list({ action: "key.*", limit: 10 })).entries, [entry]);
+  assert.equal(sent[0]?.path, "/v1/audit-log?action=key.*&limit=10");
+  const all: string[] = [];
+  for await (const each of agental.auditLog.entries({ since: "2026-12-01T00:00:00Z" })) {
+    all.push(each.id);
+  }
+  assert.deepEqual(all, ["aud_1", "aud_0"]);
+  assert.equal(sent[2]?.path, "/v1/audit-log?since=2026-12-01T00%3A00%3A00Z&cursor=aud_1&limit=500");
+  assert.equal(await agental.auditLog.export("csv"), "id,createdAt\n");
+  assert.equal(sent[3]?.path, "/v1/audit-log/export?format=csv");
 });
