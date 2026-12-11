@@ -1516,7 +1516,7 @@ test("billing is read, and a top-up or a plan is bought by the checkout call, wh
     autoReload: null,
     canAutoReload: true,
     status: "active",
-    plan: { id: "plan500", dollarsPerMonth: 500, includedMicros: 500_000_000, runningUnits: 1000, freeBurstUnits: 400, sizes: ["tiny", "small", "medium", "large"] },
+    plan: { id: "business", dollarsPerMonth: 500, includedMicros: 0, runningUnits: 1000, freeBurstUnits: 400, sizes: ["tiny", "small", "medium", "large"], people: null, forSale: true, billing: "postpaid", usageFeePercent: 10, minimumFeeMicros: 500_000_000 },
     period: { start: "2026-10-01T00:00:00.000Z", end: "2026-11-01T00:00:00.000Z" },
     free: null,
     includedMicros: 500_000_000,
@@ -1534,6 +1534,7 @@ test("billing is read, and a top-up or a plan is bought by the checkout call, wh
     bucketMicros: 0,
     burstMicros: 0,
     carriedMicros: 0,
+    postpaid: { creditsMicros: 40_000_000, invoicedMicros: 1_960_000_000, usageFeeMicros: 0, totalMicros: 1_960_000_000 },
   };
   const prices = {
     topUps: [{ id: "topup500", dollars: 500, micros: 537_000_000, bonusMicros: 37_000_000, bonusPercent: 7.4 }],
@@ -1562,14 +1563,16 @@ test("billing is read, and a top-up or a plan is bought by the checkout call, wh
   assert.deepEqual([sent[0]?.method, sent[0]?.path], ["GET", "/v1/billing/plans"]);
   const billing = await agental.billing();
   assert.deepEqual([billing.plan?.runningUnits, billing.topUpMicros, billing.usedMicros], [1000, standing.topUpMicros, standing.usedMicros]);
+  // Business is billed after the month: its plan says so, and postpaid what the month's invoice comes to so far.
+  assert.deepEqual([billing.plan?.billing, billing.plan?.usageFeePercent, billing.plan?.people, billing.postpaid?.totalMicros], ["postpaid", 10, null, 1_960_000_000]);
   assert.deepEqual([sent[1]?.method, sent[1]?.path], ["GET", "/v1/billing"]);
 
   assert.deepEqual(await agental.checkout({ topUp: 777 }), { url: "https://pay.example/topup777", changed: false });
   assert.deepEqual([sent[2]?.method, sent[2]?.path, sent[2]?.body], ["POST", "/v1/billing/checkout", { topUp: 777 }]);
   // A checkout whose answer is lost is not sent again: a plan change is made at once.
-  await assert.rejects(agental.checkout({ plan: "plan100" }), ConnectionError);
+  await assert.rejects(agental.checkout({ plan: "pro" }), ConnectionError);
   assert.equal(sent.length, 4);
-  assert.deepEqual(await agental.checkout({ plan: "plan100" }), { url: null, changed: true });
+  assert.deepEqual(await agental.checkout({ plan: "pro" }), { url: null, changed: true });
 });
 
 test("on the free plan, billing says whether a card is saved, and the checkout call saves one", async () => {
@@ -1581,7 +1584,7 @@ test("on the free plan, billing says whether a card is saved, and the checkout c
     autoReload: null,
     canAutoReload: false,
     status: "none",
-    plan: { id: "free", dollarsPerMonth: 0, includedMicros: 0, runningUnits: 20, freeBurstUnits: 20, sizes: ["tiny", "small"] },
+    plan: { id: "free", dollarsPerMonth: 0, includedMicros: 0, runningUnits: 20, freeBurstUnits: 20, sizes: ["tiny", "small"], people: 1, forSale: true, billing: "prepaid", usageFeePercent: 0, minimumFeeMicros: 0 },
     period: { start: "2026-11-01T00:00:00.000Z", end: "2026-12-01T00:00:00.000Z" },
     free: { cardSaved: false, paid: false, unpaidUnits: 2, allowanceMicros: 0, allowanceUsedMicros: 0 },
     includedMicros: 0,
@@ -1599,6 +1602,7 @@ test("on the free plan, billing says whether a card is saved, and the checkout c
     bucketMicros: 0,
     burstMicros: 0,
     carriedMicros: 0,
+    postpaid: null,
   };
   const { agental, sent } = scripted(json(200, standing), json(200, { url: "https://pay.example/card", changed: false }), refusal(409, "card_saved"));
   const billing = await agental.billing();
@@ -2444,6 +2448,7 @@ test("organizations: a team's single sign-on is read, with the record each waiti
     connection: { id: "sso_1", protocol: "oidc" as const, issuer: "https://acme.okta.com", clientId: "0oa9x2", discoveryUrl: "https://acme.okta.com/.well-known/openid-configuration", createdAt: "2026-12-10T09:00:00.000Z", updatedAt: "2026-12-10T09:00:00.000Z" },
     domains: [{ domain: "acme.com", status: "pending" as const, record: { name: "_agental.acme.com", value: "agental-verify=one" }, provedAt: null }],
     callbackUrl: "https://agental.io/api/auth/sso/callback",
+    saml: { entityId: "https://agental.io/v1/sso/sso_1/saml-metadata", acsUrl: "https://agental.io/api/auth/sso/saml2/sp/acs/sso_1", metadataUrl: "https://agental.io/v1/sso/sso_1/saml-metadata" },
     plan: { oidc: true, saml: false, scim: false, requireSso: false },
   };
   const { agental, sent } = scripted(json(200, sso));
@@ -2454,6 +2459,40 @@ test("organizations: a team's single sign-on is read, with the record each waiti
   // Setup is an owner's, signed in, in the console: the SDK offers no call a key would always be refused.
   const methods = Object.getOwnPropertyNames(Object.getPrototypeOf(agental.organizations));
   assert.deepEqual(methods.filter((name) => /sso/i.test(name)), ["sso"]);
+});
+
+test("organizations: a team's SCIM tokens are read with the base URL, never a secret, and there is no way to make or revoke one with a key", async () => {
+  const scim = {
+    baseUrl: "https://agental.io/scim/v2",
+    tokens: [{ id: "scimtok_1", name: "Okta", prefix: "scim_AbCd", createdAt: "2026-12-11T09:00:00.000Z", createdBy: "usr_1", createdByName: "Ada", lastUsedAt: null }],
+  };
+  const { agental, sent } = scripted(json(200, scim));
+  assert.deepEqual(await agental.organizations.scimTokens("org_acme"), scim);
+  assert.deepEqual([sent[0]?.method, sent[0]?.path], ["GET", "/v1/organizations/org_acme/sso/scim-tokens"]);
+  const methods = Object.getOwnPropertyNames(Object.getPrototypeOf(agental.organizations));
+  assert.deepEqual(methods.filter((name) => /scim/i.test(name)), ["scimTokens"]);
+});
+
+test("organizations: a SAML connection is read with its certificate, narrowed by its protocol", async () => {
+  const connection = {
+    id: "sso_0123456789abcdef",
+    protocol: "saml" as const,
+    entryPoint: "https://acme.okta.com/app/acme/exk1/sso/saml",
+    idpEntityId: "http://www.okta.com/exk1",
+    idpCertificate: "-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n",
+    certificate: { fingerprintSha256: "AB:CD", subject: "CN=acme", validFrom: "2026-01-01T00:00:00.000Z", validTo: "2029-01-01T00:00:00.000Z" },
+    createdAt: "2026-12-11T09:00:00.000Z",
+    updatedAt: "2026-12-11T09:00:00.000Z",
+  };
+  const saml = { entityId: "https://agental.io/v1/sso/sso_0123456789abcdef/saml-metadata", acsUrl: "https://agental.io/api/auth/sso/saml2/sp/acs/sso_0123456789abcdef", metadataUrl: "https://agental.io/v1/sso/sso_0123456789abcdef/saml-metadata" };
+  const { agental } = scripted(json(200, { connection, domains: [], callbackUrl: "https://agental.io/api/auth/sso/callback", saml, plan: { oidc: true, saml: true, scim: true, requireSso: true } }));
+  const read = await agental.organizations.sso("org_acme");
+  assert.equal(read.connection?.protocol, "saml");
+  if (read.connection?.protocol === "saml") {
+    assert.equal(read.connection.certificate.validTo, "2029-01-01T00:00:00.000Z");
+    assert.equal(read.connection.idpEntityId, "http://www.okta.com/exk1");
+  }
+  assert.equal(read.saml.acsUrl, saml.acsUrl);
 });
 
 function jobRun(changes: Partial<JobRun> = {}): JobRun {

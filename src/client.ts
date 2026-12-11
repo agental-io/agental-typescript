@@ -57,6 +57,7 @@ import type {
   OffloadSent,
   UpdateWindow,
   SignInRules,
+  ScimTokens,
   Sso,
   Team,
   TeamRole,
@@ -764,6 +765,15 @@ class Organizations {
     return (await this.http.json<Sso>({ method: "GET", path: `${this.path(id)}/sso`, replay: true })).body;
   }
 
+  /**
+   * A team's SCIM tokens, with the base URL its identity provider is given: each token's name, first characters and last
+   * use, never the token itself, which is shown once, when an owner makes it in the console. Owners and admins read it, and a
+   * key with members.read. There is no method to make or revoke one: an owner signed in does that in the console.
+   */
+  async scimTokens(id: string): Promise<ScimTokens> {
+    return (await this.http.json<ScimTokens>({ method: "GET", path: `${this.path(id)}/sso/scim-tokens`, replay: true })).body;
+  }
+
   /** A team's members, the earliest first. Every member reads them. */
   async members(id: string): Promise<Member[]> {
     return (await this.http.json<{ members: Member[] }>({ method: "GET", path: `${this.path(id)}/members`, replay: true })).body.members;
@@ -1120,8 +1130,9 @@ export class Agental {
 
   /**
    * What is sold: the list price an hour of each size, the plans, the free one first, the
-   * top-ups offered with what each adds, the range a top-up may be and its bonus, and the free
-   * plan's monthly allowance and what it runs at once before the account has paid. It needs no key.
+   * top-ups offered with what each adds, the range a top-up may be, and the free plan's monthly
+   * allowance and what it runs at once before the account has paid. Each plan says how many people it
+   * takes and how it is billed: prepaid, or postpaid (Business) with its usage fee. It needs no key.
    */
   async prices(): Promise<Prices> {
     return (await this.http.json<Prices>({ method: "GET", path: "/v1/billing/plans", replay: true })).body;
@@ -1130,7 +1141,8 @@ export class Agental {
   /**
    * Where the account stands: its plan, the free one included, what it has used this month at list price,
    * what is left of its credits, and whether it may run a sandbox. On the free plan, `free` says whether a
-   * card is saved, whether the account has paid for anything, and its monthly allowance and how much of it is used. Amounts are millionths of a US dollar.
+   * card is saved, whether the account has paid for anything, and its monthly allowance and how much of it is used. In a
+   * month billed after it, Business's, `postpaid` says what the month's invoice comes to so far. Amounts are millionths of a US dollar.
    */
   async billing(): Promise<Billing> {
     return (await this.http.json<Billing>({ method: "GET", path: "/v1/billing", replay: true })).body;
@@ -1142,12 +1154,11 @@ export class Agental {
    * 15 to 100,000; or `{ card: true }`, which saves a card for the free plan and charges
    * nothing. Once the card is saved, the account has the free plan's monthly allowance, once a card, and may
    * run sandboxes; an account with a card saved already is refused with 409 card_saved.
-   * From $200 a top-up adds a bonus, 2% there and growing to 25% at $10,000: $500 adds $537.
-   * prices() says what each adds. An account that already has a plan and asks for another is
+   * A top-up adds exactly what it costs. An account that already has a plan and asks for another is
    * moved to it at once: url is null and changed is true. Nothing is charged until the person
    * pays. To go back to the free plan, cancel the plan in the billing portal.
    */
-  async checkout(purchase: { plan: "plan100" | "plan500" | "plan2000" } | { topUp: number } | { card: true }): Promise<Checkout> {
+  async checkout(purchase: { plan: "pro" | "business" } | { topUp: number } | { card: true }): Promise<Checkout> {
     return (await this.http.json<Checkout>({ method: "POST", path: "/v1/billing/checkout", body: purchase })).body;
   }
 
@@ -1245,7 +1256,7 @@ export class Agental {
 
   /**
    * Whether the account may send sandboxes out through residential addresses, and what it
-   * still needs: plan (Fleet or larger), card (one saved), use_case (setEgressUseCase()).
+   * still needs: plan (Business or an Enterprise contract), card (one saved), use_case (setEgressUseCase()).
    * With what a GB costs, what it has spent this month, its budget, and why its residential
    * connections are refused now, if they are. Amounts are millionths of a US dollar.
    */

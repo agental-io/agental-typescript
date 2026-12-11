@@ -267,7 +267,9 @@ export type BurstQuote = Schemas["BurstQuote"];
 /** What a start costs when an account starts more than its plan's free starts in 15 minutes, and the default monthly budget. */
 export type BurstFee = Schemas["Prices"]["burstFee"];
 /**
- * A monthly plan: its price, the credits it includes, its running count, its free starts and its sizes.
+ * A monthly plan: its price, the credits it includes, its running count, its free starts, its sizes, how many people
+ * it takes, whether it is for sale, and how it is billed: prepaid (Free, Pro) or postpaid (Business, billed after the
+ * month with usageFeePercent of its usage past minimumFeeMicros, burst fees not counted).
  * The API still sends sandboxesAtOnce and burst, the shape tiers had; they are not read here.
  */
 export type Plan = Omit<Schemas["Prices"]["tiers"][number], "sandboxesAtOnce" | "burst">;
@@ -307,12 +309,17 @@ export type RunsOnJobs = Schemas["RunsOnJobs"];
 /** What the sandboxes GitHub Actions jobs ran on came to, by repository: GET /v1/runs-on/usage. */
 export type RunsOnUsage = Schemas["RunsOnUsage"];
 export type Policy = Schemas["Policy"];
-/** What is sold: the hourly price of each size, the plans in tiers (the free one first), the top-ups and their bonus, storage and the free plan's terms. */
+/** What is sold: the hourly price of each size, the plans in tiers (the free one first), the top-ups, storage and buckets, and the free plan's terms. */
 export type Prices = Omit<Schemas["Prices"], "tiers" | "volumeDiscount"> & { tiers: Plan[] };
-/** Where the account stands: its plan, the free one included, what it has used of the month, what is left of its credits, and whether it may run a sandbox. */
+/**
+ * Where the account stands: its plan, the free one included, what it has used of the month, what is left of its credits,
+ * and whether it may run a sandbox. postpaid is set in a month billed after it, Business's: what its invoice comes to so far.
+ */
 export type Billing = Omit<Schemas["Billing"], "plan" | "discount" | "sandboxesAtOnce"> & {
   plan: Omit<NonNullable<Schemas["Billing"]["plan"]>, "sandboxesAtOnce" | "burst"> | null;
 };
+/** What a postpaid month's invoice comes to so far: what the credits paid, the usage past them, and the usage fee. */
+export type PostpaidMonth = NonNullable<Billing["postpaid"]>;
 /** Where to send a person to pay or to save a card, or null with changed true when a plan was moved at once. */
 export type Checkout = Schemas["Checkout"];
 /** The auto-reload as it is now: the top-up the saved card is charged for when the credits run out, or null while it is off. */
@@ -389,19 +396,29 @@ export type Organization = operations["listOrganizations"]["responses"][200]["co
 /** A team, with the caller's role in it. */
 export type Team = Schemas["Team"];
 /**
- * Someone in a team, with their role and when they were added. `twoFactor`, `addedBySso` and `ssoSignedInAt` are told only to
+ * Someone in a team, with their role and when they were added. `twoFactor`, `addedBySso`, `addedByScim` and `ssoSignedInAt` are told only to
  * the team's owners and admins signed in, never to a key, and are absent otherwise.
  */
 export type Member = Schemas["Member"];
 /**
  * A team's single sign-on: its connection to its identity provider (never its client secret), its domains, the redirect URI
- * to give the provider's app, and what its plan includes. Set up only in the console, by an owner signed in.
+ * to give the provider's app, agental's SAML URLs, and what its plan includes. Set up only in the console, by an owner signed in.
  */
 export type Sso = Schemas["Sso"];
-/** A team's OIDC connection to its identity provider. */
+/** A team's connection to its identity provider, by OIDC or SAML: narrowed by its `protocol`. */
 export type SsoConnection = Schemas["SsoConnection"];
+/** A team's OIDC connection: its issuer and client ID, never its client secret. */
+export type SsoOidcConnection = Schemas["SsoOidcConnection"];
+/** A team's SAML connection: the provider's single sign-on URL, entity ID and signing certificate. */
+export type SsoSamlConnection = Schemas["SsoSamlConnection"];
+/** agental's entity ID, ACS URL and metadata URL, for a SAML connection's app at the provider. */
+export type SsoSamlServiceProvider = Schemas["SsoSamlServiceProvider"];
 /** A domain a team proves by a TXT record, so that addresses at it sign in through its connection. */
 export type SsoDomain = Schemas["SsoDomain"];
+/** A team's SCIM tokens and the base URL its identity provider sends SCIM to. Never a token's secret. */
+export type ScimTokens = Schemas["ScimTokens"];
+/** One SCIM token: its name, first characters, who made it, and when it was last used. */
+export type ScimToken = Schemas["ScimToken"];
 /** How an organization's members must sign in to reach it: whether it requires two-factor sign-in of everyone in it. */
 export type SignInRules = Schemas["SignInRules"];
 /** An invitation to a team, open for seven days. */

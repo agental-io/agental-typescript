@@ -2168,6 +2168,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sso/{connectionId}/saml-metadata": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * agental's SAML metadata for a connection
+         * @description The SAML metadata of agental as the service provider of a team's SAML connection: its entity ID, which is this URL, the assertion consumer service its provider posts to, and that it wants assertions signed. Public, for an identity provider that reads it. 404 for an id that is no SAML connection.
+         */
+        get: operations["getSamlMetadata"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizations/{id}/sso": {
         parameters: {
             query?: never;
@@ -2227,6 +2247,44 @@ export interface paths {
         put?: never;
         post?: never;
         delete: operations["removeSsoDomain"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{id}/sso/scim-tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The team's SCIM tokens, and its SCIM base URL */
+        get: operations["listScimTokens"];
+        put?: never;
+        /**
+         * Make a SCIM token
+         * @description Makes a token for the team's identity provider to add and remove its people at /scim/v2, answered this once. It reaches only this team's members at the domains it proved, and only their membership. Only an owner signed in makes one, on Business or an Enterprise contract.
+         */
+        post: operations["createScimToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{id}/sso/scim-tokens/{tokenId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoke a SCIM token */
+        delete: operations["revokeScimToken"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3401,7 +3459,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Returns the price list: each size's list price per hour and stopped prices, the plans with their included credits and limits, burst fees, top-up amounts and bonuses, and the free plan's terms. Amounts are in millionths of a US dollar. Needs no authentication. */
+        /** @description Returns the price list: each size's list price per hour and stopped prices, the plans with their included credits and limits, burst fees, top-up amounts, and the free plan's terms. Amounts are in millionths of a US dollar. Needs no authentication. */
         get: operations["listBillingPlans"];
         put?: never;
         post?: never;
@@ -4463,7 +4521,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** @description Tells us what the account's sandboxes will use residential addresses for, in place of what it said before. It is said once for the whole account, covers all its sandboxes and templates, and we may refuse residential egress on it. With a plan of Fleet or larger and a card saved, the account may then turn it on for its sandboxes. */
+        /** @description Tells us what the account's sandboxes will use residential addresses for, in place of what it said before. It is said once for the whole account, covers all its sandboxes and templates, and we may refuse residential egress on it. On the Business plan or an Enterprise contract, the account may then turn it on for its sandboxes. */
         put: operations["setEgressUseCase"];
         post?: never;
         delete?: never;
@@ -6893,7 +6951,7 @@ export interface components {
             until: string;
             /** @description Whole seconds of running time in the window. A sandbox still running is counted up to now. */
             seconds: number;
-            /** @description Those seconds at list price, in millionths of a US dollar (27000 is $0.027). Not a charge. */
+            /** @description Those seconds at list price, in millionths of a US dollar (54000 is $0.054). Not a charge. */
             listCostMicros: number;
             /** @description Stopped time, counted separately from the running time in seconds and listCostMicros. */
             stopped: {
@@ -6943,7 +7001,7 @@ export interface components {
                 running: boolean;
                 /** @description Whole seconds of running time in the window. A sandbox still running is counted up to now. */
                 seconds: number;
-                /** @description Those seconds at list price, in millionths of a US dollar (27000 is $0.027). Not a charge. */
+                /** @description Those seconds at list price, in millionths of a US dollar (54000 is $0.054). Not a charge. */
                 listCostMicros: number;
                 /** @description Seconds it was stopped in the window, with its disk kept. */
                 stoppedSeconds: number;
@@ -6960,7 +7018,7 @@ export interface components {
                 sandboxes: number;
                 /** @description Whole seconds of running time in the window. A sandbox still running is counted up to now. */
                 seconds: number;
-                /** @description Those seconds at list price, in millionths of a US dollar (27000 is $0.027). Not a charge. */
+                /** @description Those seconds at list price, in millionths of a US dollar (54000 is $0.054). Not a charge. */
                 listCostMicros: number;
             }[];
             /** @description The same running time, by the person who made each sandbox, the most first. Always the whole organization's, whatever apiKeyId says. GET /v1/organizations/{id}/members names them. */
@@ -6971,7 +7029,7 @@ export interface components {
                 sandboxes: number;
                 /** @description Whole seconds of running time in the window. A sandbox still running is counted up to now. */
                 seconds: number;
-                /** @description Those seconds at list price, in millionths of a US dollar (27000 is $0.027). Not a charge. */
+                /** @description Those seconds at list price, in millionths of a US dollar (54000 is $0.054). Not a charge. */
                 listCostMicros: number;
             }[];
             /** @description A line for every UTC day the window touches, days nothing ran included: its running time in seconds and listCostMicros, and beside it the day's stopped time, snapshots and mail. Added up, the days come to the totals. */
@@ -6983,7 +7041,7 @@ export interface components {
                 day: string;
                 /** @description Whole seconds of running time in the window. A sandbox still running is counted up to now. */
                 seconds: number;
-                /** @description Those seconds at list price, in millionths of a US dollar (27000 is $0.027). Not a charge. */
+                /** @description Those seconds at list price, in millionths of a US dollar (54000 is $0.054). Not a charge. */
                 listCostMicros: number;
                 /** @description Stopped time, counted separately from the running time in seconds and listCostMicros. */
                 stopped: {
@@ -7020,7 +7078,7 @@ export interface components {
                 sandboxes: number;
                 /** @description Whole seconds of running time in the window. A sandbox still running is counted up to now. */
                 seconds: number;
-                /** @description Those seconds at list price, in millionths of a US dollar (27000 is $0.027). Not a charge. */
+                /** @description Those seconds at list price, in millionths of a US dollar (54000 is $0.054). Not a charge. */
                 listCostMicros: number;
             }[];
             /** @enum {string} */
@@ -7035,7 +7093,7 @@ export interface components {
             until: string;
             /** @description Whole seconds of running time in the window. A sandbox still running is counted up to now. */
             seconds: number;
-            /** @description Those seconds at list price, in millionths of a US dollar (27000 is $0.027). Not a charge. */
+            /** @description Those seconds at list price, in millionths of a US dollar (54000 is $0.054). Not a charge. */
             listCostMicros: number;
             /** @description Stopped time, counted separately from the running time in seconds and listCostMicros. */
             stopped: {
@@ -7087,7 +7145,7 @@ export interface components {
                 sandboxes: number;
                 /** @description Whole seconds of running time in the window. A sandbox still running is counted up to now. */
                 seconds: number;
-                /** @description Those seconds at list price, in millionths of a US dollar (27000 is $0.027). Not a charge. */
+                /** @description Those seconds at list price, in millionths of a US dollar (54000 is $0.054). Not a charge. */
                 listCostMicros: number;
                 /** @description Seconds they were stopped in the window, with their disks kept. */
                 stoppedSeconds: number;
@@ -7113,7 +7171,7 @@ export interface components {
                 day: string;
                 /** @description Whole seconds of running time in the window. A sandbox still running is counted up to now. */
                 seconds: number;
-                /** @description Those seconds at list price, in millionths of a US dollar (27000 is $0.027). Not a charge. */
+                /** @description Those seconds at list price, in millionths of a US dollar (54000 is $0.054). Not a charge. */
                 listCostMicros: number;
                 /** @description Stopped time, counted separately from the running time in seconds and listCostMicros. */
                 stopped: {
@@ -7163,7 +7221,7 @@ export interface components {
             until: string;
             /** @description Whole seconds of running time in the window. A sandbox still running is counted up to now. */
             seconds: number;
-            /** @description Those seconds at list price, in millionths of a US dollar (27000 is $0.027). Not a charge. */
+            /** @description Those seconds at list price, in millionths of a US dollar (54000 is $0.054). Not a charge. */
             listCostMicros: number;
             /** @description Stopped time, counted separately from the running time in seconds and listCostMicros. */
             stopped: {
@@ -7274,7 +7332,7 @@ export interface components {
             sandboxes: number;
             /** @description Whole seconds of running time in the window. A sandbox still running is counted up to now. */
             seconds: number;
-            /** @description Those seconds at list price, in millionths of a US dollar (27000 is $0.027). Not a charge. */
+            /** @description Those seconds at list price, in millionths of a US dollar (54000 is $0.054). Not a charge. */
             listCostMicros: number;
             /** @enum {string} */
             currency: "usd";
@@ -8110,6 +8168,8 @@ export interface components {
             twoFactor?: boolean;
             /** @description Whether they joined because the team's single sign-on signed them in, rather than by an invite. Told as twoFactor is. */
             addedBySso?: boolean;
+            /** @description Whether the team's identity provider added them by SCIM provisioning. Told as twoFactor is. */
+            addedByScim?: boolean;
             /** @description When they last signed in through the team's single sign-on, or null. Told as twoFactor is. */
             ssoSignedInAt?: string | null;
             addedAt: string;
@@ -8140,11 +8200,12 @@ export interface components {
             connection: components["schemas"]["SsoConnection"];
             domains: components["schemas"]["SsoDomain"][];
             /**
-             * @description The redirect URI to give the app at the identity provider: the same for every connection, so it is known before one is set up.
+             * @description The redirect URI to give an OIDC app at the identity provider: the same for every connection, so it is known before one is set up.
              * @example https://agental.io/api/auth/sso/callback
              */
             callbackUrl: string;
-            /** @description What the team's plan includes of single sign-on now. */
+            saml: components["schemas"]["SsoSamlServiceProvider"];
+            /** @description What the team's plan includes of single sign-on now: OIDC on Pro and Business, SAML, SCIM and requiring SSO on Business. */
             plan: {
                 oidc: boolean;
                 saml: boolean;
@@ -8153,7 +8214,9 @@ export interface components {
             };
         };
         /** @description The team's connection to its identity provider, or null. Never its client secret. */
-        SsoConnection: {
+        SsoConnection: components["schemas"]["SsoOidcConnection"] | components["schemas"]["SsoSamlConnection"] | null;
+        /** @description A connection by OIDC. Never its client secret. */
+        SsoOidcConnection: {
             /**
              * @description The connection's id, sso_….
              * @example sso_0123456789abcdef
@@ -8168,7 +8231,41 @@ export interface components {
             discoveryUrl: string;
             createdAt: string;
             updatedAt: string;
-        } | null;
+        };
+        /** @description A connection by SAML, on Business. */
+        SsoSamlConnection: {
+            /**
+             * @description The connection's id, sso_…: in agental's SAML URLs for it.
+             * @example sso_0123456789abcdef
+             */
+            id: string;
+            /** @enum {string} */
+            protocol: "saml";
+            /**
+             * @description The provider's single sign-on URL, where the browser is sent with the sign-in request.
+             * @example https://example.okta.com/app/example_agental_1/exk1/sso/saml
+             */
+            entryPoint: string;
+            /**
+             * @description The provider's entity ID: the issuer of every response it signs.
+             * @example http://www.okta.com/exk1
+             */
+            idpEntityId: string;
+            /** @description The certificate the provider signs assertions with, as PEM. Public, as the provider publishes it. */
+            idpCertificate: string;
+            certificate: components["schemas"]["SsoSamlCertificate"];
+            createdAt: string;
+            updatedAt: string;
+        };
+        /** @description What the signing certificate is, and until when. */
+        SsoSamlCertificate: {
+            /** @example AB:CD:… */
+            fingerprintSha256: string;
+            subject: string;
+            validFrom: string;
+            /** @description After this, assertions signed by it are still taken until it is replaced: give the provider's new one before then. */
+            validTo: string;
+        };
         SsoDomain: {
             /** @example example.com */
             domain: string;
@@ -8185,6 +8282,93 @@ export interface components {
                 value: string;
             };
             provedAt: string | null;
+        };
+        /** @description What to give a SAML app at the identity provider: the team's connection's, or those its first connection will have, so they are known before it is set up. */
+        SsoSamlServiceProvider: {
+            /**
+             * @description agental's entity ID for the connection (the Audience its assertions must name): its metadata URL.
+             * @example https://agental.io/v1/sso/sso_0123456789abcdef/saml-metadata
+             */
+            entityId: string;
+            /**
+             * @description Where the provider posts its answer: the assertion consumer service.
+             * @example https://agental.io/api/auth/sso/saml2/sp/acs/sso_0123456789abcdef
+             */
+            acsUrl: string;
+            /**
+             * @description agental's SAML metadata for the connection, answered once it is saved by SAML.
+             * @example https://agental.io/v1/sso/sso_0123456789abcdef/saml-metadata
+             */
+            metadataUrl: string;
+        };
+        SsoOidcConnectionInput: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            protocol: "oidc";
+            /**
+             * @description The identity provider's issuer, an https URL.
+             * @example https://example.okta.com
+             */
+            issuer: string;
+            clientId: string;
+            /** @description Needed to set up a first connection. Left out, the one saved is kept. Never answered. */
+            clientSecret?: string;
+        };
+        SsoSamlConnectionInput: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            protocol: "saml";
+            /**
+             * @description The provider's single sign-on URL for SAML (HTTP-Redirect), an https URL.
+             * @example https://example.okta.com/app/example_agental_1/exk1/sso/saml
+             */
+            entryPoint: string;
+            /**
+             * @description The provider's entity ID, or issuer, as its SAML app shows it.
+             * @example http://www.okta.com/exk1
+             */
+            idpEntityId: string;
+            /** @description The X.509 certificate the provider signs assertions with: PEM, or its base64 alone. RSA of 2,048 bits or more, or an elliptic curve, not run out. */
+            idpCertificate: string;
+        };
+        ScimTokens: {
+            /**
+             * @description The SCIM base URL to give the identity provider.
+             * @example https://agental.io/scim/v2
+             */
+            baseUrl: string;
+            /** @description The team's tokens that are not revoked, oldest first. */
+            tokens: components["schemas"]["ScimToken"][];
+        };
+        /** @description A SCIM token. Never the token itself, which is answered once, as it is made. */
+        ScimToken: {
+            /** @example scimtok_0123456789abcdef */
+            id: string;
+            /** @example okta-scim */
+            name: string;
+            /**
+             * @description The token's first characters, to tell which it is: never enough to use.
+             * @example scim_9Kf2
+             */
+            prefix: string;
+            createdAt: string;
+            /** @description The account that made it; null once that account is gone. */
+            createdBy: string | null;
+            createdByName: string | null;
+            /** @description When the identity provider last used it, to the minute; null before its first use. */
+            lastUsedAt: string | null;
+        };
+        /** @description A SCIM token. Never the token itself, which is answered once, as it is made. */
+        ScimTokenMade: components["schemas"]["ScimToken"] & {
+            /**
+             * @description The token, to give the identity provider with the base URL. Answered this once: agental keeps only its hash.
+             * @example scim_9Kf2Lq7xR4mT8vWb3Hn6Yp1Zs5Dc0GjE…
+             */
+            token: string;
         };
         RunsOnRepositories: {
             /** @description Whether GitHub Actions jobs run on sandboxes here. False: nothing is listed, and settings cannot be set. */
@@ -9440,12 +9624,12 @@ export interface components {
             }[];
             /** @description The plans: what each costs a month, what it includes, which sizes it makes, how many units it runs at once, and how many it starts for nothing in any 15 minutes. The first, free, costs and includes nothing: it pays from top-ups and its one credit, see free. */
             tiers: {
-                /** @example plan100 */
+                /** @example pro */
                 id: string;
                 dollarsPerMonth: number;
                 /**
-                 * @description Credits the month's price pays for, in millionths of a US dollar: what the plan costs, to the dollar. They do not carry over.
-                 * @example 100000000
+                 * @description Credits the month's price pays for, in millionths of a US dollar: all of Pro's price, and none of Business's, which is a fee. They do not carry over.
+                 * @example 25000000
                  */
                 includedMicros: number;
                 /**
@@ -9490,6 +9674,29 @@ export interface components {
                  *     ]
                  */
                 sizes: ("tiny" | "small" | "medium" | "large" | "xlarge")[];
+                /**
+                 * @description How many people an organization on the plan may have, its owners, members and open invites together: 1 is its owner alone. Null for any number.
+                 * @example 10
+                 */
+                people: number | null;
+                /** @description Whether the plan may be bought now. Every plan is. */
+                forSale: boolean;
+                /**
+                 * @description How the plan's usage is paid. prepaid: from the month's credits and the top-ups, and running sandboxes stop when they run out. postpaid: from the credits the account holds first, and the rest is invoiced after the month, with the usage fee; nothing stops for want of credit. Business is postpaid.
+                 * @example postpaid
+                 * @enum {string}
+                 */
+                billing: "prepaid" | "postpaid";
+                /**
+                 * @description A postpaid plan's usage fee: this share of the month's usage, in percent, where it comes to more than minimumFeeMicros, invoiced after the month with the usage. 10 on Business: $8,000 of usage adds $300. 0 on a prepaid plan.
+                 * @example 10
+                 */
+                usageFeePercent: number;
+                /**
+                 * @description The least a postpaid plan's fee comes to in a month: its price, charged in advance, which the usage fee is counted past. 500000000 on Business. 0 on a prepaid plan, whose price is credits.
+                 * @example 500000000
+                 */
+                minimumFeeMicros: number;
             }[];
             /** @description What a start costs when an account starts more than its plan's free starts in windowMinutes. Fees come out of the plan's credits and then the top-ups. */
             burstFee: {
@@ -9504,8 +9711,8 @@ export interface components {
                  */
                 freeStartsPerRunning: number;
                 /**
-                 * @description What each unit of a start past the free starts costs, in millionths of a US dollar: one hour of a tiny's list price. A small wholly past them costs $0.027, a large $0.108: one hour of its own price.
-                 * @example 13500
+                 * @description What each unit of a start past the free starts costs, in millionths of a US dollar: one hour of a tiny's list price. A small wholly past them costs $0.054, a large $0.216: one hour of its own price.
+                 * @example 27000
                  */
                 feeMicrosPerUnit: number;
                 /**
@@ -9521,18 +9728,20 @@ export interface components {
                 /** @example 500 */
                 dollars: number;
                 /**
-                 * @description Credits it adds, in millionths of a US dollar: what it costs and the bonus.
-                 * @example 537000000
+                 * @description Credits it adds, in millionths of a US dollar: exactly what it costs.
+                 * @example 500000000
                  */
                 micros: number;
                 /**
-                 * @description The part of micros that is the bonus.
-                 * @example 37000000
+                 * @deprecated
+                 * @description Deprecated: top-ups no longer add a bonus. Always 0, sent for clients that read it.
+                 * @example 0
                  */
                 bonusMicros: number;
                 /**
-                 * @description The bonus as a share of what it costs, to one place.
-                 * @example 7.4
+                 * @deprecated
+                 * @description Deprecated: top-ups no longer add a bonus. Always 0, sent for clients that read it.
+                 * @example 0
                  */
                 bonusPercent: number;
             }[];
@@ -9543,23 +9752,26 @@ export interface components {
                 /** @example 100000 */
                 maxDollars: number;
             };
-            /** @description The bonus on a top-up: none below fromDollars, fromPercent at fromDollars, rising evenly on a log scale to toPercent at toDollars, and toPercent from there on. The percent is rounded to one place, and what it adds to the cent. */
+            /**
+             * @deprecated
+             * @description Deprecated: top-ups no longer add a bonus, a top-up adds exactly what it costs. fromPercent and toPercent are always 0, and the object is sent for clients that read it.
+             */
             topUpBonus: {
                 /** @example 200 */
                 fromDollars: number;
-                /** @example 2 */
+                /** @example 0 */
                 fromPercent: number;
                 /** @example 10000 */
                 toDollars: number;
-                /** @example 25 */
+                /** @example 0 */
                 toPercent: number;
             };
-            /** @description Retired: bigger top-ups get a bonus instead, see topUpBonus. Always one step of 0%, sent for clients that read it. */
+            /** @description Retired: top-ups get no discount. Always one step of 0%, sent for clients that read it. */
             volumeDiscount: {
                 fromMicros: number;
                 percent: number;
             }[];
-            /** @description What a stopped sandbox and snapshots past the free ones cost, by the second, from the plan's credits and then the top-ups. */
+            /** @description What a stopped sandbox, snapshots past the free ones and buckets cost, by the second, from the plan's credits and then the top-ups. */
             storage: {
                 /**
                  * @description Retired, always 0: a stopped sandbox is no longer priced as a share of its running price, but free for stoppedFreeDays, then at stoppedMicrosPerGbMonth for what it stores. Sent for clients that read it.
@@ -9596,13 +9808,18 @@ export interface components {
                  * @example 2329
                  */
                 snapshotMicrosPerHour: number;
+                /**
+                 * @description What a bucket costs for each GB (10^9 bytes) it stores, a month, by the second: $0.02.
+                 * @example 20000
+                 */
+                bucketMicrosPerGbMonth: number;
             };
             /** @description The free plan: nothing a month, each month's use free up to allowanceMicros, and what it uses past that paid from top-ups. It needs a card saved, charged nothing: POST /v1/billing/checkout with {"card": true}. */
             free: {
                 /** @enum {string} */
                 planId: "free";
                 /**
-                 * @description What each month's use on the free plan is free up to, at list price, in millionths of a US dollar: running time, mail and the rest, together. 5,000,000 is 185 hours of a small sandbox, 370 of a tiny one, or 11,100 minutes of CI on small. Its month runs from the account's own day, as Stripe counts a plan's: the day it was made, or came back to the free plan. It does not carry over. It needs a card saved, once a card.
+                 * @description What each month's use on the free plan is free up to, at list price, in millionths of a US dollar: running time, mail and the rest, together. 5,000,000 is 92 hours of a small sandbox, 185 of a tiny one, or 5,550 minutes of CI on small. Its month runs from the account's own day, as Stripe counts a plan's: the day it was made, or came back to the free plan. It does not carry over. It needs a card saved, once a card.
                  * @example 5000000
                  */
                 allowanceMicros: number;
@@ -9669,6 +9886,29 @@ export interface components {
                     perHourMb: number;
                 };
                 sizes: ("tiny" | "small" | "medium" | "large" | "xlarge")[];
+                /**
+                 * @description How many people an organization on the plan may have, its owners, members and open invites together: 1 is its owner alone. Null for any number.
+                 * @example 10
+                 */
+                people: number | null;
+                /** @description Whether the plan may be bought now. Every plan is. */
+                forSale: boolean;
+                /**
+                 * @description How the plan's usage is paid. prepaid: from the month's credits and the top-ups, and running sandboxes stop when they run out. postpaid: from the credits the account holds first, and the rest is invoiced after the month, with the usage fee; nothing stops for want of credit. Business is postpaid.
+                 * @example postpaid
+                 * @enum {string}
+                 */
+                billing: "prepaid" | "postpaid";
+                /**
+                 * @description A postpaid plan's usage fee: this share of the month's usage, in percent, where it comes to more than minimumFeeMicros, invoiced after the month with the usage. 10 on Business: $8,000 of usage adds $300. 0 on a prepaid plan.
+                 * @example 10
+                 */
+                usageFeePercent: number;
+                /**
+                 * @description The least a postpaid plan's fee comes to in a month: its price, charged in advance, which the usage fee is counted past. 500000000 on Business. 0 on a prepaid plan, whose price is credits.
+                 * @example 500000000
+                 */
+                minimumFeeMicros: number;
             } | null;
             /** @description The month the plan is in. On the free plan, from where its use was last settled against its allowance and its credits to the next month's start, in UTC. */
             period: {
@@ -9694,7 +9934,7 @@ export interface components {
                  */
                 allowanceUsedMicros: number;
             } | null;
-            /** @description Set while agental sponsors the account: it runs on Fleet free of charge, nothing is owed, and plan is Fleet with includedMicros 0. Its use is metered and shown at list price. Adding a card ends the sponsorship from that moment, and what it used before is never charged; until then plans and top-ups are refused with sponsored. */
+            /** @description Set while agental sponsors the account: it runs on Pro free of charge, nothing is owed, and plan is Pro with includedMicros 0. Its use is metered and shown at list price. Adding a card ends the sponsorship from that moment, and what it used before is never charged; until then plans and top-ups are refused with sponsored. */
             sponsored: {
                 /** @description When the sponsorship began. */
                 since: string;
@@ -9705,7 +9945,7 @@ export interface components {
             includedMicros: number;
             /** @description What has been used this month at list price: running time, mail, stopped sandboxes and snapshots past the free ones. */
             usedMicros: number;
-            /** @description Retired: bigger top-ups get a bonus instead. Always 0, 0 and null, sent for clients that read it. */
+            /** @description Retired: there is no volume discount. Always 0, 0 and null, sent for clients that read it. */
             discount: {
                 micros: number;
                 percent: number;
@@ -9743,7 +9983,7 @@ export interface components {
             };
             /** @description The part of usedMicros that is snapshots past the free ones. */
             snapshotMicros: number;
-            /** @description The part of usedMicros that is buckets: $0.05 a GB a month of what each stores, from its make until its delete is asked. */
+            /** @description The part of usedMicros that is buckets: $0.02 a GB a month of what each stores, from its make until its delete is asked. */
             bucketMicros: number;
             /** @description The part of usedMicros that is burst fees: what starts past the plan's free starts cost. GET /v1/burst says where the account stands. */
             burstMicros: number;
@@ -9751,6 +9991,20 @@ export interface components {
             carriedMicros: number;
             /** @description What is left of the credits bought on top of the plan. It is used after the month's credits, or the free plan's allowance, and it does not expire. */
             topUpMicros: number;
+            /** @description Set in a month billed after it, Business's: what its invoice comes to so far. Running sandboxes never stop for want of credit in it, unless its last invoice was not paid (status past_due). Null in a prepaid month. */
+            postpaid: {
+                /** @description What the credits pay of this month's usage so far: the month's own, then the top-ups. */
+                creditsMicros: number;
+                /** @description This month's usage so far past the credits, to be invoiced once the month ends. */
+                invoicedMicros: number;
+                /**
+                 * @description The usage fee so far: the plan's usageFeePercent of the month's usage since it came to the plan, past its minimumFeeMicros. Invoiced with the usage.
+                 * @example 300000000
+                 */
+                usageFeeMicros: number;
+                /** @description What the month's invoice comes to so far, before tax: invoicedMicros and usageFeeMicros. The next month's price is charged on the same invoice. */
+                totalMicros: number;
+            } | null;
             /**
              * @deprecated
              * @description The same as runningUnits: units the plan runs at once. Sent for clients that read it, and it will be removed.
@@ -10716,7 +10970,7 @@ export interface components {
             limitsFrom: "plan" | "hand" | "contract" | "none";
             /**
              * @description The plan whose limits it has.
-             * @example plan100
+             * @example pro
              */
             limitsPlan: string;
             /** @description Units it runs at once at most: a tiny sandbox is 1 unit, a small 2, a medium 4, a large 8, an xlarge 16. */
@@ -10908,7 +11162,7 @@ export interface components {
             offered: boolean;
             /** @description Whether a sandbox of this account may go out residential now: offered, nothing missing, and not refused. */
             enabled: boolean;
-            /** @description What the account still needs: plan, to be on Fleet ($100 a month) or a larger plan; card, a card saved; use_case, what its sandboxes will use residential addresses for, with PUT /v1/egress/use-case. */
+            /** @description What the account still needs: plan, to be on the Business plan or an Enterprise contract; card, a card saved; use_case, what its sandboxes will use residential addresses for, with PUT /v1/egress/use-case. */
             missing: ("plan" | "card" | "use_case")[];
             /** @description Set when we refused the account residential egress: its sandboxes' residential traffic is refused until we lift it. */
             refused: {
@@ -12414,7 +12668,7 @@ export interface components {
                  * @description A person, an API key, a sandbox's own token, an agent outside agental in a guild, or agental itself (an operator, or something agental did on its own).
                  * @enum {string}
                  */
-                kind: "user" | "key" | "sandbox" | "guild_member" | "agental";
+                kind: "user" | "key" | "sandbox" | "guild_member" | "scim_token" | "agental";
                 /** @description The person's, key's, sandbox's or guild identity's id. Null for agental. */
                 id: string | null;
                 /**
@@ -19113,7 +19367,7 @@ export interface operations {
                             personal: boolean;
                             /** @enum {string|null} */
                             role: "owner" | "admin" | "member" | null;
-                            /** @description Whether its plan lets it have members besides its owners: $500 or $2000, or limits of that level given by hand. Below that, only its owners may use it. A person's own organization takes members on those plans too, with its person its only owner. */
+                            /** @description Whether its plan lets it have members besides its owners: Pro, up to 10 people with owners and open invites counted, or Business or an Enterprise contract, any number; or limits of one of those given by hand. On Free, only its owners may use it. A person's own organization takes members on those plans too, with its person its only owner. */
                             membersAllowed: boolean;
                             /** @description Whether it requires two-factor sign-in of everyone in it: see GET /v1/organizations/{id}/sign-in-rules. */
                             requireTwoFactor: boolean;
@@ -19121,9 +19375,11 @@ export interface operations {
                             twoFactorStartsAt: string | null;
                             /**
                              * @description The plan it is on, free included, where the caller may read its bill: their own, or a team they own or are an admin of. Null for a member, or where plans are not kept.
-                             * @example plan500
+                             * @example business
                              */
                             plan: string | null;
+                            /** @description Whether the caller may read its audit log: an owner or admin, on Business or an Enterprise contract. */
+                            auditLog: boolean;
                         }[];
                         closed: components["schemas"]["ClosedAccount"];
                     };
@@ -19230,7 +19486,7 @@ export interface operations {
                              * @enum {string|null}
                              */
                             role: "owner" | "admin" | "member" | null;
-                            /** @description Whether its plan lets it have members besides its owners: $500 or $2000, or limits of that level given by hand. Below that, only its owners may use it. A person's own organization takes members on those plans too, with its person its only owner. */
+                            /** @description Whether its plan lets it have members besides its owners: Pro, up to 10 people with owners and open invites counted, or Business or an Enterprise contract, any number; or limits of one of those given by hand. On Free, only its owners may use it. A person's own organization takes members on those plans too, with its person its only owner. */
                             membersAllowed: boolean;
                             /** @description Whether it requires two-factor sign-in of everyone in it: see GET /v1/organizations/{id}/sign-in-rules. */
                             requireTwoFactor: boolean;
@@ -19299,7 +19555,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description The team, made, with the caller as its owner. It has members besides its owners on the $500 or $2000 plan. */
+            /** @description The team, made, with the caller as its owner. It has members besides its owners on the Pro plan, up to 10 people, or on Business, any number. */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -19317,7 +19573,7 @@ export interface operations {
                              * @enum {string|null}
                              */
                             role: "owner" | "admin" | "member" | null;
-                            /** @description Whether its plan lets it have members besides its owners: $500 or $2000, or limits of that level given by hand. Below that, only its owners may use it. A person's own organization takes members on those plans too, with its person its only owner. */
+                            /** @description Whether its plan lets it have members besides its owners: Pro, up to 10 people with owners and open invites counted, or Business or an Enterprise contract, any number; or limits of one of those given by hand. On Free, only its owners may use it. A person's own organization takes members on those plans too, with its person its only owner. */
                             membersAllowed: boolean;
                             /** @description Whether it requires two-factor sign-in of everyone in it: see GET /v1/organizations/{id}/sign-in-rules. */
                             requireTwoFactor: boolean;
@@ -20025,7 +20281,7 @@ export interface operations {
                      */
                     url: string;
                     /**
-                     * @description The events to send, at most 20 entries: sandbox.created, sandbox.started, sandbox.stopped, sandbox.paused (a stop that kept its memory, never also sent as sandbox.stopped; a pause whose memory could not be kept is sandbox.stopped with memoryKept false), sandbox.resumed (a start that carried on from a pause, never also sent as sandbox.started; a resume whose memory could not be put back is sandbox.started with resumed false), sandbox.archived, sandbox.error, sandbox.moved, sandbox.deleted, sandbox.auto_stop_set, sandbox.labels_changed, sandbox.low_cpu, sandbox.upgraded (a spot sandbox made standard), sandbox.reclaim_chance (a spot sandbox's chance of being stopped crossed its warnAt), sandbox.lost (its only copy was on a server that failed for good), sandbox.restart_planned (agental will stop it no sooner than stopAt, at least a minute on, and start it again: to move it, or for a security fix), prompt.created, email.received, email.delivered, email.bounced, member.invited, member.joined, member.removed, member.role_changed, key.revoked, organization.sign_in_rules_changed, organization.sso_changed (a single sign-on connection set up, changed or removed, never its secret), organization.sso_domain_verified, template.created, template.updated, template.secrets_changed (named, never with a value), template.labels_changed, template.deleted, and Headroom's limits.burst_started, limits.burst_ended, limits.refused, limits.running_count_reached, limits.budget_threshold and limits.budget_reached, which concern the organization rather than a sandbox, and a job's job.created, job.updated, job.deleted, job.run_started, job.run_finished, job.run_failed, job.recovered and job.paused, and the account's tailnet's tailscale.node_down (a sandbox's node found down, tried again within the hour) and tailscale.disconnected (the account disconnected its Tailscale client), and a guild's guild.message, guild.request_open (sent with its guild.message), guild.barrier_ready, guild.member_joined, guild.member_left, guild.paused, guild.resumed and guild.role_cap_reached (a role's holders reached its monthly cap: requests to it wait), and an approval's approval.requested and approval.decided, and a connection's connection.connected, connection.signed_out (with why), connection.removed, connection.sign_in_failed (with why: not approved, not finished, or lost), connection.renewal_failed (with why, failures in a row and nextTryAt; at the first of a run of failures, and again when its reason changes) and connection.request_refused (a sandbox asked for a connection's token or sign-in address and was refused, with the sandbox, the host and how many; once a day per sandbox at most) and connection.service_refused (the service answered a sandbox's requests with the connection's token 401 or 403, 5 times or more within 5 minutes, with the hosts and how many of each; then once an hour per sandbox and connection at most), each naming the connection, its user for one of your users', and its app, never a token. A group name with .*, as limits.*, job.* or sandbox.*, means every event in the group, including ones added later; * alone means every event, the default. A * anywhere else, or a name that is not one of these, is rejected. An event has the same id in every webhook it is sent to, and sandbox.* and limits.* events are also sent as log records to the collector set with PUT /v1/telemetry.
+                     * @description The events to send, at most 20 entries: sandbox.created, sandbox.started, sandbox.stopped, sandbox.paused (a stop that kept its memory, never also sent as sandbox.stopped; a pause whose memory could not be kept is sandbox.stopped with memoryKept false), sandbox.resumed (a start that carried on from a pause, never also sent as sandbox.started; a resume whose memory could not be put back is sandbox.started with resumed false), sandbox.archived, sandbox.error, sandbox.moved, sandbox.deleted, sandbox.auto_stop_set, sandbox.labels_changed, sandbox.low_cpu, sandbox.upgraded (a spot sandbox made standard), sandbox.reclaim_chance (a spot sandbox's chance of being stopped crossed its warnAt), sandbox.lost (its only copy was on a server that failed for good), sandbox.restart_planned (agental will stop it no sooner than stopAt, at least a minute on, and start it again: to move it, or for a security fix), prompt.created, email.received, email.delivered, email.bounced, member.invited, member.joined, member.removed, member.role_changed, key.revoked, organization.sign_in_rules_changed, organization.sso_changed (a single sign-on connection set up, changed or removed, never its secret), organization.sso_domain_verified, template.created, template.updated, template.secrets_changed (named, never with a value), template.labels_changed, template.deleted, and Headroom's limits.burst_started, limits.burst_ended, limits.refused, limits.running_count_reached, limits.budget_threshold and limits.budget_reached, which concern the organization rather than a sandbox, and a job's job.created, job.updated, job.deleted, job.run_started, job.run_finished, job.run_failed, job.recovered and job.paused, and the account's tailnet's tailscale.node_down (a sandbox's node found down, tried again within the hour) and tailscale.disconnected (the account disconnected its Tailscale client), and a guild's guild.message, guild.request_open (sent with its guild.message), guild.barrier_ready, guild.member_joined, guild.member_left, guild.paused, guild.resumed and guild.role_cap_reached (a role's holders reached its monthly cap: requests to it wait), and an approval's approval.requested and approval.decided, and a connection's connection.connected, connection.signed_out (with why), connection.removed, connection.sign_in_failed (with why: not approved, not finished, or lost), connection.renewal_failed (with why, failures in a row and nextTryAt; at the first of a run of failures, and again when its reason changes) and connection.request_refused (a sandbox asked for a connection's token or sign-in address and was refused, with the sandbox, the host and how many; once a day per sandbox at most) and connection.service_refused (the service answered a sandbox's requests with the connection's token 401 or 403, 5 times or more within 5 minutes, with the hosts and how many of each; then once an hour per sandbox and connection at most), each naming the connection, its user for one of your users', and its app, never a token, and audit.entry, each entry of the organization's audit log as it is written (Business and Enterprise; sent only to a webhook that names it or audit.*, never to *, and such a webhook is made, changed, rotated or deleted only by an owner or admin, or a key with audit.read). A group name with .*, as limits.*, job.* or sandbox.*, means every event in the group, including ones added later; * alone means every event but audit.entry, the default. A * anywhere else, or a name that is not one of these, is rejected. An event has the same id in every webhook it is sent to, and sandbox.* and limits.* events are also sent as log records to the collector set with PUT /v1/telemetry.
                      * @example [
                      *       "sandbox.created",
                      *       "sandbox.error",
@@ -20260,7 +20516,7 @@ export interface operations {
                      */
                     url?: string;
                     /**
-                     * @description The events to send, at most 20 entries: sandbox.created, sandbox.started, sandbox.stopped, sandbox.paused (a stop that kept its memory, never also sent as sandbox.stopped; a pause whose memory could not be kept is sandbox.stopped with memoryKept false), sandbox.resumed (a start that carried on from a pause, never also sent as sandbox.started; a resume whose memory could not be put back is sandbox.started with resumed false), sandbox.archived, sandbox.error, sandbox.moved, sandbox.deleted, sandbox.auto_stop_set, sandbox.labels_changed, sandbox.low_cpu, sandbox.upgraded (a spot sandbox made standard), sandbox.reclaim_chance (a spot sandbox's chance of being stopped crossed its warnAt), sandbox.lost (its only copy was on a server that failed for good), sandbox.restart_planned (agental will stop it no sooner than stopAt, at least a minute on, and start it again: to move it, or for a security fix), prompt.created, email.received, email.delivered, email.bounced, member.invited, member.joined, member.removed, member.role_changed, key.revoked, organization.sign_in_rules_changed, organization.sso_changed (a single sign-on connection set up, changed or removed, never its secret), organization.sso_domain_verified, template.created, template.updated, template.secrets_changed (named, never with a value), template.labels_changed, template.deleted, and Headroom's limits.burst_started, limits.burst_ended, limits.refused, limits.running_count_reached, limits.budget_threshold and limits.budget_reached, which concern the organization rather than a sandbox, and a job's job.created, job.updated, job.deleted, job.run_started, job.run_finished, job.run_failed, job.recovered and job.paused, and the account's tailnet's tailscale.node_down (a sandbox's node found down, tried again within the hour) and tailscale.disconnected (the account disconnected its Tailscale client), and a guild's guild.message, guild.request_open (sent with its guild.message), guild.barrier_ready, guild.member_joined, guild.member_left, guild.paused, guild.resumed and guild.role_cap_reached (a role's holders reached its monthly cap: requests to it wait), and an approval's approval.requested and approval.decided, and a connection's connection.connected, connection.signed_out (with why), connection.removed, connection.sign_in_failed (with why: not approved, not finished, or lost), connection.renewal_failed (with why, failures in a row and nextTryAt; at the first of a run of failures, and again when its reason changes) and connection.request_refused (a sandbox asked for a connection's token or sign-in address and was refused, with the sandbox, the host and how many; once a day per sandbox at most) and connection.service_refused (the service answered a sandbox's requests with the connection's token 401 or 403, 5 times or more within 5 minutes, with the hosts and how many of each; then once an hour per sandbox and connection at most), each naming the connection, its user for one of your users', and its app, never a token. A group name with .*, as limits.*, job.* or sandbox.*, means every event in the group, including ones added later; * alone means every event, the default. A * anywhere else, or a name that is not one of these, is rejected. An event has the same id in every webhook it is sent to, and sandbox.* and limits.* events are also sent as log records to the collector set with PUT /v1/telemetry.
+                     * @description The events to send, at most 20 entries: sandbox.created, sandbox.started, sandbox.stopped, sandbox.paused (a stop that kept its memory, never also sent as sandbox.stopped; a pause whose memory could not be kept is sandbox.stopped with memoryKept false), sandbox.resumed (a start that carried on from a pause, never also sent as sandbox.started; a resume whose memory could not be put back is sandbox.started with resumed false), sandbox.archived, sandbox.error, sandbox.moved, sandbox.deleted, sandbox.auto_stop_set, sandbox.labels_changed, sandbox.low_cpu, sandbox.upgraded (a spot sandbox made standard), sandbox.reclaim_chance (a spot sandbox's chance of being stopped crossed its warnAt), sandbox.lost (its only copy was on a server that failed for good), sandbox.restart_planned (agental will stop it no sooner than stopAt, at least a minute on, and start it again: to move it, or for a security fix), prompt.created, email.received, email.delivered, email.bounced, member.invited, member.joined, member.removed, member.role_changed, key.revoked, organization.sign_in_rules_changed, organization.sso_changed (a single sign-on connection set up, changed or removed, never its secret), organization.sso_domain_verified, template.created, template.updated, template.secrets_changed (named, never with a value), template.labels_changed, template.deleted, and Headroom's limits.burst_started, limits.burst_ended, limits.refused, limits.running_count_reached, limits.budget_threshold and limits.budget_reached, which concern the organization rather than a sandbox, and a job's job.created, job.updated, job.deleted, job.run_started, job.run_finished, job.run_failed, job.recovered and job.paused, and the account's tailnet's tailscale.node_down (a sandbox's node found down, tried again within the hour) and tailscale.disconnected (the account disconnected its Tailscale client), and a guild's guild.message, guild.request_open (sent with its guild.message), guild.barrier_ready, guild.member_joined, guild.member_left, guild.paused, guild.resumed and guild.role_cap_reached (a role's holders reached its monthly cap: requests to it wait), and an approval's approval.requested and approval.decided, and a connection's connection.connected, connection.signed_out (with why), connection.removed, connection.sign_in_failed (with why: not approved, not finished, or lost), connection.renewal_failed (with why, failures in a row and nextTryAt; at the first of a run of failures, and again when its reason changes) and connection.request_refused (a sandbox asked for a connection's token or sign-in address and was refused, with the sandbox, the host and how many; once a day per sandbox at most) and connection.service_refused (the service answered a sandbox's requests with the connection's token 401 or 403, 5 times or more within 5 minutes, with the hosts and how many of each; then once an hour per sandbox and connection at most), each naming the connection, its user for one of your users', and its app, never a token, and audit.entry, each entry of the organization's audit log as it is written (Business and Enterprise; sent only to a webhook that names it or audit.*, never to *, and such a webhook is made, changed, rotated or deleted only by an owner or admin, or a key with audit.read). A group name with .*, as limits.*, job.* or sandbox.*, means every event in the group, including ones added later; * alone means every event but audit.entry, the default. A * anywhere else, or a name that is not one of these, is rejected. An event has the same id in every webhook it is sent to, and sandbox.* and limits.* events are also sent as log records to the collector set with PUT /v1/telemetry.
                      * @example [
                      *       "sandbox.created",
                      *       "sandbox.error",
@@ -22601,7 +22857,7 @@ export interface operations {
                     "application/json": components["schemas"]["Invite"];
                 };
             };
-            /** @description plan_required: an organization has members besides its owners on the $500 or $2000 plan, a person's own too. role_required, key_action_forbidden. */
+            /** @description plan_required: an organization has members besides its owners on the Pro or Business plan, a person's own too. member_limit: the Pro plan has up to 10 people, owners, members and open invites together. role_required, key_action_forbidden. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -22740,7 +22996,7 @@ export interface operations {
                     "application/json": components["schemas"]["Team"];
                 };
             };
-            /** @description invite_email_mismatch: the account's proved email is not the one invited. plan_required: the team's plan no longer allows members. session_required. */
+            /** @description invite_email_mismatch: the account's proved email is not the one invited. plan_required: the team's plan no longer allows members. member_limit: the team has as many people as its plan allows. session_required. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -22840,6 +23096,37 @@ export interface operations {
             };
         };
     };
+    getSamlMetadata: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The metadata, as XML. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/samlmetadata+xml": string;
+                };
+            };
+            /** @description not_found: no SAML connection has this id. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     getSso: {
         parameters: {
             query?: never;
@@ -22900,18 +23187,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    /** @enum {string} */
-                    protocol: "oidc";
-                    /**
-                     * @description The identity provider's issuer, an https URL.
-                     * @example https://example.okta.com
-                     */
-                    issuer: string;
-                    clientId: string;
-                    /** @description Needed to set up a first connection. Left out, the one saved is kept. Never answered. */
-                    clientSecret?: string;
-                };
+                "application/json": components["schemas"]["SsoOidcConnectionInput"] | components["schemas"]["SsoSamlConnectionInput"];
             };
         };
         responses: {
@@ -22924,7 +23200,7 @@ export interface operations {
                     "application/json": components["schemas"]["Sso"];
                 };
             };
-            /** @description invalid_issuer, or client_secret_required: a first connection needs its client secret. */
+            /** @description invalid_issuer, or client_secret_required: a first OIDC connection, or one replacing SAML, needs its client secret. For SAML: invalid_entry_point, invalid_idp_entity_id, or invalid_certificate (not one, run out, or a key too weak). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -22933,7 +23209,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description plan_required: single sign-on by OIDC comes with the $100 plan and up, and with an Enterprise contract. role_required, session_required, key_action_forbidden. */
+            /** @description plan_required: single sign-on by OIDC comes with Pro and Business, by SAML with Business, and both with an Enterprise contract. role_required, session_required, key_action_forbidden. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -23073,7 +23349,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description plan_required: single sign-on by OIDC comes with the $100 plan and up, and with an Enterprise contract. role_required, session_required, key_action_forbidden. */
+            /** @description plan_required: single sign-on by OIDC comes with Pro and Business, by SAML with Business, and both with an Enterprise contract. role_required, session_required, key_action_forbidden. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -23199,6 +23475,171 @@ export interface operations {
                 };
             };
             /** @description personal_organization: single sign-on is for a team. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listScimTokens: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The SCIM base URL and the team's tokens, never a token itself. Owners and admins read them, on any plan. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScimTokens"];
+                };
+            };
+            /** @description role_required: only an owner makes or revokes a token, and owners and admins read them. session_required: an API key cannot make or revoke one. key_action_forbidden. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description personal_organization: SCIM provisioning is for a team. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createScimToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description What to call it, so you can tell it from another.
+                     * @example okta-scim
+                     */
+                    name: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The token, shown this once. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScimTokenMade"];
+                };
+            };
+            /** @description invalid_name: up to 64 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description plan_required: SCIM provisioning comes with Business and with an Enterprise contract. role_required, session_required, key_action_forbidden. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description too_many_tokens (10 at most), or personal_organization. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    revokeScimToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                tokenId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Revoked: the identity provider holding it reaches nothing from now on. Nobody it added is removed. Only an owner signed in. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description role_required: only an owner makes or revokes a token, and owners and admins read them. session_required: an API key cannot make or revoke one. key_action_forbidden. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description personal_organization: SCIM provisioning is for a team. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -28207,7 +28648,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Sponsored: the caller's own account runs on Fleet free of charge until they add a card. Redeeming an invite again answers the same. */
+            /** @description Sponsored: the caller's own account runs on Pro free of charge until they add a card. Redeeming an invite again answers the same. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -28915,7 +29356,7 @@ export interface operations {
             content: {
                 "application/json": {
                     /** @enum {string} */
-                    plan: "plan100" | "plan500" | "plan2000";
+                    plan: "pro" | "business";
                 } | {
                     /**
                      * @description Save a card for the free plan, charging nothing. Once Stripe says it was saved, the account has the free plan's monthly allowance, once an account and once a card, and may run sandboxes.
@@ -28923,7 +29364,7 @@ export interface operations {
                      */
                     card: true;
                 } | {
-                    /** @description How many US dollars to pay for credits: a whole number from 15 to 100000. From 200 on it adds a bonus, see topUpBonus in GET /v1/billing/plans. true is $20, as clients older than the choice send it. */
+                    /** @description How many US dollars to pay for credits: a whole number from 15 to 100000. It adds exactly that much credit. true is $20, as clients older than the choice send it. */
                     topUp: number | true;
                 };
             };
@@ -29004,7 +29445,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    /** @description The top-up charged to the card when the credits run out, in whole US dollars from 15 to 100000, with the bonus a top-up of that size gets. null turns auto-reload off. */
+                    /** @description The top-up charged to the card when the credits run out, in whole US dollars from 15 to 100000, adding exactly that much credit. null turns auto-reload off. */
                     dollars: number | null;
                 };
             };
@@ -29730,7 +30171,7 @@ export interface operations {
             content: {
                 "application/json": {
                     /** @enum {string} */
-                    plan: "plan100" | "plan500" | "plan2000";
+                    plan: "pro" | "business";
                 } | {
                     /** @enum {boolean} */
                     card: true;
@@ -34014,7 +34455,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description context_too_large: the context is larger than the plan's largest: 1 GB on Free, 5 GB on Fleet, 10 GB on Platform, 20 GB on Scale and Enterprise. */
+            /** @description context_too_large: the context is larger than the plan's largest: 1 GB on Free, 5 GB on Pro, 20 GB on Business and Enterprise. */
             413: {
                 headers: {
                     [name: string]: unknown;
