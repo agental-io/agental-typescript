@@ -3606,6 +3606,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/billing/invoices/{number}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Returns the PDF of one of agental's invoices or credit notes, as it was made when it was issued: in Bulgarian and English, with the euros it declares. It carries the billing name, address and tax ID, so it is an owner's to read. */
+        get: operations["getBillingInvoicePdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/billing/card": {
         parameters: {
             query?: never;
@@ -10062,7 +10079,7 @@ export interface components {
         BillingInvoices: {
             invoices: {
                 id: string;
-                /** @description The number on the invoice. Null until it is finalized. */
+                /** @description The 10-digit number of agental's own invoice of it, issued once it is paid. Null until it is issued: for one not paid, and for a paid one in the minutes before, or paid before agental issued its own. */
                 number: string | null;
                 createdAt: string;
                 /**
@@ -10078,10 +10095,48 @@ export interface components {
                 totalMicros: number;
                 taxMicros: number;
                 amountPaidMicros: number;
-                /** @description The payment provider's page for it, where an open one is paid. It shows the billing name and address, so it is given to an owner only: null for an admin. */
+                /** @description The payment provider's page for one not invoiced yet, where an open one is paid. It shows the billing name and address, so it is given to an owner only: null for an admin, and once agental's invoice is issued. */
                 pageUrl: string | null;
-                /** @description Its PDF, an owner's only as pageUrl is. */
+                /** @description The path on this API of agental's invoice's PDF, read with your key (GET /v1/billing/invoices/{number}/pdf). An owner's only, as pageUrl is; null until it is issued. */
                 pdfUrl: string | null;
+                /** @description What agental's invoice declares in euros, as Bulgarian VAT is declared. Null until it is issued. */
+                euros: {
+                    baseMicros: number;
+                    taxMicros: number;
+                    totalMicros: number;
+                    /** @description The ECB's rate the euros were worked at, and the day it was published. Null for one paid in euros. */
+                    ecbRate: {
+                        /** @example 1.0423 */
+                        usdPerEur: string;
+                        /** @example 2026-12-10 */
+                        date: string;
+                    } | null;
+                } | null;
+                /** @description agental's credit notes that correct this invoice, oldest first: one for each refund, dispute lost or plan change's credit. Empty for most. */
+                creditNotes: {
+                    /** @description Its 10-digit number, of the same series as the invoices. */
+                    number: string;
+                    createdAt: string;
+                    /**
+                     * @description refund: money went back to the card. dispute_lost: a card dispute returned it. plan_change: unused time of a plan, credited when it changed.
+                     * @enum {string}
+                     */
+                    reason: "refund" | "dispute_lost" | "plan_change";
+                    /** @description What it takes off the invoice, tax included: below zero. */
+                    totalMicros: number;
+                    taxMicros: number;
+                    euros: {
+                        baseMicros: number;
+                        taxMicros: number;
+                        totalMicros: number;
+                        ecbRate: {
+                            usdPerEur: string;
+                            date: string;
+                        } | null;
+                    };
+                    /** @description The path on this API of its PDF; an owner's only. */
+                    pdfUrl: string | null;
+                }[];
             }[];
             /** @description Pass as startingAfter for the page after this one. Null on the last page. */
             next: string | null;
@@ -29803,6 +29858,65 @@ export interface operations {
             };
             /** @description forbidden: in a team, only an owner or admin can read its billing. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description billing_not_configured: nothing is sold on this deployment. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getBillingInvoicePdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The invoice's or credit note's 10-digit number. */
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The PDF. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            /** @description invalid_request: the key belongs to no account or organization, so it has no billing. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description forbidden: in a team, only an owner can read its invoices' PDFs. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_found: no invoice or credit note of this account has that number, or its PDF is not made yet. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

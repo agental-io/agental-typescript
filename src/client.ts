@@ -1175,12 +1175,20 @@ export class Agental {
 
   /**
    * The account's invoices, newest first, read from the payment provider: a plan's months, top-ups
-   * and auto-reloads, drafts left out. 25 unless limit says otherwise, 100 at most; pass a page's
-   * next as startingAfter for the page after it. An admin is given no pageUrl or pdfUrl.
+   * and auto-reloads, drafts left out. A paid one carries agental's own invoice: its number, euros
+   * and the credit notes that correct it (its PDF by invoicePdf). 25 unless limit says otherwise,
+   * 100 at most; pass a page's next as startingAfter for the page after it. An admin is given no
+   * pageUrl or pdfUrl.
    */
   async invoices(options: { limit?: number; startingAfter?: string } = {}): Promise<BillingInvoices> {
     const query = { limit: options.limit === undefined ? undefined : String(options.limit), startingAfter: options.startingAfter };
     return (await this.http.json<BillingInvoices>({ method: "GET", path: "/v1/billing/invoices", query, replay: true })).body;
+  }
+
+  /** The PDF of one of agental's invoices or credit notes, by its 10-digit number, as it was made when it was issued. An owner's to read. */
+  async invoicePdf(number: string): Promise<Uint8Array> {
+    const response = await this.http.send({ method: "GET", path: `/v1/billing/invoices/${encodeURIComponent(number)}/pdf`, headers: { Accept: "application/pdf" }, replay: true });
+    return new Uint8Array(await response.arrayBuffer());
   }
 
   /** Every invoice, newest first, read a page at a time as they are asked for. */

@@ -1654,6 +1654,7 @@ test("the invoices are read a page at a time, and every one in turn; the card in
     json(200, { invoices: [invoice("in_1")], next: null }),
     json(200, card),
     json(200, { details: { email: "billing@example.com", name: "Example Ltd", address: null, taxIds: [{ type: "eu_vat", value: "BG123456789", verification: "verified" }] } }),
+    new Response(new Uint8Array([0x25, 0x50, 0x44, 0x46]), { status: 200, headers: { "content-type": "application/pdf" } }),
   );
   const page = await agental.invoices({ limit: 1 });
   assert.deepEqual([page.invoices.map((one) => one.id), page.next], [["in_2"], "in_2"]);
@@ -1670,6 +1671,9 @@ test("the invoices are read a page at a time, and every one in turn; the card in
   const details = await agental.billingDetails();
   assert.equal(details.details?.taxIds[0]?.value, "BG123456789");
   assert.deepEqual([sent[5]?.method, sent[5]?.path], ["GET", "/v1/billing/details"]);
+  // agental's invoice or credit note, by its number, as the bytes of its PDF.
+  assert.deepEqual([...(await agental.invoicePdf("1000000042"))], [0x25, 0x50, 0x44, 0x46]);
+  assert.deepEqual([sent[6]?.method, sent[6]?.path, sent[6]?.headers.get("accept")], ["GET", "/v1/billing/invoices/1000000042/pdf", "application/pdf"]);
 });
 
 test("a desktop is turned on with the screen it is given, read and turned off, each by the call the API has for it", async () => {
