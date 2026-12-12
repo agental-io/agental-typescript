@@ -736,7 +736,12 @@ class Organizations {
     return (await this.http.json<Team>({ method: "PATCH", path: this.path(id), body: { name }, replay: true })).body;
   }
 
-  /** How an organization's members must sign in to reach it. Every member reads it. */
+  /**
+   * How an organization's members must sign in to reach it: requireTwoFactor, and requireSso, whether everyone must
+   * sign in through its single sign-on (Business). Every member reads it. Requiring single sign-on is turned on only by
+   * an owner signed in through it whose account has two-factor sign-in on, in the console, and off by an owner signed
+   * in with a code: never by a key.
+   */
   async signInRules(id: string): Promise<SignInRules> {
     return (await this.http.json<SignInRules>({ method: "GET", path: `${this.path(id)}/sign-in-rules`, replay: true })).body;
   }

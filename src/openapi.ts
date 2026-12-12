@@ -8155,10 +8155,17 @@ export interface components {
             /** @description Whether everyone in the organization, its owners included, must have two-factor sign-in on to use it signed in. While it is on, and from startsAt where that is set, a member signed in without it is answered 403 two_factor_required until they turn it on. API keys are not held. */
             requireTwoFactor: boolean;
             /**
-             * @description When the requirement starts to hold, while the seven days' notice given with it runs: until then nobody is refused. Null once it holds, and when nothing is required.
+             * @description When requiring two-factor sign-in starts to hold, while the seven days' notice given with it runs: until then nobody is refused. Null once it holds, and when it is not required.
              * @example 2026-12-16T09:00:00.000Z
              */
             startsAt: string | null;
+            /** @description Whether everyone in the organization must sign in through its single sign-on to use it signed in (Business). While it is on, and from ssoStartsAt where that is set, a person signed in another way is answered 403 sso_required until they sign in with SSO; an owner whose account has two-factor sign-in on may still sign in another way, for when the identity provider is down. It holds nobody while the plan does not include it, or while the connection has no proved domain. API keys are not held. */
+            requireSso: boolean;
+            /**
+             * @description When requiring single sign-on starts to hold, while the seven days' notice given with it runs: until then nobody is refused. Null once it holds, and when it is not required.
+             * @example 2026-12-16T09:00:00.000Z
+             */
+            ssoStartsAt: string | null;
         };
         Team: {
             id: string;
@@ -8174,6 +8181,10 @@ export interface components {
             requireTwoFactor: boolean;
             /** @description When that requirement starts to hold, while the seven days' notice given with it runs. Null once it holds, and when nothing is required. */
             twoFactorStartsAt: string | null;
+            /** @description Whether it requires everyone in it to sign in through its single sign-on. */
+            requireSso: boolean;
+            /** @description When that requirement starts to hold, while the seven days' notice given with it runs. Null once it holds, and when it is not required. */
+            ssoStartsAt: string | null;
         };
         Member: {
             userId: string;
@@ -19428,6 +19439,10 @@ export interface operations {
                             requireTwoFactor: boolean;
                             /** @description When that requirement starts to hold, while the seven days' notice given with it runs. Null once it holds, and when nothing is required. */
                             twoFactorStartsAt: string | null;
+                            /** @description Whether it requires everyone in it to sign in through its single sign-on: see GET /v1/organizations/{id}/sign-in-rules. */
+                            requireSso: boolean;
+                            /** @description When that requirement starts to hold, while the seven days' notice given with it runs. Null once it holds, and when it is not required. */
+                            ssoStartsAt: string | null;
                             /**
                              * @description The plan it is on, free included, where the caller may read its bill: their own, or a team they own or are an admin of. Null for a member, or where plans are not kept.
                              * @example business
@@ -19547,6 +19562,10 @@ export interface operations {
                             requireTwoFactor: boolean;
                             /** @description When that requirement starts to hold, while the seven days' notice given with it runs. Null once it holds, and when nothing is required. */
                             twoFactorStartsAt: string | null;
+                            /** @description Whether it requires everyone in it to sign in through its single sign-on: see GET /v1/organizations/{id}/sign-in-rules. */
+                            requireSso: boolean;
+                            /** @description When that requirement starts to hold, while the seven days' notice given with it runs. Null once it holds, and when it is not required. */
+                            ssoStartsAt: string | null;
                         }[];
                     };
                 };
@@ -19634,6 +19653,10 @@ export interface operations {
                             requireTwoFactor: boolean;
                             /** @description When that requirement starts to hold, while the seven days' notice given with it runs. Null once it holds, and when nothing is required. */
                             twoFactorStartsAt: string | null;
+                            /** @description Whether it requires everyone in it to sign in through its single sign-on: see GET /v1/organizations/{id}/sign-in-rules. */
+                            requireSso: boolean;
+                            /** @description When that requirement starts to hold, while the seven days' notice given with it runs. Null once it holds, and when it is not required. */
+                            ssoStartsAt: string | null;
                         };
                         /** @enum {boolean} */
                         created: true;
@@ -22506,12 +22529,14 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    /** @description Whether everyone in the organization, its owners included, must have two-factor sign-in on to use it signed in. While it is on, and from startsAt where that is set, a member signed in without it is answered 403 two_factor_required until they turn it on. API keys are not held. */
-                    requireTwoFactor: boolean;
-                    /** @description With requireTwoFactor true. true: give everyone seven days: the requirement holds from startsAt, and those without two-factor are emailed now and reminded a day before. Left out or false, a requirement being turned on holds at once. false while a notice runs ends it, and the requirement holds at once; left out, a running notice is left as it is. The day is never moved later. */
+                    /** @description Require two-factor sign-in of everyone, or stop. Left out, it is left as it is. */
+                    requireTwoFactor?: boolean;
+                    /** @description Require single sign-on of everyone, or stop (Business). Left out, it is left as it is. Turning it on takes an owner signed in through the organization's own single sign-on now, whose own account has two-factor sign-in on, with a connection and a proved domain; never an API key. */
+                    requireSso?: boolean;
+                    /** @description With a rule being required. true: give everyone seven days: the requirement holds from startsAt (ssoStartsAt), and those it would hold are emailed now and reminded a day before. Left out or false, a requirement being turned on holds at once. false while a notice runs ends it, and the requirement holds at once; left out, a running notice is left as it is. The day is never moved later. */
                     notice?: boolean;
                     /**
-                     * @description To stop requiring it: six digits from the owner's authenticator app now, or a backup code. Not needed to start requiring it.
+                     * @description To stop requiring either: six digits from the owner's authenticator app now, or a backup code. Not needed to start requiring one.
                      * @example 482913
                      */
                     code?: string;
@@ -22519,7 +22544,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The rules now. Only an owner changes them. Requiring two-factor sign-in takes an owner whose own account has it on, signed in or with a key; it holds from the next request, or seven days from now with notice, and each member without it is emailed. Stopping takes an owner signed in, with a code: never an API key. */
+            /** @description The rules now. Only an owner changes them. Requiring two-factor sign-in takes an owner whose own account has it on, signed in or with a key; requiring single sign-on takes an owner signed in through the organization's single sign-on now, whose own account has two-factor sign-in on, never a key. Either holds from the next request, or seven days from now with notice, and each person it would hold is emailed. Stopping either takes an owner signed in, with a code: never an API key. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -22528,7 +22553,7 @@ export interface operations {
                     "application/json": components["schemas"]["SignInRules"];
                 };
             };
-            /** @description code_required, invalid_code or code_used: stopping the requirement takes the owner's own code. */
+            /** @description code_required, invalid_code or code_used: stopping a requirement takes the owner's own code. invalid_request: no rule named, or both changed at once. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -22537,7 +22562,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description role_required: only an owner changes the rules. two_factor_required: the owner's own account has two-factor sign-in off. session_required: an API key cannot stop requiring it. key_action_forbidden. */
+            /** @description role_required: only an owner changes the rules. two_factor_required: the owner's own account has two-factor sign-in off, which requiring either rule, and stopping one, takes. sso_required: requiring single sign-on takes an owner whose session was made by it. session_required: an API key cannot stop a requirement, nor require single sign-on. plan_required: requiring single sign-on comes with Business. key_action_forbidden. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -22548,6 +22573,15 @@ export interface operations {
             };
             /** @description not_found. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description sso_not_set_up: requiring single sign-on needs a connection and a proved domain first. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -23017,6 +23051,10 @@ export interface operations {
                         requireTwoFactor: boolean;
                         /** @description When that starts to hold, while its notice runs; null otherwise. */
                         twoFactorStartsAt: string | null;
+                        /** @description Whether the team requires single sign-on. The invite can be accepted without it; signed in, the team is reached only through its single sign-on. */
+                        requireSso: boolean;
+                        /** @description When that starts to hold, while its notice runs; null otherwise. */
+                        ssoStartsAt: string | null;
                     };
                 };
             };
@@ -23348,7 +23386,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description personal_organization: single sign-on is for a team. */
+            /** @description sso_is_required: the team requires single sign-on; stop requiring it first. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -23529,7 +23567,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description personal_organization: single sign-on is for a team. */
+            /** @description sso_is_required: the team requires single sign-on, and this is its last proved domain; stop requiring it first. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -29301,6 +29339,8 @@ export interface operations {
                          * @example 203.0.113.41
                          */
                         address: string | null;
+                        /** @description For a session made by an organization's single sign-on, that organization's id: an organization that requires single sign-on is open to this session only if it is that one. Null for a session made another way, and for any other caller. */
+                        ssoOrganizationId: string | null;
                     };
                 };
             };
