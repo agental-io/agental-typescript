@@ -8928,7 +8928,7 @@ export interface components {
              */
             service: string | null;
             /**
-             * @description signing_in: a sign-in is under way, as signIn shows; one kept from before goes on working until it finishes. signed_out: the service ended it, or it expired, and it is signed in again.
+             * @description none: never signed in, its last sign-in not finished, as why says; removed a day after that sign-in ended. signing_in: a sign-in is under way, as signIn shows; one kept from before goes on working until it finishes. signed_out: the service ended it, or it expired, and it is signed in again.
              * @enum {string}
              */
             state: "none" | "signing_in" | "signed_in" | "signed_out";
