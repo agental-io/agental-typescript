@@ -388,7 +388,7 @@ export interface paths {
         };
         /** @description Returns when a running sandbox's time limit is to run out (it is then deleted, unless onTimeout says stop or pause), how many seconds that is from now, and what set it. A sandbox that is not running, or has no time limit, has autoStopAt null. */
         get: operations["getSandboxAutoStop"];
-        /** @description Changes when a running sandbox's time limit runs out, for the current run only: to a time (at), or a number of seconds from now (inSeconds), later or sooner. Its next start runs for ttlSeconds again. The last change wins, and a PATCH that changes ttlSeconds resets it to the last start plus ttlSeconds. The new time is at least 60 seconds and at most maxTtlSeconds of GET /v1/policy from now; a sandbox keeps running for as long as something keeps moving it. Every change sends the event sandbox.auto_stop_set, which says who made it. The sandbox's own token (AGENTAL_SANDBOX_TOKEN) may call this. */
+        /** @description Changes when a running sandbox's time limit runs out, for the current run only: to a time (at), or a number of seconds from now (inSeconds), later or sooner. A sandbox that had no time limit gets one. When it runs out the sandbox is deleted, with its disk, unless onTimeout says stop or pause, as onTimeout in the answer says. Its next start runs for ttlSeconds again. The last change wins, and a PATCH that changes ttlSeconds resets it to the last start plus ttlSeconds. The new time is at least 60 seconds and at most maxTtlSeconds of GET /v1/policy from now; a sandbox keeps running for as long as something keeps moving it. Every change sends the event sandbox.auto_stop_set, which says who made it. The sandbox's own token (AGENTAL_SANDBOX_TOKEN) may call this. */
         put: operations["setSandboxAutoStop"];
         post?: never;
         /** @description Removes the sandbox's time limit, for the current run and every later start: it runs until something stops or deletes it. Its ttlSeconds is set to null, the deployment's default, and a time moved for the current run is dropped. Works running or stopped. An API key needs sandbox.update; the sandbox's own token cannot call it, so an agent inside can move its stop but only its owner can remove the limit. */
@@ -613,7 +613,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Reads a command's output from byte offsets as server-sent events, and with follow=1 until it ends. Each output event is one piece of a stream, at most 48 KiB, as base64, with its offset; its id is stdoutOffset:stderrOffset past it, so that a stream cut short is resumed from the last id, with Last-Event-ID or the query. A gap event says bytes the sandbox overwrote before they were read: each stream keeps its last 1 MiB. A comment is sent every 15 seconds. After 5 minutes a continue event gives the offsets to go on from and the stream ends; an end event gives the command as it ended. A stream that closes with neither was cut: go on from the last id. Reading output never affects the command. */
+        /** @description Reads a command's output from byte offsets as server-sent events, and with follow=1 until it ends. Each output event is one piece of a stream, at most 48 KiB, as base64, with its offset; its id is stdoutOffset:stderrOffset past it, so that a stream cut short is resumed from the last id, with Last-Event-ID or the query. A gap event says bytes the sandbox overwrote before they were read: each stream keeps its last 1 MiB. A comment is sent every 15 seconds. After 5 minutes a continue event gives the offsets to go on from and the stream ends; an end event gives the command as it ended. A stream that closes with neither was cut: go on from the last id. One whose session is signed out or removed from the team, whose key is deleted, or whose session comes to be held by its team's sign-in rules, or its plan, while it is open ends with failed, within 15 seconds. Reading output never affects the command. */
         get: operations["commandOutput"];
         put?: never;
         post?: never;
@@ -2752,6 +2752,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/inference-request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Read your current request for Inference early access in the active organization. Requires a session. */
+        get: operations["getInferenceRequest"];
+        /** @description Request early access or update your choices. Send the organization and revision you read, null for a first request. This grants no access and incurs no charge. */
+        put: operations["saveInferenceRequest"];
+        post?: never;
+        /** @description Withdraw your request for Inference early access in the active organization. */
+        delete: operations["withdrawInferenceRequest"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/console/misses": {
         parameters: {
             query?: never;
@@ -2943,6 +2962,24 @@ export interface paths {
         get: operations["getTemplateNetwork"];
         /** @description Sets what a sandbox on the template may reach outside itself, in place of the rule it had. The whole rule is sent each time: an allowlist is replaced, not added to. A sandbox is held to it with its own addresses on top: an open template lets everything out, a blocked one lets out only its own addresses, and an allowlist lets out its addresses and the sandbox's own. A sandbox made from the template is held to it from its first boot. One already on it takes the change when it next starts, or now when POST /v1/templates/{id}/apply names it: saving it changes no sandbox that is running. It raises the template's revision, as a change to its secrets does. Sent again with the rule it has, it changes nothing. Only where GET /v1/policy says networkPolicy: elsewhere every template is open, and asking for that is answered with 200. */
         put: operations["setTemplateNetwork"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/templates/{id}/buckets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The buckets a sandbox on the template reaches as S3, at its server's gateway, in the order they were set. */
+        get: operations["getTemplateBuckets"];
+        /** @description Sets the buckets a sandbox on the template reaches, in place of the ones it named. The whole list is sent each time. Each is one of your organization's buckets, by name or id, named once, at most 8: read-only, or to read and write; the whole bucket, or a folder of it (prefix, where {sandbox} is each sandbox's id). A sandbox reaches only buckets of its own region: a create or start in another region than a named bucket's is refused. A sandbox made from the template has them from its first boot; one already on it takes the change when it next starts, or now when POST /v1/templates/{id}/apply names it. It raises the template's revision. Sent again with the buckets it has, it changes nothing. Takes the actions template.write and bucket.write, and network.write as well for a bucket to read and write on a template whose outbound rule is not open, since such a bucket is a way out of the sandbox and into it. A key held to some sandboxes or templates cannot set them. */
+        put: operations["setTemplateBuckets"];
         post?: never;
         delete?: never;
         options?: never;
@@ -5872,6 +5909,16 @@ export interface components {
                 /** @description Whether its image holds a desktop and a browser to drive from outside: true for one built FROM agental:full. False for one built on the basic base (FROM agental), whose sandboxes have neither, whatever GET /v1/policy says. */
                 desktop: boolean;
             } | null;
+            /** @description Set while it runs and its buckets do not work inside it: its machine was not given the address and key its programs reach its buckets with (the AWS profile agental and AGENTAL_BUCKETS_ENDPOINT) at its last boot, or its server lost the table its buckets are reached through and has not taken it back yet. agental tries again, and this goes back to null once it works. A stop and a start set its buckets up again. Null otherwise, and for a sandbox whose template names no bucket. */
+            bucketsUnwritten: {
+                /**
+                 * @description Why, in plain words, or its server's own where they name nothing of agental's.
+                 * @example the guest did not answer within 5s
+                 */
+                reason: string;
+                /** @description When agental first saw it so. */
+                since: string;
+            } | null;
             /** @description What it is doing, as last read: null when it is not running, not read yet, or where GET /v1/policy says metrics is false. */
             activity: {
                 /** @description low-cpu: for the last hour, observed with enough coverage, its CPU at its busiest stayed under the line (5% of its vCPUs unless the deployment sets another). A heuristic: an agent waiting on a model or a download is busy with almost no CPU, and nothing acts on it by itself. disk-full, memory-full: at or over the line (90%). agent-silent: the agent in its machine that runs commands, reads and writes files and serves the terminal has not answered for 15 seconds or more, so those fail until it does; it was stopped or killed from inside the sandbox, or the machine is hung. A restart of the sandbox starts it again. not-read: its server has not answered for 3 minutes, and none of the others is said. */
@@ -6403,6 +6450,11 @@ export interface components {
              * @enum {string|null}
              */
             setBy: "ttl" | "account" | "sandbox" | null;
+            /**
+             * @description What its time limit does when it runs out: delete deletes the sandbox with its disk, stop stops it and keeps its disk, pause keeps its memory too. PATCH /v1/sandboxes/{id} changes it.
+             * @enum {string}
+             */
+            onTimeout: "delete" | "stop" | "pause";
         };
         SetSandboxAutoStop: {
             /**
@@ -8738,6 +8790,18 @@ export interface components {
                 createdAt: string;
                 updatedAt: string;
             } | null;
+            /** @description Your current Inference requests in organizations you can access. Empty for API keys. */
+            inferenceRequests: {
+                /** @enum {string} */
+                model: "qwen3.8-27b" | "qwen4-35b-a3b" | "other" | "any";
+                /** @enum {string} */
+                workload: "coding" | "evals" | "rl" | "batch" | "other";
+                modelName: string | null;
+                createdAt: string;
+                updatedAt: string;
+                expiresAt: string;
+                orgId: string;
+            }[];
             /** @description The support tickets this person opened, with what was said on them. Files are listed by name, and downloaded from the ticket. */
             supportTickets: {
                 id: string;
@@ -9017,6 +9081,18 @@ export interface components {
             /** @description Whether the person gets it. Every kind is on until turned off. */
             on: boolean;
         };
+        InferenceRequest: {
+            /** @enum {string} */
+            model: "qwen3.8-27b" | "qwen4-35b-a3b" | "other" | "any";
+            /** @enum {string} */
+            workload: "coding" | "evals" | "rl" | "batch" | "other";
+            modelName: string | null;
+            createdAt: string;
+            updatedAt: string;
+            expiresAt: string;
+            /** Format: uuid */
+            revision: string;
+        } | null;
         TemplateList: {
             templates: components["schemas"]["Template"][];
         };
@@ -9035,6 +9111,8 @@ export interface components {
             /** @description The paths of its secret files. Contents are read one at a time. */
             files: string[];
             network: components["schemas"]["TemplateNetwork"];
+            /** @description The buckets a sandbox on it reaches as S3, at its server's gateway: PUT /v1/templates/{id}/buckets sets them. */
+            buckets: components["schemas"]["TemplateBucket"][];
             ssh: components["schemas"]["TemplateSsh"];
             /** @description Raised by every change to its variables, files and outbound rule. A sandbox that has it at another revision is not up to date with it. */
             revision: number;
@@ -9107,6 +9185,22 @@ export interface components {
              *     ]
              */
             allow: string[];
+        };
+        TemplateBucket: {
+            /**
+             * @description The bucket's name, which programs in the sandbox address it by: s3://datasets/...
+             * @example datasets
+             */
+            bucket: string;
+            /** @example bkt_0123456789abcdef */
+            bucketId: string;
+            /** @description Whether the sandbox may only read and list it: every write is refused. */
+            readOnly: boolean;
+            /**
+             * @description The folder of the bucket the sandbox sees as the whole of it, {sandbox} standing for the sandbox's id. Null for the whole bucket.
+             * @example runs/{sandbox}
+             */
+            prefix: string | null;
         };
         TemplateSsh: {
             /** @description Whether sandboxes created from the template have SSH turned on at creation, as PUT /v1/sandboxes/{id}/ssh would; GET /v1/sandboxes/{id}/ssh then gives where to connect. */
@@ -9257,6 +9351,26 @@ export interface components {
              *     ]
              */
             allow?: string[];
+        };
+        TemplateBuckets: {
+            buckets: components["schemas"]["TemplateBucket"][];
+        };
+        TemplateBucketsInput: {
+            /** @description The buckets, in place of the ones the template named. At most 8, each named once. An empty list takes them all off. */
+            buckets: {
+                /**
+                 * @description One of your organization's buckets, by its name or its id, in the region the template's sandboxes run in.
+                 * @example results
+                 */
+                bucket: string;
+                /** @description The sandbox may only read and list it. Left out, false: it may read and write. */
+                readOnly?: boolean;
+                /**
+                 * @description A folder of the bucket the sandbox sees as the whole of it. {sandbox} in it is the sandbox's id, so each sandbox of the template has a folder of its own and cannot reach its siblings'. Parts are letters, digits, _, - and ., none empty, . or .., with no slash at either end. Left out or null, the whole bucket.
+                 * @example runs/{sandbox}
+                 */
+                prefix?: string | null;
+            }[];
         };
         AddTemplateSshKey: {
             /** @description One OpenSSH public key line, as in an authorized_keys file: type, key in base64, and an optional comment. */
@@ -11713,7 +11827,7 @@ export interface components {
         };
         NewBucket: {
             /**
-             * @description Lower-case letters, digits and hyphens, 1 to 63, starting and ending with a letter or digit. Unique in your organization, whatever the region.
+             * @description Lower-case letters, digits and hyphens, 3 to 63, starting and ending with a letter or digit. Unique in your organization, whatever the region.
              * @example datasets
              */
             name: string;
@@ -14683,7 +14797,7 @@ export interface operations {
                     "application/json": components["schemas"]["SandboxAutoStop"];
                 };
             };
-            /** @description auto_stop_too_soon: it is less than 60 seconds from now. auto_stop_too_far: it is more than maxTtlSeconds from now. The stop is left as it was. */
+            /** @description auto_stop_too_soon: it is less than 60 seconds from now. auto_stop_too_far: it is more than maxTtlSeconds from now. The time limit is left as it was. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -14933,7 +15047,7 @@ export interface operations {
                 "application/json": {
                     /** @description The new sandbox's name: lowercase letters, digits and hyphens, 1 to 63 characters, not starting or ending with a hyphen. Unique among your sandboxes. */
                     name: string;
-                    /** @description true: the fork goes on from where the source was, with every process that ran in it running on and what they held in memory, instead of starting from a copy of its disk. It has its own address, machine id, SSH host key and random seed, and its processes still hold the source's environment, its token among them, until they end. A running source is paused while its memory is written, about a second for every 2 to 3 GiB; a paused source gives the memory it kept and stays as it was. Only on sandboxes whose host offers it (501 driver_operation_unavailable elsewhere); a stopped source that kept no memory is 409 invalid_state. */
+                    /** @description true: the fork goes on from where the source was, with every process that ran in it running on and what they held in memory, instead of starting from a copy of its disk. It has its own address, machine id, SSH host key and random seed, and its processes still hold the source's environment, its token among them, until they end. A running source is paused while its memory is written, about a second for every 2 to 3 GiB; a paused source gives the memory it kept and stays as it was. Only on sandboxes whose host offers it (501 driver_operation_unavailable elsewhere); a stopped source that kept no memory is 409 invalid_state, and a source with buckets is 409 fork_memory_buckets for now. */
                     memory?: boolean;
                 };
             };
@@ -14993,7 +15107,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description capacity_exceeded: the source's server has no room for the copy now; try again later. box_of_another_organization: the source is on a server its account joined, and the copy would be made in another organization. name_taken: one of your sandboxes has that name. account_limit_reached: your account holds as many sandboxes as it may at a time. idempotency_conflict: the Idempotency-Key was used before with a different body. invalid_state: the source is neither running nor stopped, or memory was sent for a source stopped without its memory kept. sandbox_archived: the source is archived; start it first. too_many_addresses: the template's rule and the source's own addresses come to more than 100. */
+            /** @description capacity_exceeded: the source's server has no room for the copy now; try again later. box_of_another_organization: the source is on a server its account joined, and the copy would be made in another organization. name_taken: one of your sandboxes has that name. account_limit_reached: your account holds as many sandboxes as it may at a time. idempotency_conflict: the Idempotency-Key was used before with a different body. invalid_state: the source is neither running nor stopped, or memory was sent for a source stopped without its memory kept. sandbox_archived: the source is archived; start it first. too_many_addresses: the template's rule and the source's own addresses come to more than 100. fork_memory_buckets: memory was sent for a source with buckets, which is forked only without its memory for now. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -15972,7 +16086,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Server-sent events. output: {"stream":"stdout","offset":n,"data":"<base64>"}. gap: {"stream":"stderr","from":n,"to":m}. continue: {"stdout":n,"stderr":m}. end: the command, as GET …/commands/{commandId} answers it. gone: its machine no longer holds its output. failed: {"code","message"}, the stream cut by a failure, followed by error with the message alone: agent_silent while the agent in its machine that runs commands is not answering, read_failed otherwise. Go on from the last id either way. */
+            /** @description Server-sent events. output: {"stream":"stdout","offset":n,"data":"<base64>"}. gap: {"stream":"stderr","from":n,"to":m}. continue: {"stdout":n,"stderr":m}. end: the command, as GET …/commands/{commandId} answers it. gone: its machine no longer holds its output. failed: {"code","message"}, the stream cut by a failure, followed by error with the message alone: agent_silent while the agent in its machine that runs commands is not answering, read_failed otherwise; the code a request would now be refused with, as unauthorized, key_expired, not_a_member, two_factor_required, sso_required or plan_required, when the session was signed out or removed from the team, the key deleted, or the session came to be held by the rules of its team, which it must meet before it reads on. Go on from the last id either way. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -16202,7 +16316,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Server-sent events: stdout and stderr events, each with data {"data": "<text>"}, then an exit event with data {"exitCode": n}. A stream that fails part way ends with an error event, whose data is what went wrong, and no exit event. That is what a command gets that was cut off because the connection to the server of its sandbox was lost: send it again. */
+            /** @description Server-sent events: stdout and stderr events, each with data {"data": "<text>"}, then an exit event with data {"exitCode": n}. A stream that fails part way ends with an error event, whose data is what went wrong, and no exit event. That is what a command gets that was cut off because the connection to the server of its sandbox was lost: send it again. A caller whose session is signed out or removed from the team, whose key is deleted, or whose session comes to be held by the sign-in rules or the plan of its team while it runs is sent an error event within 15 seconds and nothing more: the command runs on to its end, unless the caller then goes. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -20359,7 +20473,7 @@ export interface operations {
                      */
                     url: string;
                     /**
-                     * @description The events to send, at most 20 entries: sandbox.created, sandbox.started, sandbox.stopped, sandbox.paused (a stop that kept its memory, never also sent as sandbox.stopped; a pause whose memory could not be kept is sandbox.stopped with memoryKept false), sandbox.resumed (a start that carried on from a pause, never also sent as sandbox.started; a resume whose memory could not be put back is sandbox.started with resumed false), sandbox.archived, sandbox.error, sandbox.moved, sandbox.deleted, sandbox.auto_stop_set, sandbox.labels_changed, sandbox.low_cpu, sandbox.upgraded (a spot sandbox made standard), sandbox.reclaim_chance (a spot sandbox's chance of being stopped crossed its warnAt), sandbox.lost (its only copy was on a server that failed for good), sandbox.restart_planned (agental will stop it no sooner than stopAt, at least a minute on, and start it again: to move it, or for a security fix), prompt.created, email.received, email.delivered, email.bounced, member.invited, member.joined, member.removed, member.role_changed, key.revoked, organization.sign_in_rules_changed, organization.sso_changed (a single sign-on connection set up, changed or removed, never its secret), organization.sso_domain_verified, template.created, template.updated, template.secrets_changed (named, never with a value), template.labels_changed, template.deleted, and Headroom's limits.burst_started, limits.burst_ended, limits.refused, limits.running_count_reached, limits.budget_threshold and limits.budget_reached, which concern the organization rather than a sandbox, and a job's job.created, job.updated, job.deleted, job.run_started, job.run_finished, job.run_failed, job.recovered and job.paused, and the account's tailnet's tailscale.node_down (a sandbox's node found down, tried again within the hour) and tailscale.disconnected (the account disconnected its Tailscale client), and a guild's guild.message, guild.request_open (sent with its guild.message), guild.barrier_ready, guild.member_joined, guild.member_left, guild.paused, guild.resumed and guild.role_cap_reached (a role's holders reached its monthly cap: requests to it wait), and an approval's approval.requested and approval.decided, and a connection's connection.connected, connection.signed_out (with why), connection.removed, connection.sign_in_failed (with why: not approved, not finished, or lost), connection.renewal_failed (with why, failures in a row and nextTryAt; at the first of a run of failures, and again when its reason changes) and connection.request_refused (a sandbox asked for a connection's token or sign-in address and was refused, with the sandbox, the host and how many; once a day per sandbox at most) and connection.service_refused (the service answered a sandbox's requests with the connection's token 401 or 403, 5 times or more within 5 minutes, with the hosts and how many of each; then once an hour per sandbox and connection at most), each naming the connection, its user for one of your users', and its app, never a token, and audit.entry, each entry of the organization's audit log as it is written (Business and Enterprise; sent only to a webhook that names it or audit.*, never to *, and such a webhook is made, changed, rotated or deleted only by an owner or admin, or a key with audit.read). A group name with .*, as limits.*, job.* or sandbox.*, means every event in the group, including ones added later; * alone means every event but audit.entry, the default. A * anywhere else, or a name that is not one of these, is rejected. An event has the same id in every webhook it is sent to, and sandbox.* and limits.* events are also sent as log records to the collector set with PUT /v1/telemetry.
+                     * @description The events to send, at most 20 entries: sandbox.created, sandbox.started, sandbox.stopped, sandbox.paused (a stop that kept its memory, never also sent as sandbox.stopped; a pause whose memory could not be kept is sandbox.stopped with memoryKept false), sandbox.resumed (a start that carried on from a pause, never also sent as sandbox.started; a resume whose memory could not be put back is sandbox.started with resumed false), sandbox.archived, sandbox.error, sandbox.moved, sandbox.deleted, sandbox.auto_stop_set, sandbox.labels_changed, sandbox.low_cpu, sandbox.upgraded (a spot sandbox made standard), sandbox.reclaim_chance (a spot sandbox's chance of being stopped crossed its warnAt), sandbox.lost (its only copy was on a server that failed for good), sandbox.restart_planned (agental will stop it no sooner than stopAt, at least a minute on, and start it again: to move it, or for a security fix; with reason stop, agental will stop it and it stays stopped until you start it), prompt.created, email.received, email.delivered, email.bounced, member.invited, member.joined, member.removed, member.role_changed, key.revoked, organization.sign_in_rules_changed, organization.sso_changed (a single sign-on connection set up, changed or removed, never its secret), organization.sso_domain_verified, template.created, template.updated, template.secrets_changed (named, never with a value), template.labels_changed, template.deleted, and Headroom's limits.burst_started, limits.burst_ended, limits.refused, limits.running_count_reached, limits.budget_threshold and limits.budget_reached, which concern the organization rather than a sandbox, and a job's job.created, job.updated, job.deleted, job.run_started, job.run_finished, job.run_failed, job.recovered and job.paused, and the account's tailnet's tailscale.node_down (a sandbox's node found down, tried again within the hour) and tailscale.disconnected (the account disconnected its Tailscale client), and a guild's guild.message, guild.request_open (sent with its guild.message), guild.barrier_ready, guild.member_joined, guild.member_left, guild.paused, guild.resumed and guild.role_cap_reached (a role's holders reached its monthly cap: requests to it wait), and an approval's approval.requested and approval.decided, and a connection's connection.connected, connection.signed_out (with why), connection.removed, connection.sign_in_failed (with why: not approved, not finished, or lost), connection.renewal_failed (with why, failures in a row and nextTryAt; at the first of a run of failures, and again when its reason changes) and connection.request_refused (a sandbox asked for a connection's token or sign-in address and was refused, with the sandbox, the host and how many; once a day per sandbox at most) and connection.service_refused (the service answered a sandbox's requests with the connection's token 401 or 403, 5 times or more within 5 minutes, with the hosts and how many of each; then once an hour per sandbox and connection at most), each naming the connection, its user for one of your users', and its app, never a token, and audit.entry, each entry of the organization's audit log as it is written (Business and Enterprise; sent only to a webhook that names it or audit.*, never to *, and such a webhook is made, changed, rotated or deleted only by an owner or admin, or a key with audit.read). A group name with .*, as limits.*, job.* or sandbox.*, means every event in the group, including ones added later; * alone means every event but audit.entry, the default. A * anywhere else, or a name that is not one of these, is rejected. An event has the same id in every webhook it is sent to, and sandbox.* and limits.* events are also sent as log records to the collector set with PUT /v1/telemetry.
                      * @example [
                      *       "sandbox.created",
                      *       "sandbox.error",
@@ -20594,7 +20708,7 @@ export interface operations {
                      */
                     url?: string;
                     /**
-                     * @description The events to send, at most 20 entries: sandbox.created, sandbox.started, sandbox.stopped, sandbox.paused (a stop that kept its memory, never also sent as sandbox.stopped; a pause whose memory could not be kept is sandbox.stopped with memoryKept false), sandbox.resumed (a start that carried on from a pause, never also sent as sandbox.started; a resume whose memory could not be put back is sandbox.started with resumed false), sandbox.archived, sandbox.error, sandbox.moved, sandbox.deleted, sandbox.auto_stop_set, sandbox.labels_changed, sandbox.low_cpu, sandbox.upgraded (a spot sandbox made standard), sandbox.reclaim_chance (a spot sandbox's chance of being stopped crossed its warnAt), sandbox.lost (its only copy was on a server that failed for good), sandbox.restart_planned (agental will stop it no sooner than stopAt, at least a minute on, and start it again: to move it, or for a security fix), prompt.created, email.received, email.delivered, email.bounced, member.invited, member.joined, member.removed, member.role_changed, key.revoked, organization.sign_in_rules_changed, organization.sso_changed (a single sign-on connection set up, changed or removed, never its secret), organization.sso_domain_verified, template.created, template.updated, template.secrets_changed (named, never with a value), template.labels_changed, template.deleted, and Headroom's limits.burst_started, limits.burst_ended, limits.refused, limits.running_count_reached, limits.budget_threshold and limits.budget_reached, which concern the organization rather than a sandbox, and a job's job.created, job.updated, job.deleted, job.run_started, job.run_finished, job.run_failed, job.recovered and job.paused, and the account's tailnet's tailscale.node_down (a sandbox's node found down, tried again within the hour) and tailscale.disconnected (the account disconnected its Tailscale client), and a guild's guild.message, guild.request_open (sent with its guild.message), guild.barrier_ready, guild.member_joined, guild.member_left, guild.paused, guild.resumed and guild.role_cap_reached (a role's holders reached its monthly cap: requests to it wait), and an approval's approval.requested and approval.decided, and a connection's connection.connected, connection.signed_out (with why), connection.removed, connection.sign_in_failed (with why: not approved, not finished, or lost), connection.renewal_failed (with why, failures in a row and nextTryAt; at the first of a run of failures, and again when its reason changes) and connection.request_refused (a sandbox asked for a connection's token or sign-in address and was refused, with the sandbox, the host and how many; once a day per sandbox at most) and connection.service_refused (the service answered a sandbox's requests with the connection's token 401 or 403, 5 times or more within 5 minutes, with the hosts and how many of each; then once an hour per sandbox and connection at most), each naming the connection, its user for one of your users', and its app, never a token, and audit.entry, each entry of the organization's audit log as it is written (Business and Enterprise; sent only to a webhook that names it or audit.*, never to *, and such a webhook is made, changed, rotated or deleted only by an owner or admin, or a key with audit.read). A group name with .*, as limits.*, job.* or sandbox.*, means every event in the group, including ones added later; * alone means every event but audit.entry, the default. A * anywhere else, or a name that is not one of these, is rejected. An event has the same id in every webhook it is sent to, and sandbox.* and limits.* events are also sent as log records to the collector set with PUT /v1/telemetry.
+                     * @description The events to send, at most 20 entries: sandbox.created, sandbox.started, sandbox.stopped, sandbox.paused (a stop that kept its memory, never also sent as sandbox.stopped; a pause whose memory could not be kept is sandbox.stopped with memoryKept false), sandbox.resumed (a start that carried on from a pause, never also sent as sandbox.started; a resume whose memory could not be put back is sandbox.started with resumed false), sandbox.archived, sandbox.error, sandbox.moved, sandbox.deleted, sandbox.auto_stop_set, sandbox.labels_changed, sandbox.low_cpu, sandbox.upgraded (a spot sandbox made standard), sandbox.reclaim_chance (a spot sandbox's chance of being stopped crossed its warnAt), sandbox.lost (its only copy was on a server that failed for good), sandbox.restart_planned (agental will stop it no sooner than stopAt, at least a minute on, and start it again: to move it, or for a security fix; with reason stop, agental will stop it and it stays stopped until you start it), prompt.created, email.received, email.delivered, email.bounced, member.invited, member.joined, member.removed, member.role_changed, key.revoked, organization.sign_in_rules_changed, organization.sso_changed (a single sign-on connection set up, changed or removed, never its secret), organization.sso_domain_verified, template.created, template.updated, template.secrets_changed (named, never with a value), template.labels_changed, template.deleted, and Headroom's limits.burst_started, limits.burst_ended, limits.refused, limits.running_count_reached, limits.budget_threshold and limits.budget_reached, which concern the organization rather than a sandbox, and a job's job.created, job.updated, job.deleted, job.run_started, job.run_finished, job.run_failed, job.recovered and job.paused, and the account's tailnet's tailscale.node_down (a sandbox's node found down, tried again within the hour) and tailscale.disconnected (the account disconnected its Tailscale client), and a guild's guild.message, guild.request_open (sent with its guild.message), guild.barrier_ready, guild.member_joined, guild.member_left, guild.paused, guild.resumed and guild.role_cap_reached (a role's holders reached its monthly cap: requests to it wait), and an approval's approval.requested and approval.decided, and a connection's connection.connected, connection.signed_out (with why), connection.removed, connection.sign_in_failed (with why: not approved, not finished, or lost), connection.renewal_failed (with why, failures in a row and nextTryAt; at the first of a run of failures, and again when its reason changes) and connection.request_refused (a sandbox asked for a connection's token or sign-in address and was refused, with the sandbox, the host and how many; once a day per sandbox at most) and connection.service_refused (the service answered a sandbox's requests with the connection's token 401 or 403, 5 times or more within 5 minutes, with the hosts and how many of each; then once an hour per sandbox and connection at most), each naming the connection, its user for one of your users', and its app, never a token, and audit.entry, each entry of the organization's audit log as it is written (Business and Enterprise; sent only to a webhook that names it or audit.*, never to *, and such a webhook is made, changed, rotated or deleted only by an owner or admin, or a key with audit.read). A group name with .*, as limits.*, job.* or sandbox.*, means every event in the group, including ones added later; * alone means every event but audit.entry, the default. A * anywhere else, or a name that is not one of these, is rejected. An event has the same id in every webhook it is sent to, and sandbox.* and limits.* events are also sent as log records to the collector set with PUT /v1/telemetry.
                      * @example [
                      *       "sandbox.created",
                      *       "sandbox.error",
@@ -25535,6 +25649,212 @@ export interface operations {
             };
         };
     };
+    getInferenceRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Your choices, or null if absent or expired. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        userId: string;
+                        orgId: string;
+                        request: components["schemas"]["InferenceRequest"];
+                    };
+                };
+            };
+            /** @description Sign in to use the console. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Only a person signed in to this organization can manage their request. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description inference_conflict: the organization or the saved request changed. Read it again. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    saveInferenceRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expectedUserId: string;
+                    expectedOrgId: string;
+                    /** Format: uuid */
+                    revision: string | null;
+                    /** @enum {string} */
+                    model: "qwen3.8-27b" | "qwen4-35b-a3b" | "other" | "any";
+                    /** @enum {string} */
+                    workload: "coding" | "evals" | "rl" | "batch" | "other";
+                    modelName?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Your saved request. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        userId: string;
+                        orgId: string;
+                        request: components["schemas"]["InferenceRequest"];
+                    };
+                };
+            };
+            /** @description invalid_request: check the choices, organization and revision. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Sign in to use the console. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Only a person signed in to this organization can manage their request. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description inference_conflict: the organization or the saved request changed. Read it again. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description rate_limited: wait a minute before trying again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    withdrawInferenceRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expectedUserId: string;
+                    expectedOrgId: string;
+                    /** Format: uuid */
+                    revision: string;
+                };
+            };
+        };
+        responses: {
+            /** @description You have no current request. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description invalid_request: check the choices, organization and revision. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Sign in to use the console. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Only a person signed in to this organization can manage their request. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description inference_conflict: the organization or the saved request changed. Read it again. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description rate_limited: wait a minute before trying again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     reportConsoleMiss: {
         parameters: {
             query?: never;
@@ -26793,6 +27113,110 @@ export interface operations {
             };
             /** @description network_policy_unavailable: blocked or allowlist was asked for where GET /v1/policy says networkPolicy is false. Nothing was changed. */
             501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getTemplateBuckets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The template: its id or its name. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The template's buckets. None were set: an empty list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateBuckets"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setTemplateBuckets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The template: its id or its name. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplateBucketsInput"];
+            };
+        };
+        responses: {
+            /** @description The template's buckets from now on. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateBuckets"];
+                };
+            };
+            /** @description invalid_request: the body is not valid. invalid_buckets: more than 8 buckets, a bucket named twice, or a prefix that cannot be one, and the message says which. Nothing was changed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description key_action_forbidden: the API key lacks bucket.write, or network.write for a bucket to read and write on a template whose outbound rule is not open. key_limited: the key is held to some sandboxes or templates. Nothing was changed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description not_found: there is no such template. bucket_not_found: your organization has no bucket of that name or id. Nothing was changed. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -35486,6 +35910,15 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description bucket_store_unavailable: the storage did not answer; nothing was created. Try again in a minute. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     getBucket: {
@@ -35561,6 +35994,15 @@ export interface operations {
             };
             /** @description bucket_not_found: your organization has no bucket of that name. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description bucket_in_use: a template, or a sandbox's copy of its template, names the bucket; templates and sandboxes list them. Nothing was deleted. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

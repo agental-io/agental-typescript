@@ -268,8 +268,9 @@ export type BurstQuote = Schemas["BurstQuote"];
 export type BurstFee = Schemas["Prices"]["burstFee"];
 /**
  * A monthly plan: its price, the credits it includes, its running count, its free starts, its sizes, how many people
- * it takes, whether it is for sale, and how it is billed: prepaid (Free, Pro) or postpaid (Business, billed after the
- * month with usageFeePercent of its usage past minimumFeeMicros, burst fees not counted).
+ * it takes, whether it is for sale, and how it is billed: prepaid (Free, Pro) or postpaid (Business: its usage billed
+ * after the month at list price, on top of minimumFeeMicros, and where usageFeePercent of the usage comes to more than
+ * minimumFeeMicros, the difference as a usage fee, burst fees not counted).
  * The API still sends sandboxesAtOnce and burst, the shape tiers had; they are not read here.
  */
 export type Plan = Omit<Schemas["Prices"]["tiers"][number], "sandboxesAtOnce" | "burst">;

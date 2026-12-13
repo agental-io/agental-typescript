@@ -70,6 +70,7 @@ function sandbox(changes: Partial<SandboxInfo> = {}): SandboxInfo {
     vmIsolation: true,
     resources: { vcpu: 1, memoryMb: 2048, diskGb: 10 },
     error: null,
+    bucketsUnwritten: null,
     createdAt: "2026-10-13T00:00:00.000Z",
     updatedAt: "2026-10-13T00:00:00.000Z",
     stoppedAt: null,
@@ -729,7 +730,7 @@ test("a site's analytics are read and switched only for a site of this sandbox, 
 });
 
 function stopOf(changes: Partial<SandboxAutoStop> = {}): SandboxAutoStop {
-  return { sandboxId: "sbx_0123456789abcdef", status: "running", autoStopAt: "2026-10-13T02:00:00.000Z", secondsLeft: 7200, ttlSeconds: 7200, setBy: "ttl", ...changes };
+  return { sandboxId: "sbx_0123456789abcdef", status: "running", autoStopAt: "2026-10-13T02:00:00.000Z", secondsLeft: 7200, ttlSeconds: 7200, setBy: "ttl", onTimeout: "delete", ...changes };
 }
 
 test("a sandbox is made with a time limit, and the stop of its run is read and moved, to a time or by seconds from now", async () => {

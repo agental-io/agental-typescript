@@ -1273,10 +1273,12 @@ export class Sandbox {
   }
 
   /**
-   * Moves the stop of the run under way, later or sooner: { at } a time, a Date or an ISO
+   * Moves when the time limit of the run under way runs out, later or sooner, and gives one
+   * to a sandbox that had none: when it runs out the sandbox is deleted, with its disk, unless
+   * its onTimeout is stop or pause, as onTimeout in the answer says. { at } a time, a Date or an ISO
    * 8601 string with its offset, or { inSeconds } that many seconds from now. It is 60
    * seconds from now at the least, and maxTtlSeconds of policy() at the most, or it is
-   * refused with auto_stop_too_soon or auto_stop_too_far and the stop stays as it was. A
+   * refused with auto_stop_too_soon or auto_stop_too_far and the time stays as it was. A
    * sandbox that is not running is refused with invalid_state. It holds until the sandbox
    * stops: its next start runs for ttlSeconds again. Moved again, the last move counts.
    * Every move is the event sandbox.auto_stop_set.
