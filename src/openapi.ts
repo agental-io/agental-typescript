@@ -5633,7 +5633,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Connects a coding agent on the caller's computer as an app with a key of its own, as `npx agental@latest` does for each agent it finds. The key reaches only the sandboxes it makes, works and deletes in them, is taken at /v1/mcp alone, and its sandboxes stop by themselves as any app's do. It is listed in GET /v1/apps, and deleting it there disconnects it. Only an API key with key.manage may ask, never a person signed in to the site, an app or an admin key, and the new key is never stronger than it. The key is returned only in this response. */
+        /** @description Connects a coding agent on the caller's computer as an app with a key of its own, as `npx agental@latest` does for each agent it finds. The key reaches only the sandboxes it makes, works and deletes in them, or, with `for: guilds`, joins the organization's guilds as an agent and reaches no sandbox. It is taken at /v1/mcp alone, and its sandboxes stop by themselves as any app's do. It is listed in GET /v1/apps, and deleting it there disconnects it. Only an API key with key.manage may ask, never a person signed in to the site, an app or an admin key, and the new key is never stronger than it. The key is returned only in this response. */
         post: operations["connectCodingAgent"];
         delete?: never;
         options?: never;
@@ -39178,6 +39178,12 @@ export interface operations {
                      * @example ian-mac
                      */
                     computer: string;
+                    /**
+                     * @description What the key is for: `sandboxes`, the ones it makes, or `guilds`, to join the organization's guilds as an agent of its own and nothing else. An agent that does both has a key for each.
+                     * @default sandboxes
+                     * @enum {string}
+                     */
+                    for?: "sandboxes" | "guilds";
                 };
             };
         };
