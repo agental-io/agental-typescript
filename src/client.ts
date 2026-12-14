@@ -1095,9 +1095,9 @@ export class Agental {
 
   /**
    * Turns the organization's site analytics on or off. Off deletes every site's figures at once. On Enterprise or with a
-   * server of your own, on is refused with 409 notice_required until informed is true. Pass it only once a person has been
-   * shown that these figures, page names included, are kept on agental's side, and that error logs can hold a request's
-   * details for up to 30 days. It is never sent for you.
+   * server of your own, on is refused with 409 notice_required until informed is true. Show the full notice from that
+   * response before passing informed. It describes traffic and visitor figures kept by agental, including page names,
+   * retention limits and the 30-day error logs. The SDK never opts in for you.
    */
   async setOrganizationSiteAnalytics(enabled: boolean, options: { informed?: boolean } = {}): Promise<OrganizationSiteAnalytics> {
     const body = { enabled, ...(options.informed === undefined ? {} : { informed: options.informed }) };

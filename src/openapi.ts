@@ -750,7 +750,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description A site's visits, page views, top pages, sources, countries and devices. Figures are kept for 7 days, or less under the organization's data retention, and hold no visitor's address, query or cookie. */
+        /** @description Traffic and visitor figures for one site (Network → Endpoints in the console). Figures are kept for at most 7 days, or less under the organization's data retention, and hold no visitor's address, query or cookie. */
         get: operations["getSiteAnalytics"];
         /** @description Turns one site's analytics on or off. Turning them off deletes its figures at once. */
         put: operations["setSiteAnalytics"];
@@ -821,7 +821,7 @@ export interface paths {
         };
         /** @description Whether the organization's sites are counted. */
         get: operations["getOrganizationSiteAnalytics"];
-        /** @description Turns the organization's site analytics on or off. Off deletes every site's figures at once. On Enterprise or with a server of your own, on answers 409 notice_required until informed is true: send it only after showing that these figures, page names included, are kept on agental's side, and that error logs can hold a request's details for up to 30 days. */
+        /** @description Turns the organization's endpoint analytics on or off. Off deletes all figures immediately. On Enterprise or with your own server, display the full 409 notice_required message before sending informed: true. It explains storage on agental's servers of visits, page views, automated and other requests, errors, HTTP status codes, accepted WebSocket connections, response time sums and sample counts, coverage start and daily lists including page names. Hourly figures last up to 48 hours and daily figures up to 7 days, subject to shorter retention. Error logs may hold request details for up to 30 days. */
         put: operations["setOrganizationSiteAnalytics"];
         post?: never;
         delete?: never;
@@ -6746,14 +6746,51 @@ export interface components {
             /** @description Visits: one IP address and browser on this site on one UTC day, so the count is close, not exact. Someone who returns on another day is another visit, and browsers that say they are bots are left out. */
             visits: number;
             pageViews: number;
-            /** @description Over 24h, of today UTC, as listsFrom says. */
+            /** @description Traffic through this endpoint. If absent, request totals are unavailable. */
+            traffic?: {
+                /**
+                 * Format: date-time
+                 * @description Start of available traffic, inclusive (UTC).
+                 */
+                from: string;
+                /**
+                 * Format: date-time
+                 * @description End of the report, exclusive (UTC).
+                 */
+                to: string;
+                /** @description True if counting started after the first hour or day of the selected period began. */
+                partial: boolean;
+                /** @description Final HTTP responses and answered upgrade handshakes, including scripts, bots and proxy errors after forwarding starts. */
+                requests: number;
+                /** @description Response count by final HTTP status code. The counts sum to requests. */
+                byStatus: {
+                    [key: string]: number;
+                };
+                /** @description Accepted WebSocket upgrades, included in the 101 count. */
+                webSocketConnections: number;
+                /** @description Mean time from forwarding to final headers or proxy error, in milliseconds. Null without samples. */
+                averageResponseMs: number | null;
+                /** @description UTC hours for 24h or days for 7d, including the current hour or day. */
+                series: {
+                    at: string;
+                    requests: number;
+                    /** @description True if the interval began before this collector started. Recorded counts may be incomplete. Zero then means no recorded responses, not confirmed inactivity. */
+                    uncertain?: boolean;
+                }[];
+            };
+            /** @description Requests after visitor filtering. For 24h this covers today UTC only. Use traffic.requests for the full traffic count. */
             requests: number;
-            /** @description Answers of 500 or more. Over 24h, of today UTC. */
+            /** @description Responses of 500 or more after visitor filtering. For 24h this covers today UTC only. */
             errors: number;
             /** @description 24h: against the 24 hours before. 7d: the last 3 days against the 3 before. Null with nothing to compare. */
             visitsChangePercent: number | null;
-            /** @description The first UTC day the lists and the request counts cover. */
+            /** @description The first UTC day the lists and the filtered requests and errors cover. */
             listsFrom: string;
+            /**
+             * Format: date-time
+             * @description First retained visitor bucket when retention shortens the selected period. Ignore earlier points in series. If omitted, use the whole visitor series.
+             */
+            visitorsFrom?: string;
             series: {
                 at: string;
                 visits: number;

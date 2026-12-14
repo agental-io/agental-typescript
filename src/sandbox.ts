@@ -1737,16 +1737,14 @@ export class Sandbox {
     return (await this.http.json<{ routes: HostRoute[] }>({ method: "GET", path: `${this.path}/host`, replay: true })).body.routes;
   }
 
-  // A site is what the console, the CLI and the MCP tools call a port with a public address: a route with public true that is not hidden.
-
-  /** Its sites: its ports with a public url, oldest first, without those reached only through the API or taken away. */
+  /** Sites (Network → Endpoints in the console), oldest first. Excludes removed and API-only routes. */
   async sites(): Promise<HostRoute[]> {
     return (await this.routes()).filter((route) => route.public && !route.hidden);
   }
 
   /**
    * Gives a port a url while the sandbox runs: anyone can open it, or with access "organization" only your
-   * organization's people, signed in, and keys with site.open. What listens must listen on 0.0.0.0.
+   * organization's people, signed in, and keys with site.open. Serve plain HTTP or WebSocket upgrades on 0.0.0.0.
    */
   async addSite(port: number, options: { title?: string; access?: SiteAccess } = {}): Promise<HostRoute> {
     return await this.expose(port, { title: options.title || `port-${port}`, public: true, ...(options.access ? { access: options.access } : {}) });
@@ -1773,9 +1771,10 @@ export class Sandbox {
   }
 
   /**
-   * A site's visits, page views and top pages, sources, countries, devices and browsers, over the last 7 days or 24
-   * hours. A visit is one address and browser on one site on one UTC day. Only one of this sandbox's sites: any other id is refused
-   * as not_found before anything is read.
+   * Traffic and visitor figures for one site (Network → Endpoints in the console).
+   * Use traffic.requests for all responses in the covered period. If traffic is absent, totals are unavailable.
+   * The original requests and errors apply visitor filters and cover only today UTC for 24h.
+   * A visit is one address and browser on one site on one UTC day. Other sandboxes' sites return not_found.
    */
   async siteAnalytics(siteId: string, options: { range?: "24h" | "7d" } = {}): Promise<SiteAnalytics> {
     await this.requireSite(siteId);

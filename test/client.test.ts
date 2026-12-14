@@ -716,12 +716,17 @@ test("a site is made private when added or later, only for a site of this sandbo
 test("a site's analytics are read and switched only for a site of this sandbox, and informed is sent only when given", async () => {
   const route = (id: string, port: number, changes: Record<string, unknown> = {}) => ({ id, sandboxId: "sbx_0123456789abcdef", port, title: `port-${port}`, public: true, hidden: false, url: `https://${id}.agental.site`, ...changes });
   const routes = { routes: [route("rte_1", 3000), route("rte_2", 4000, { public: false, url: null })] };
-  const report = { siteId: "rte_1", enabled: true, organizationEnabled: true, range: "24h", visits: 5 };
+  const report = { siteId: "rte_1", enabled: true, organizationEnabled: true, range: "24h", visits: 5, requests: 2 };
+  const traffic = {
+    from: "2026-11-23T10:01:00.000Z", to: "2026-11-23T10:30:00.000Z", partial: true,
+    requests: 3, byStatus: { "200": 2, "101": 1 }, webSocketConnections: 1, averageResponseMs: 12.5,
+    series: [{ at: "2026-11-23T10:00:00.000Z", requests: 3, uncertain: true }],
+  };
   const setting = { enabled: true, noticeRequired: true, keptDays: 7 };
   const { agental, sent } = scripted(
     json(200, sandbox()),
     json(200, routes),
-    json(200, report),
+    json(200, { ...report, traffic, visitorsFrom: "2026-11-23T00:00:00.000Z" }),
     json(200, routes),
     json(200, { ...report, enabled: false }),
     json(200, routes),
@@ -729,11 +734,20 @@ test("a site's analytics are read and switched only for a site of this sandbox, 
     json(200, setting),
     json(200, setting),
     json(200, setting),
+    json(200, routes),
+    json(200, report),
   );
   const box = await agental.sandboxes.get("sbx_0123456789abcdef");
-  assert.equal((await box.siteAnalytics("rte_1", { range: "24h" })).visits, 5);
+  const read = await box.siteAnalytics("rte_1", { range: "24h" });
+  assert.equal(read.visits, 5);
+  assert.equal(read.visitorsFrom, "2026-11-23T00:00:00.000Z");
+  assert.equal(read.traffic?.series[0]?.uncertain, true);
+  assert.deepEqual(read.traffic, traffic);
+  assert.deepEqual([read.requests, read.traffic?.series[0]?.requests, read.traffic?.byStatus["101"]], [2, 3, 1]);
   assert.deepEqual([sent[2]?.method, sent[2]?.path], ["GET", "/v1/host-routes/rte_1/analytics?range=24h"]);
-  assert.equal((await box.setSiteAnalytics("rte_1", false)).enabled, false);
+  const disabled = await box.setSiteAnalytics("rte_1", false);
+  assert.equal(disabled.enabled, false);
+  assert.equal(disabled.traffic, undefined);
   assert.deepEqual([sent[4]?.method, sent[4]?.path, sent[4]?.body], ["PUT", "/v1/host-routes/rte_1/analytics", { enabled: false }]);
 
   const count = sent.length + 2;
@@ -747,6 +761,9 @@ test("a site's analytics are read and switched only for a site of this sandbox, 
   assert.deepEqual(sent[8]?.body, { enabled: true });
   await agental.setOrganizationSiteAnalytics(true, { informed: true });
   assert.deepEqual(sent[9]?.body, { enabled: true, informed: true });
+  const legacy = await box.siteAnalytics("rte_1", { range: "24h" });
+  assert.deepEqual([legacy.enabled, legacy.traffic, legacy.requests], [true, undefined, 2]);
+  assert.equal(legacy.visitorsFrom, undefined);
 });
 
 function stopOf(changes: Partial<SandboxAutoStop> = {}): SandboxAutoStop {
