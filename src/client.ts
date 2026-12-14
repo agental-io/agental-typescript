@@ -540,6 +540,7 @@ class Sandboxes {
       ...(options.template ? { templateId: typeof options.template === "string" ? options.template : options.template.id } : {}),
       ...(options.size ? { size: options.size } : {}),
       ...(options.region === undefined ? {} : Array.isArray(options.region) ? { regions: options.region } : { region: options.region }),
+      ...(options.waitForRoom !== undefined ? { waitForRoom: options.waitForRoom } : {}),
       ...(options.snapshotId !== undefined ? { snapshotId: options.snapshotId } : {}),
       ...(options.image !== undefined ? { image: options.image } : {}),
       ...(options.ttlSeconds !== undefined ? { ttlSeconds: options.ttlSeconds } : {}),

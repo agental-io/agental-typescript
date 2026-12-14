@@ -71,6 +71,7 @@ function sandbox(changes: Partial<SandboxInfo> = {}): SandboxInfo {
     resources: { vcpu: 1, memoryMb: 2048, diskGb: 10 },
     error: null,
     bucketsUnwritten: null,
+    waiting: null,
     createdAt: "2026-10-13T00:00:00.000Z",
     updatedAt: "2026-10-13T00:00:00.000Z",
     stoppedAt: null,
@@ -251,6 +252,25 @@ test("a create that is accepted, cut by a proxy or uncertain is sent again with 
   assert.equal(sent.length, 5);
   assert.equal(new Set(sent.map((request) => request.headers.get("idempotency-key"))).size, 1);
   assert.equal(new Set(sent.map((request) => JSON.stringify(request.body))).size, 1);
+});
+
+test("a create waiting for room is sent again with the same key until it runs; waitForRoom false is sent as asked", async () => {
+  const waiting = { region: "eu", askedAt: "2026-12-13T12:00:00.000Z", until: "2026-12-13T12:02:30.000Z" };
+  const { agental, sent } = scripted(
+    json(202, { sandbox: sandbox({ status: "creating" }), operation: {}, waiting }),
+    json(202, { sandbox: sandbox({ status: "creating" }), operation: {}, waiting }),
+    json(201, sandbox()),
+  );
+  const made = await agental.sandboxes.create({ name: "agent-1", region: "eu" });
+  assert.equal(made.status, "running");
+  assert.equal(sent.length, 3);
+  assert.equal(new Set(sent.map((request) => request.headers.get("idempotency-key"))).size, 1);
+  assert.equal((sent[0]?.body as Record<string, unknown>)["waitForRoom"], undefined);
+
+  const refused = scripted(refusal(409, "capacity_exceeded"));
+  await assert.rejects(refused.agental.sandboxes.create({ name: "agent-2", waitForRoom: false }), (error: unknown) => error instanceof ApiError && error.code === "capacity_exceeded");
+  assert.equal((refused.sent[0]?.body as Record<string, unknown>)["waitForRoom"], false);
+  assert.equal(refused.sent.length, 1);
 });
 
 test("a create that fails for good is thrown with the API's code, and is not sent again", async () => {

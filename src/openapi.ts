@@ -81,7 +81,7 @@ export interface paths {
         /** @description Lists your sandboxes that have not been deleted, oldest first unless sort says otherwise, filtered by the query parameters. Times are a day, read as UTC, or a time with its zone, in ISO 8601. Every filter is matched against the sandbox as the response shows it: its status, its autoStopAt, its outbound rule, and its tags and metadata, with its template's counted as its own and its own value for a key winning over its template's. With metadata[key]=value, only those whose metadata has that value for that key, and with notMetadata[key]=value only those that do not; a value of * matches any value of the key, or for notMetadata a key that is not set. Without limit, every match comes in one response. With limit, one page, and nextCursor for the next; a page sorted by anything but created can miss or repeat a sandbox that changes while the pages are read. */
         get: operations["listSandboxes"];
         put?: never;
-        /** @description Creates a sandbox and returns it running, with 201. The Idempotency-Key header is required: send the same request with the same key again and you get the same sandbox, with 200, never a second one. It is made from templateId, or your default template, which gives its size, what it starts from and how long it runs unless the body says otherwise. A 202 means it is not made yet: send the same request with the same key again until it returns 201 or an error. */
+        /** @description Creates a sandbox and returns it running, with 201. The Idempotency-Key header is required: send the same request with the same key again and you get the same sandbox, with 200, never a second one. It is made from templateId, or your default template, which gives its size, what it starts from and how long it runs unless the body says otherwise. A 202 means it is not running yet, and carries the sandbox and its operation: read either until the sandbox runs or fails, or send the same request with the same key again until it returns 200, 201 or an error. Where no server has room, the create is accepted and waits for room on agental's side, unless waitForRoom is false. */
         post: operations["createSandbox"];
         delete?: never;
         options?: never;
@@ -5919,6 +5919,21 @@ export interface components {
                 /** @description When agental first saw it so. */
                 since: string;
             } | null;
+            /** @description Set while its create waits for room: no server in its region had room for it when it was asked for, so it is creating, on no server, and agental makes it as soon as there is room, until waiting.until. Null once a server takes it or its wait is given up, and for every other sandbox. */
+            waiting: {
+                /** @description The region it waits for room in. */
+                region: string;
+                /**
+                 * @description When it was first asked for under this key. Its deadline is kept from then.
+                 * @example 2026-11-05T12:00:00.000Z
+                 */
+                askedAt: string;
+                /**
+                 * @description Until when agental looks for room for it. With no room by then, the sandbox goes to error, its operation fails, both saying capacity_exceeded and the regions that have room, and the same request sent again answers 409 capacity_exceeded.
+                 * @example 2026-11-05T12:02:30.000Z
+                 */
+                until: string;
+            } | null;
             /** @description What it is doing, as last read: null when it is not running, not read yet, or where GET /v1/policy says metrics is false. */
             activity: {
                 /** @description low-cpu: for the last hour, observed with enough coverage, its CPU at its busiest stayed under the line (5% of its vCPUs unless the deployment sets another). A heuristic: an agent waiting on a model or a download is busy with almost no CPU, and nothing acts on it by itself. disk-full, memory-full: at or over the line (90%). agent-silent: the agent in its machine that runs commands, reads and writes files and serves the terminal has not answered for 15 seconds or more, so those fail until it does; it was stopped or killed from inside the sandbox, or the machine is hung. A restart of the sandbox starts it again. not-read: its server has not answered for 3 minutes, and none of the others is said. */
@@ -5998,16 +6013,19 @@ export interface components {
             updatedAt: string;
         };
         WaitingCreate: {
+            sandbox: components["schemas"]["Sandbox"] & unknown;
+            operation: components["schemas"]["Operation"] & unknown;
+            /** @description Its wait for room, as the sandbox's own waiting says it. */
             waiting: {
                 /** @description The region it waits for room in. */
                 region: string;
                 /**
-                 * @description When it was first asked for under this key. Its deadline is kept from then across every try.
+                 * @description When it was first asked for under this key. Its deadline is kept from then.
                  * @example 2026-11-05T12:00:00.000Z
                  */
                 askedAt: string;
                 /**
-                 * @description Until when a try with the same key is waited for. After it, the create is refused with 409 capacity_exceeded.
+                 * @description Until when agental looks for room for it. With no room by then, the sandbox goes to error, its operation fails, both saying capacity_exceeded and the regions that have room, and the same request sent again answers 409 capacity_exceeded.
                  * @example 2026-11-05T12:02:30.000Z
                  */
                 until: string;
@@ -6025,12 +6043,17 @@ export interface components {
              */
             size?: string;
             /**
-             * @description The region to make it in: eu (Europe: servers in the European Economic Area or the United Kingdom), us or apac, of those that have servers now. Left out, it is the region the template's start names, and where it names none, eu; main is eu. Made from a snapshot, it is the snapshot's region. A region with no servers answers 400 unsupported_region, and one asked for that is not the snapshot's answers 400 region_mismatch. When the region is full the create answers 409 capacity_exceeded, and the sandbox is not made in another.
+             * @description The region to make it in: eu (Europe: servers in the European Economic Area or the United Kingdom), us or apac, of those that have servers now. Left out, it is the region the template's start names, and where it names none, eu; main is eu. Made from a snapshot, it is the snapshot's region. A region with no servers answers 400 unsupported_region, and one asked for that is not the snapshot's answers 400 region_mismatch. When the region is full the create waits for room there, as waitForRoom says, and the sandbox is never made in another.
              * @example eu
              */
             region?: string;
             /**
-             * @description In place of region: up to three regions in the order to try them. It is made in the first of them that has room, and regions with no servers are passed over. When none has room it answers 409 capacity_exceeded, with regionsWithRoom. Not with region.
+             * @description What happens when no server in the region has room for it right now. Left out or true, the create is accepted with 202 and waits: agental makes the sandbox as soon as there is room, for up to two and a half minutes, and fails it after that. false refuses it at once with 409 capacity_exceeded, which names the regions that have room, and makes nothing: for a caller that would rather try another region than wait.
+             * @example true
+             */
+            waitForRoom?: boolean;
+            /**
+             * @description In place of region: up to three regions in the order to try them. It is made in the first of them that has room, and regions with no servers are passed over. When none has room it waits for room, as waitForRoom says, and then fails with capacity_exceeded and regionsWithRoom. Not with region.
              * @example [
              *       "eu",
              *       "us"
@@ -13221,7 +13244,7 @@ export interface operations {
                     "application/json": components["schemas"]["Sandbox"];
                 };
             };
-            /** @description Not made yet: send the same request again with the same Idempotency-Key in 10 seconds. With sandbox and operation, the create was accepted and its host result is uncertain. With waiting, no server has room for it right now: nothing is made, and a try with the same key places it as soon as there is room, until waiting.until, kept from its first try. After that it is refused with 409 capacity_exceeded. */
+            /** @description Accepted, and not running yet. Both forms carry the sandbox and its operation. With waiting, no server in its region has room for it right now: the sandbox is creating, on no server, and agental makes it as soon as there is room, with nothing more sent, until waiting.until. With no room by then the sandbox goes to error and its operation fails, saying capacity_exceeded and the regions that have room; the same request sent again then answers 409 capacity_exceeded. Without waiting, the create was accepted and its server's result is uncertain. Either way, read the sandbox or the operation, or send the same request again with the same Idempotency-Key: it answers 202 while this lasts, and makes no second sandbox. */
             202: {
                 headers: {
                     [name: string]: unknown;

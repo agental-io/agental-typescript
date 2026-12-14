@@ -102,10 +102,19 @@ export interface CreateOptions extends BurstOptions {
   /**
    * The region to make it in, as "eu", or several to try in order, as ["eu", "us"]: it is
    * made in the first that has room. Left out, the default region. regions() lists them.
-   * When none has room it throws ApiError capacity_exceeded, whose regionsWithRoom says
-   * where there is.
+   * When none has room, create() waits for room as waitForRoom says, and then throws ApiError
+   * capacity_exceeded, whose regionsWithRoom says where there is.
    */
   region?: string | string[];
+  /**
+   * What happens when no server in the region has room right now. Left out or true, agental
+   * waits for room, up to two and a half minutes, and create() returns once the sandbox runs.
+   * The wait is the server's: a create whose process dies meanwhile is made all the same, and
+   * runs, and is billed, until it is stopped or deleted. false throws ApiError
+   * capacity_exceeded at once, with regionsWithRoom, for a caller that would rather try
+   * another region than wait.
+   */
+  waitForRoom?: boolean;
   /**
    * Make the sandbox from one of your snapshots: it starts with the disk as the snapshot
    * holds it. Left out, the template's start says. null makes a new machine whatever it says.
