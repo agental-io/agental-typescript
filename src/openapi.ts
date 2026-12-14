@@ -219,7 +219,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Starts a stopped sandbox and returns it running, with 200. It boots from its disk, so processes from before the stop are gone; a paused one resumes, as POST /v1/sandboxes/{id}/resume does. A running sandbox is returned as it is. An archived sandbox returns 202 while its disk is brought back: read it until its status is running. So does one whose server is too full to start it: its disk moves to a server in its region with room, and it starts there, for one start's burst fee. Where none has room, or it cannot move (it has snapshots, or is paused), the start is accepted with 202 all the same and waits up to two and a half minutes for room: it starts as soon as there is some, and otherwise ends stopped again, error saying why, its disk as it was and the start not charged. */
+        /** @description Starts a stopped sandbox and returns it running, with 200. It boots from its disk, so processes from before the stop are gone; a paused one resumes, as POST /v1/sandboxes/{id}/resume does. A running sandbox is returned as it is. An archived sandbox returns 202 while its disk is brought back: read it until its status is running. So does one whose server is too full to start it: its disk moves to a server in its region with room, and it starts there, for one start's burst fee. A paused sandbox needs a server that can resume its saved memory. A sandbox with snapshots can move only with verified copies. If it cannot move or no server has room, the start returns 202 and can wait up to two and a half minutes for room. If that wait expires, it stays stopped or paused with its files intact. The start costs nothing and error says why. */
         post: operations["startSandbox"];
         delete?: never;
         options?: never;
@@ -407,7 +407,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Resumes a paused sandbox (POST /v1/sandboxes/{id}/pause): it carries on from where it was, with every process as it was, and is returned running with 200. A paused sandbox that is archived returns 202 while it is brought back: read it until its status is running. One whose server is too full is not moved, since its memory stays on that server: its resume is accepted with 202 and waits up to two and a half minutes for room there; it resumes as soon as there is some, and otherwise ends paused again, error saying why, its memory and files as they were and the resume not charged. A sandbox stopped with its disk only is refused with 409 not_paused: start it instead. A running sandbox is returned as it is. If no server can bring its memory back now, it is refused with 409 memory_cannot_resume, and its files and memory are kept; POST /v1/sandboxes/{id}/start with withoutMemory boots it from its files and lets that memory go. */
+        /** @description Resumes a paused sandbox (POST /v1/sandboxes/{id}/pause): it carries on from where it was, with every process as it was, and is returned running with 200. A paused sandbox that is archived returns 202 while it is brought back: read it until its status is running. If its server is full, a standard sandbox can move with its saved memory to a compatible agental server in the same region. The original stays in place until the transfer and any snapshot checks succeed. The resume returns 202 and can wait up to two and a half minutes for room. If that wait expires, it stays paused with its files and memory intact. The resume costs nothing and error says why. A sandbox stopped with its disk only is refused with 409 not_paused: start it instead. A running sandbox is returned as it is. If no server can bring its memory back now, it is refused with 409 memory_cannot_resume, and its files and memory are kept; POST /v1/sandboxes/{id}/start with withoutMemory boots it from its files and lets that memory go. */
         post: operations["resumeSandbox"];
         delete?: never;
         options?: never;
@@ -3550,6 +3550,23 @@ export interface paths {
         get?: never;
         /** @description Turns auto-reload on or off: when the account's credits run out, its saved card is charged for a top-up of the chosen size. Send dollars as null to turn it off. */
         put: operations["setBillingAutoReload"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/billing/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description For an operator's own account alone (an organization in which everyone is an operator and nothing is at Stripe): puts it on a plan at once, with no checkout. Its limits become the plan's; it keeps its billing month; no plan gives it credits, which an operator gives by hand, and it is stopped when they run out, Business too. Only an operator signed in to the console with two-factor on, never a key. A customer buys a plan with POST /v1/billing/checkout. */
+        put: operations["chooseOperatorPlan"];
         post?: never;
         delete?: never;
         options?: never;
@@ -8816,9 +8833,14 @@ export interface components {
             /** @description Your current Inference requests in organizations you can access. Empty for API keys. */
             inferenceRequests: {
                 /** @enum {string} */
-                model: "qwen3.8-27b" | "qwen4-35b-a3b" | "other" | "any";
+                model: "qwen4-35b-a3b" | "qwen3.8-27b" | "qwen3.5-9b" | "gemma-4-31b" | "gemma-4-26b-a4b" | "gpt-oss-20b" | "nemotron-3.5-lightning" | "glm-4.7-flash" | "mistral-nemo-12b" | "other" | "any";
                 /** @enum {string} */
                 workload: "coding" | "evals" | "rl" | "batch" | "other";
+                /**
+                 * @description How many agents the person expects to run at once. Omit to keep the current answer, or send null to clear it. An unanswered question differs from unsure.
+                 * @enum {string|null}
+                 */
+                concurrency: "1" | "2-5" | "6-20" | "21-100" | "101+" | "unsure" | null;
                 modelName: string | null;
                 createdAt: string;
                 updatedAt: string;
@@ -9106,9 +9128,14 @@ export interface components {
         };
         InferenceRequest: {
             /** @enum {string} */
-            model: "qwen3.8-27b" | "qwen4-35b-a3b" | "other" | "any";
+            model: "qwen4-35b-a3b" | "qwen3.8-27b" | "qwen3.5-9b" | "gemma-4-31b" | "gemma-4-26b-a4b" | "gpt-oss-20b" | "nemotron-3.5-lightning" | "glm-4.7-flash" | "mistral-nemo-12b" | "other" | "any";
             /** @enum {string} */
             workload: "coding" | "evals" | "rl" | "batch" | "other";
+            /**
+             * @description How many agents the person expects to run at once. Omit to keep the current answer, or send null to clear it. An unanswered question differs from unsure.
+             * @enum {string|null}
+             */
+            concurrency: "1" | "2-5" | "6-20" | "21-100" | "101+" | "unsure" | null;
             modelName: string | null;
             createdAt: string;
             updatedAt: string;
@@ -14932,7 +14959,7 @@ export interface operations {
                     "application/json": components["schemas"]["Sandbox"];
                 };
             };
-            /** @description The sandbox is archived, so the resume was accepted and its machine is being brought back; or its server is too full to resume it now, and the resume waits up to two and a half minutes for room there. It is answered with the status restoring. Read it every 10 seconds until its status is running. If it is paused again, the resume failed or found no room in that time, and error says why. */
+            /** @description The sandbox is being restored, moving to a compatible server, or waiting up to two and a half minutes for room. It is answered with the status restoring. Read it every 10 seconds until its status is running. If it is paused again, the resume failed or found no room in that time, and error says why. */
             202: {
                 headers: {
                     [name: string]: unknown;
@@ -14959,7 +14986,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description not_paused: the sandbox is stopped with its disk only, so there is nothing to resume; start it with POST /v1/sandboxes/{id}/start. invalid_state: the sandbox is neither running nor stopped, as one still being created or in error. under_way: it is being resized. capacity_exceeded: its server has no address free on its network to run it, or it is archived and every server that can bring its memory back is full; try again later, or start it with withoutMemory, which lets the memory go. One whose server is too full is not refused so: its resume waits, with 202. memory_cannot_resume: no server can load its memory now; its files and memory are kept, and a start with withoutMemory boots it from its files. */
+            /** @description not_paused: the sandbox is stopped with its disk only, so there is nothing to resume; start it with POST /v1/sandboxes/{id}/start. invalid_state: the sandbox is neither running nor stopped, as one still being created or in error. under_way: it is being resized. capacity_exceeded: its server has no address free on its network to run it, or it is archived and every server that can bring its memory back is full; try again later, or start it with withoutMemory, which lets the memory go. If its server is full, a resume can move or wait with 202. memory_cannot_resume: no server can load its memory now; its files and memory are kept, and a start with withoutMemory boots it from its files. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -25738,9 +25765,14 @@ export interface operations {
                     /** Format: uuid */
                     revision: string | null;
                     /** @enum {string} */
-                    model: "qwen3.8-27b" | "qwen4-35b-a3b" | "other" | "any";
+                    model: "qwen4-35b-a3b" | "qwen3.8-27b" | "qwen3.5-9b" | "gemma-4-31b" | "gemma-4-26b-a4b" | "gpt-oss-20b" | "nemotron-3.5-lightning" | "glm-4.7-flash" | "mistral-nemo-12b" | "other" | "any";
                     /** @enum {string} */
                     workload: "coding" | "evals" | "rl" | "batch" | "other";
+                    /**
+                     * @description How many agents the person expects to run at once. Omit to keep the current answer, or send null to clear it. An unanswered question differs from unsure.
+                     * @enum {string|null}
+                     */
+                    concurrency?: "1" | "2-5" | "6-20" | "21-100" | "101+" | "unsure" | null;
                     modelName?: string;
                 };
             };
@@ -29431,15 +29463,6 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description dev_key_permanent: the seeded dev key cannot be deleted. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
         };
     };
     setApiKeyAllowFrom: {
@@ -30031,6 +30054,63 @@ export interface operations {
             };
             /** @description billing_unavailable: the payment provider did not respond. Try again in a moment. */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    chooseOperatorPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description The plan to be on from now.
+                     * @enum {string}
+                     */
+                    plan: "free" | "pro" | "business";
+                };
+            };
+        };
+        responses: {
+            /** @description The account's billing state, on its new plan. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Billing"];
+                };
+            };
+            /** @description invalid_request: the key belongs to no account or organization, so it has no billing. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description session_required: a key was used; only an operator signed in to the console chooses a plan here. forbidden: the caller is not an operator with two-factor on. not_operator_account: the organization is not an operator's own account. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description sponsored: the account runs on its sponsorship's plan until that ends. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
