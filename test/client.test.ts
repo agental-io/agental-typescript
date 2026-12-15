@@ -1428,6 +1428,68 @@ test("a template's outbound rule is read and replaced by calls of its own, and a
   assert.equal(sent.length, 9);
 });
 
+test("buckets are listed, read, made and deleted by name, and one still named is refused", async () => {
+  const bucket = (name: string, state = "ready") => ({ id: "bkt_0123456789abcdef", name, region: "eu", state, createdAt: "2026-12-15T00:00:00.000Z" });
+  const { agental, sent } = scripted(
+    json(200, { buckets: [bucket("datasets")] }),
+    json(200, bucket("datasets")),
+    json(201, bucket("results")),
+    json(201, bucket("models")),
+    json(200, bucket("results", "deleting")),
+    refusal(409, "bucket_in_use"),
+  );
+  assert.deepEqual(await agental.buckets.list(), [bucket("datasets")]);
+  assert.deepEqual(await agental.buckets.get("data/sets"), bucket("datasets"));
+  assert.deepEqual(await agental.buckets.create("results"), bucket("results"));
+  assert.equal((await agental.buckets.create("models", { region: "eu" })).name, "models");
+  // A delete gives the bucket as it now is: its files are still being removed.
+  assert.equal((await agental.buckets.delete("results")).state, "deleting");
+  await assert.rejects(agental.buckets.delete("datasets"), (error: unknown) => error instanceof ApiError && error.status === 409 && error.code === "bucket_in_use");
+  assert.deepEqual(
+    sent.map((one) => [one.method, one.path, one.body]),
+    [
+      ["GET", "/v1/buckets", undefined],
+      ["GET", "/v1/buckets/data%2Fsets", undefined],
+      ["POST", "/v1/buckets", { name: "results" }],
+      ["POST", "/v1/buckets", { name: "models", region: "eu" }],
+      ["DELETE", "/v1/buckets/results", undefined],
+      ["DELETE", "/v1/buckets/datasets", undefined],
+    ],
+  );
+});
+
+test("a template's buckets are read and replaced whole, and what was read can be sent back", async () => {
+  const datasets = { bucket: "datasets", bucketId: "bkt_0000000000000001", readOnly: true, prefix: null };
+  const results = { bucket: "results", bucketId: "bkt_0000000000000002", readOnly: false, prefix: "runs/{sandbox}" };
+  const { agental, sent } = scripted(
+    json(200, template({ buckets: [datasets] })),
+    json(200, { buckets: [datasets] }),
+    new TypeError("fetch failed"),
+    json(200, { buckets: [datasets, results] }),
+    refusal(404, "bucket_not_found"),
+    json(200, { buckets: [] }),
+  );
+  const made = await agental.templates.get("tpl_0000000000000002");
+  assert.deepEqual(made.info.buckets, [datasets]);
+  const read = await made.buckets();
+  assert.deepEqual(read, [datasets]);
+  assert.deepEqual([sent[1]?.method, sent[1]?.path, sent[1]?.body], ["GET", "/v1/templates/tpl_0000000000000002/buckets", undefined]);
+
+  // The API refuses a field it does not take, so a bucketId that was read is not sent. A lost answer is sent again.
+  const whole = { buckets: [{ bucket: "datasets", readOnly: true, prefix: null }, { bucket: "results", prefix: "runs/{sandbox}" }] };
+  assert.deepEqual(await made.setBuckets([...read, { bucket: "results", prefix: "runs/{sandbox}" }]), [datasets, results]);
+  assert.deepEqual([sent[2]?.method, sent[2]?.path, sent[2]?.body], ["PUT", "/v1/templates/tpl_0000000000000002/buckets", whole]);
+  assert.deepEqual(sent[3]?.body, whole);
+  // What the template says of itself follows, and a refusal leaves it as it was.
+  assert.deepEqual(made.info.buckets, [datasets, results]);
+  await assert.rejects(made.setBuckets([{ bucket: "gone" }]), (error: unknown) => error instanceof ApiError && error.status === 404 && error.code === "bucket_not_found");
+  assert.deepEqual(made.info.buckets, [datasets, results]);
+
+  assert.deepEqual(await made.setBuckets([]), []);
+  assert.deepEqual(sent[5]?.body, { buckets: [] });
+  assert.deepEqual(made.info.buckets, []);
+});
+
 test("a sandbox's readings, every sandbox's at one moment and how many were running are asked for with what was given", async () => {
   const read: SandboxMetrics = {
     sandboxId: "sbx_0123456789abcdef",

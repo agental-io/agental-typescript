@@ -10,6 +10,8 @@ import type {
   SpotOptions,
   SshKey,
   TemplateApplied,
+  TemplateBucket,
+  TemplateBucketInput,
   TemplateInfo,
   TemplateNetwork,
   TemplateSandbox,
@@ -293,6 +295,30 @@ export class Template {
     return set;
   }
 
+  /** The buckets a sandbox on it reaches as S3, in the order they were set. None were set: an empty list. */
+  async buckets(): Promise<TemplateBucket[]> {
+    return (await this.http.json<{ buckets: TemplateBucket[] }>({ method: "GET", path: `${this.path}/buckets`, replay: true })).body.buckets;
+  }
+
+  /**
+   * Sets the buckets a sandbox on it reaches, in place of the ones it named: the whole list is
+   * sent each time, at most 8, each bucket once, and [] takes them all off. What buckets() gave
+   * can be sent back with a bucket more or less.
+   *
+   * A sandbox made from it has them from its first boot. To give a running one its buckets, or end
+   * its access to one, stop it and start it: apply() does neither (see apply). A sandbox
+   * reaches only buckets of its own region: a create or start in another is refused with
+   * bucket_region_mismatch. It takes a key with template.write and bucket.write, and
+   * network.write too for a bucket to write to on a template whose outbound rule is not open.
+   */
+  async setBuckets(buckets: TemplateBucketInput[]): Promise<TemplateBucket[]> {
+    // Only what the API takes: an entry from buckets() has its bucketId as well, which it refuses.
+    const body = { buckets: buckets.map(({ bucket, readOnly, prefix }) => ({ bucket, readOnly, prefix })) };
+    const set = (await this.http.json<{ buckets: TemplateBucket[] }>({ method: "PUT", path: `${this.path}/buckets`, body, replay: true })).body.buckets;
+    this.info = { ...this.info, buckets: set };
+    return set;
+  }
+
   /** Where the web traffic of a sandbox made from it leaves. One that was never set is box: from its server. */
   async egress(): Promise<Egress> {
     return (await this.http.json<Egress>({ method: "GET", path: `${this.path}/egress`, replay: true })).body;
@@ -375,7 +401,8 @@ export class Template {
   /**
    * Brings running sandboxes on it up to date with it now: the ones named, or all of them.
    * Nothing is restarted. A stopped one takes it when it next starts. One whose server did
-   * not take the outbound rule is in failed, and is held to the rule it had.
+   * not take the outbound rule is in failed, and is held to the rule it had. While the template
+   * names a bucket, every running sandbox is in failed, whatever was changed: stop it and start it.
    */
   async apply(sandboxIds?: string[]): Promise<TemplateApplied> {
     const body = sandboxIds === undefined ? {} : { sandboxIds };

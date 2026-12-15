@@ -4,6 +4,7 @@ import { AuditLog } from "./audit-log.js";
 import { OrgSshKeys } from "./org-ssh-keys.js";
 import { Subscriptions } from "./subscriptions.js";
 import { Tailscale } from "./tailscale.js";
+import { Buckets } from "./buckets.js";
 import { Connections } from "./connections.js";
 import { Guilds } from "./guilds.js";
 import { Images } from "./images.js";
@@ -1010,6 +1011,8 @@ export class Agental {
   readonly templates: Templates;
   /** Your organization's images, built from a Dockerfile that starts FROM agental, for sandboxes and templates to start from. */
   readonly images: Images;
+  /** Your organization's buckets: files kept until you delete them, which the sandboxes of the templates that name them read and write as S3. */
+  readonly buckets: Buckets;
   /** The account's API keys: what each may do, which sandboxes and templates it reaches, until when, and from where. */
   readonly apiKeys: ApiKeys;
   /** The account's secrets, sealed here before they are sent so that only agental's servers can open them: templates and sandboxes use them. */
@@ -1046,6 +1049,7 @@ export class Agental {
     this.snapshots = new Snapshots(this.http);
     this.templates = new Templates(this.http);
     this.images = new Images(this.http);
+    this.buckets = new Buckets(this.http);
     this.apiKeys = new ApiKeys(this.http);
     this.secrets = new AccountSecrets(this.http);
     this.sshKeys = new OrgSshKeys(this.http);

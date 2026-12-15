@@ -359,6 +359,16 @@ export type PlainVariable = Schemas["PlainVariable"];
  * Its value is never given back, to its owner or anyone.
  */
 export type HiddenVariable = Schemas["HiddenVariable"];
+/** A bucket: its name, the region it stays in, and its state. ready is in use; deleting is one whose delete was asked, its files being removed from storage. */
+export type Bucket = Schemas["Bucket"];
+/** A bucket a template names: what a sandbox on it addresses as s3://bucket/..., whether it may only read, and the folder it sees as the whole of it. */
+export type TemplateBucket = Schemas["TemplateBucket"];
+/**
+ * A bucket for a template to name: bucket is its name or its id. readOnly left out is false: the
+ * sandbox reads and writes. prefix is a folder of the bucket the sandbox sees as the whole of
+ * it, as "runs/{sandbox}", where {sandbox} is each sandbox's id; left out or null, the whole bucket.
+ */
+export type TemplateBucketInput = Schemas["TemplateBucketsInput"]["buckets"][number];
 /** What a sandbox made from a template starts as: its size, a snapshot or a new machine, and how many seconds it runs after each start. */
 export type TemplateStart = Schemas["TemplateStart"];
 /** What a sandbox made from a template is given for SSH as it is made: whether SSH is turned on, and the keys let in. */

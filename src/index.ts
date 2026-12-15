@@ -11,6 +11,7 @@ export { Subscriptions, type AgentChoice, type AgentUse, type Subscription, type
 export { Tailscale } from "./tailscale.js";
 export { ConnectionAppsApi, Connections, type ConnectionAppInput, type ConnectionApps, type ConnectOptions } from "./connections.js";
 export { Guilds } from "./guilds.js";
+export { Buckets } from "./buckets.js";
 export { ImageBuild, Images, type ImageBuildOptions } from "./images.js";
 export { ROOT_PUBLIC_KEYS, SEALED_PURPOSES, SEALED_SUITE, SealingError, seal, verifySealingKey } from "./sealed.js";
 export type { SealedEnvelope, SealedPurpose, SealingKey, SecretToSeal } from "./sealed.js";
@@ -27,6 +28,7 @@ export type {
   Billing,
   PostpaidMonth,
   BrowserState,
+  Bucket,
   BurstFee,
   BurstQuote,
   Limits,
@@ -200,6 +202,8 @@ export type {
   RunsOnJobs,
   RunsOnUsage,
   TemplateApplied,
+  TemplateBucket,
+  TemplateBucketInput,
   TemplateInfo,
   TemplateNetwork,
   TemplateSandbox,

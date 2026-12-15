@@ -1320,6 +1320,7 @@ export class Sandbox {
   /**
    * Puts it on another template of your account. It has that template's variables and
    * files from its next command, without a restart. Its size, its disk and its own secrets stay.
+   * While it runs, a template that names a bucket is refused with bucket_unavailable: stop it first.
    */
   async setTemplate(template: Template | string): Promise<SandboxTemplate> {
     const templateId = typeof template === "string" ? template : template.id;
