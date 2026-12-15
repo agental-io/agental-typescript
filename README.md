@@ -581,11 +581,11 @@ Your sandboxes' history is the output of their commands, their agent conversatio
 
 ```ts
 const retention = await agental.getDataRetention();
-console.log(retention.keepDays, retention.retained); // 30, and what agental keeps for periods of its own
+console.log(retention.keepDays, retention.retained); // 30, and how long each kind of data is kept
 await agental.setDataRetention(7); // 1, 7, 30 or 90 days, or null until the sandbox is deleted
 ```
 
-History older than that is deleted within the hour and cannot be brought back. A deleted sandbox's history goes with it, whatever is set.
+After sandbox deletion the next clean-up removes command records and conversations. Events are eligible for removal once a day old. Explicitly saved episode results include a separate copy of recent output. A fixed period keeps these results from command completion even after sandbox deletion. Changing the period removes results outside it immediately. Passing `null` immediately removes results from deleted sandboxes. Other expired history goes within the hour. You cannot undo these deletions.
 
 ## Email
 

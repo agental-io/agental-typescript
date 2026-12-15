@@ -1641,14 +1641,14 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Returns how long the account keeps its sandboxes' history: command output, agent conversations, events and job runs (each job always keeps its newest 10 runs that ran, and its newest run, however old). Whatever is set, a deleted sandbox's history is deleted with it, and its events a day later; the jobs that ran in it are kept, paused, with their runs. */
+        /** @description Returns how long the account keeps its sandboxes' history: command output, agent conversations, events and job runs (each job always keeps its newest 10 runs that ran, and its newest run, however old). After sandbox deletion the next clean-up removes command records and conversations. Events are eligible for removal once a day old. Jobs stay paused with their runs. Explicitly saved episode results include a separate copy of recent output. A fixed period runs from command completion even after sandbox deletion. With no fixed period, results go with the sandbox. */
         get: operations["getDataRetention"];
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        /** @description Sets how long the account keeps its sandboxes' history. History older than the new period is deleted by the next clean-up, within the hour, and cannot be recovered; copies in database backups last 30 days longer. */
+        /** @description Sets how long the account keeps its sandboxes' history. Changing the period immediately removes explicitly saved episode results outside it. A fixed period counts from command completion. Setting keepDays to null removes results from already deleted sandboxes and ties future removal to sandbox deletion. When keepDays is omitted, enabled set to false has the same effect. Other expired history goes by the next clean-up, within the hour. You cannot undo these deletions. Database backups can last 30 days longer. */
         patch: operations["updateDataRetention"];
         trace?: never;
     };
@@ -7488,7 +7488,7 @@ export interface components {
             billing: "not_configured";
         };
         DataRetention: {
-            /** @description Days history is kept: 1, 7, 30 or 90. null keeps it until the sandbox is deleted. */
+            /** @description Keep history for 1, 7, 30 or 90 days. Use null to keep it until sandbox deletion and immediately remove saved episode results from deleted sandboxes. */
             keepDays: 1 | 7 | 30 | 90 | null;
             /** @description Whether history is deleted on a schedule, which is when keepDays is not null. */
             enabled: boolean;
@@ -7496,7 +7496,7 @@ export interface components {
             choices: number[];
             /** @description The period an account gets until it chooses one. */
             defaultKeepDays: number;
-            /** @description What the last clean-up that deleted any of the account's history removed. Null until one has. */
+            /** @description The last clean-up that removed command output, conversations or events. Null until one has. Excludes saved episode results. */
             lastCleared: {
                 /** @description When the clean-up ran, ISO 8601. */
                 at: string;
@@ -7504,7 +7504,7 @@ export interface components {
                 conversations: number;
                 events: number;
             } | null;
-            /** @description Data agental keeps for fixed periods of its own, which the account cannot change. */
+            /** @description What agental keeps and how the chosen period applies. */
             retained: {
                 what: string;
                 kept: string;
@@ -21001,9 +21001,15 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    /** @description Days history is kept: 1, 7, 30 or 90. null keeps it until the sandbox is deleted. */
+                    /** @description Keep history for 1, 7, 30 or 90 days. Use null to keep it until sandbox deletion and immediately remove saved episode results from deleted sandboxes. */
                     keepDays?: 1 | 7 | 30 | 90 | null;
-                    /** @description Legacy; use keepDays. false is the same as keepDays null; true restores the period set before, or the default. */
+                    /** @description Save only if the caller and setting still match. Use the X-Agental-Retention-User and X-Agental-Retention-Org headers and keepDays from GET /v1/data-retention. */
+                    expected?: {
+                        userId: string;
+                        organizationId: string;
+                        keepDays: 1 | 7 | 30 | 90 | null;
+                    };
+                    /** @description Legacy. Ignored when keepDays is supplied. Otherwise false is equivalent to keepDays null. True keeps the current fixed period or changes null to 30 days, immediately removing saved results older than 30 days. */
                     enabled?: boolean;
                 };
             };
@@ -21029,6 +21035,15 @@ export interface operations {
             };
             /** @description Not found. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description retention_changed: the account, organization or period changed. Read the setting again before saving. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -1488,7 +1488,7 @@ export class Agental {
   /**
    * How long your sandboxes' history is kept: the output of their commands, their agent
    * conversations and their events. keepDays is 1, 7, 30 or 90, or null to keep it until the
-   * sandbox is deleted; 30 until you choose. retained lists what is kept for periods agental sets.
+   * sandbox is deleted; 30 until you choose. retained lists what is kept and how the period applies.
    */
   async getDataRetention(): Promise<DataRetention> {
     return (await this.http.json<DataRetention>({ method: "GET", path: "/v1/data-retention", replay: true })).body;
@@ -1496,8 +1496,10 @@ export class Agental {
 
   /**
    * Sets how long your sandboxes' history is kept: 1, 7, 30 or 90 days, or null until the
-   * sandbox is deleted. History older than that is deleted within the hour and cannot be
-   * brought back. A deleted sandbox's history is deleted with it, whatever is set, its events a day later.
+   * sandbox is deleted. A fixed period keeps explicitly saved episode results and their
+   * output from command completion, even after sandbox deletion. A change immediately
+   * removes results outside that period. Passing null immediately removes results from
+   * deleted sandboxes. Other expired history goes within the hour. Deletions are final.
    */
   async setDataRetention(keepDays: 1 | 7 | 30 | 90 | null): Promise<DataRetention> {
     return (await this.http.json<DataRetention>({ method: "PATCH", path: "/v1/data-retention", body: { keepDays }, replay: true })).body;
