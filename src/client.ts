@@ -1590,10 +1590,11 @@ export class Agental {
   }
 
   /**
-   * Everything agental keeps about your account and the person behind it: the account, its
-   * sessions with the address and browser each began from, its keys by name, billing,
-   * payments, usage, and what it has made. Secrets are named, never given. Closing an
-   * account is not here: only a person signed in to the console can close one.
+   * What agental keeps about your account and the person behind it: the account, its keys by
+   * name, billing, payments, usage, and what it has made. Secrets are named, never given. It
+   * needs a key made in your own organization: one made in a team is refused with
+   * session_required. Your sessions and your keys in teams are only in the export you download
+   * signed in to the console, and only there can you close your account.
    */
   async exportAccount(): Promise<AccountExport> {
     return (await this.http.json<AccountExport>({ method: "GET", path: "/v1/me/export", replay: true })).body;

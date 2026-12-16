@@ -2430,7 +2430,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Downloads, as a JSON attachment, everything agental keeps about the account and the person behind it: the account, its sessions with the IP address and browser each started from, API keys, billing, payments, usage, and the sandboxes, templates and other things it created. Secrets are listed by name only, never with values. Files inside sandboxes are not included: read them through the rest of the API. */
+        /** @description Downloads, as a JSON attachment, everything agental keeps about the account and the person behind it: the account, its sessions with the IP address and browser each started from, API keys, billing, payments, usage, and the sandboxes, templates and other things it created. An API key made in the account's own organization gets it without the sessions, the support tickets and the keys made in teams; a key made in a team is refused. Secrets are listed by name only, never with values. Files inside sandboxes are not included: read them through the rest of the API. */
         get: operations["exportAccount"];
         put?: never;
         post?: never;
@@ -2978,7 +2978,7 @@ export interface paths {
         };
         /** @description The buckets a sandbox on the template reaches as S3, at its server's gateway, in the order they were set. */
         get: operations["getTemplateBuckets"];
-        /** @description Sets the buckets a sandbox on the template reaches, in place of the ones it named. The whole list is sent each time. Each is one of your organization's buckets, by name or id, named once, at most 8: read-only, or to read and write; the whole bucket, or a folder of it (prefix, where {sandbox} is each sandbox's id). A sandbox reaches only buckets of its own region: a create or start in another region than a named bucket's is refused. A sandbox made from the template has them from its first boot; one already on it takes the change when it next starts, or now when POST /v1/templates/{id}/apply names it. It raises the template's revision. Sent again with the buckets it has, it changes nothing. Takes the actions template.write and bucket.write, and network.write as well for a bucket to read and write on a template whose outbound rule is not open, since such a bucket is a way out of the sandbox and into it. A key held to some sandboxes or templates cannot set them. */
+        /** @description Sets the buckets a sandbox on the template reaches, in place of the ones it named. The whole list is sent each time. Each is one of your organization's buckets, by name or id, named once, at most 8: read-only, or to read and write; the whole bucket, or a folder of it (prefix, where {sandbox} is each sandbox's id). A sandbox reaches only buckets of its own region: a create or start in another region than a named bucket's is refused. A sandbox made from the template has them from its first boot; one already on it takes the change when it next starts. A running one takes it without a restart only where the template now names no bucket: POST /v1/templates/{id}/apply then ends its access to the buckets it had before it answers, and a sandbox whose server does not confirm that is named in failed and keeps them. A template that names buckets is not applied to a running sandbox: it is named in failed, and takes them when you stop it and start it again. It raises the template's revision. Sent again with the buckets it has, it changes nothing. Takes the actions template.write and bucket.write, and network.write as well for a bucket to read and write on a template whose outbound rule is not open, since such a bucket is a way out of the sandbox and into it. A key held to some sandboxes or templates cannot set them. */
         put: operations["setTemplateBuckets"];
         post?: never;
         delete?: never;
@@ -3066,7 +3066,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Brings running sandboxes on the template up to date with it now: all of them, or the ones named. It is the only call that changes a running sandbox because of its template; a change to a template reaches the others when they next start. Their next command gets the template's variables as they are now, with each sandbox's own on top. Its files are written to their disks now, where that can be done, and before their next command in any case. Each is held to the template's outbound rule, with its own addresses on top, from when this answers: its server is told first, one sandbox at a time, and one whose server does not take it is named in failed and left as it was. Nothing is restarted. Every open connection the rule now forbids, from the sandbox or through its proxy, is cut by the time this answers: the program in the sandbox sees it reset, and the far end hears nothing more. Connections the rule still allows carry on untouched, as do SSH sessions into the sandbox, its public addresses and the desktop. */
+        /** @description Brings running sandboxes on the template up to date with it now: all of them, or the ones named. It is the only call that changes a running sandbox because of its template; a change to a template reaches the others when they next start. Their next command gets the template's variables as they are now, with each sandbox's own on top. Its files are written to their disks now, where that can be done, and before their next command in any case. Each is held to the template's outbound rule, with its own addresses on top, from when this answers: its server is told first, one sandbox at a time, and one whose server does not take it is named in failed and left as it was. A running sandbox is not given buckets: while the template names any, it is named in failed. Where the template names none, a sandbox that had buckets no longer reaches them once it is in applied. Nothing is restarted. Every open connection the rule now forbids, from the sandbox or through its proxy, is cut by the time this answers: the program in the sandbox sees it reset, and the far end hears nothing more. Connections the rule still allows carry on untouched, as do SSH sessions into the sandbox, its public addresses and the desktop. */
         post: operations["applyTemplate"];
         delete?: never;
         options?: never;
@@ -3083,7 +3083,7 @@ export interface paths {
         };
         /** @description Which template the sandbox is on, whether it is up to date with it, and the names of what it has from it. */
         get: operations["getSandboxTemplate"];
-        /** @description Puts the sandbox on another template of its account. It has that template's variables and files from its next command, running or not, without a restart, and is up to date with it. It is held to the template's outbound rule, with its own addresses on top, at once: a running one from when this answers, and a stopped one from its next start. Its size and what it started from stay as they are, and so do its secrets and addresses of its own. */
+        /** @description Puts the sandbox on another template of its account. It has that template's variables and files from its next command, running or not, without a restart, and is up to date with it. It is held to the template's outbound rule, with its own addresses on top, at once: a running one from when this answers, and a stopped one from its next start. A running one that had buckets no longer reaches them when this answers, where the template names none, and is refused while it names any. Its size and what it started from stay as they are, and so do its secrets and addresses of its own. */
         put: operations["setSandboxTemplate"];
         post?: never;
         delete?: never;
@@ -21334,7 +21334,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description link_expired: the link has ended: its time ran out, its sandbox stopped or was deleted since it was made, or whoever made it may no longer reach the sandbox (its API key deleted or expired, or its account out of the sandbox's organization). Make a new one. */
+            /** @description link_expired: the link has ended: its time ran out, its sandbox stopped or was deleted since it was made, or whoever made it may no longer reach the sandbox (its API key deleted, expired or held to templates the sandbox is no longer on, or its account out of the sandbox's organization). Make a new one. */
             410: {
                 headers: {
                     [name: string]: unknown;
@@ -21419,7 +21419,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description link_expired: the link has ended: its time ran out, its sandbox stopped or was deleted since it was made, or whoever made it may no longer reach the sandbox (its API key deleted or expired, or its account out of the sandbox's organization). Make a new one. */
+            /** @description link_expired: the link has ended: its time ran out, its sandbox stopped or was deleted since it was made, or whoever made it may no longer reach the sandbox (its API key deleted, expired or held to templates the sandbox is no longer on, or its account out of the sandbox's organization). Make a new one. */
             410: {
                 headers: {
                     [name: string]: unknown;
@@ -24376,6 +24376,15 @@ export interface operations {
             };
             /** @description Missing or invalid API key or session. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description session_required: the API key acts in a team, and the export is of a person's own account. Use a key made in your own organization, or download it signed in to the console. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -27807,7 +27816,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description too_many_addresses: the template's rule and the sandbox's own addresses come to more than 100. invalid_state: the sandbox is being made, and its rule would change. template_changed: the template's rule changed three times while the sandbox's server was being told it; send it again. Nothing was changed. */
+            /** @description too_many_addresses: the template's rule and the sandbox's own addresses come to more than 100. bucket_unavailable: the template names buckets, and the sandbox runs. sandbox_moving: a running sandbox with buckets is being moved between servers. invalid_state: the sandbox is being made, and its rule would change, or it is being made or started, and its buckets would change; try again once it runs. sandbox_archived: it is being archived, and its buckets would change; try again in a few minutes. template_changed: the template's rule changed three times while the sandbox's server was being told it; send it again. Nothing was changed. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -27816,7 +27825,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description host_error: the server a running sandbox is on did not take the template's rule. Nothing was changed. */
+            /** @description host_error: the server a running sandbox is on did not take the template's rule, or a running or stopped sandbox's server did not confirm that it no longer reaches a bucket the template does not name. It keeps the template it had; one that lost its buckets meanwhile shows bucketsUnwritten, and is given them back within about a minute. */
             500: {
                 headers: {
                     [name: string]: unknown;
