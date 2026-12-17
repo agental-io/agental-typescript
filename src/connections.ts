@@ -22,7 +22,8 @@ export type ConnectOptions = {
   | {
       /** The app of yours, kept with apps.put(), to sign in through. */
       app: string;
-      service?: never;
+      /** The service agental's servers list that the app is for, as "github". Left out for an app put with a service's addresses. */
+      service?: string;
       /** Where the browser goes once the service sent it back, with connection and connected added: one of the app's returnUrls. */
       returnUrl?: string;
     }
@@ -33,8 +34,12 @@ export interface ConnectionAppInput {
   clientId: string;
   /** Sealed here, on this computer, for agental's servers alone: the API keeps it and can never read it. */
   clientSecret: string;
-  /** The service the app signs in to, sealed with its secret, so nobody who cannot open the app can say where its tokens go. */
-  service: {
+  /**
+   * The service the app signs in to. One agental's servers list, by its id, as "github": its addresses
+   * are agental's own, and connect() names it beside app. Any other, by its addresses, sealed with the
+   * secret, so nobody who cannot open the app can say where its tokens go.
+   */
+  service: string | {
     /** The service's authorization page, https. */
     authorizeUrl: string;
     /** Where a code is swapped for a token, https: the app's secret goes to this host alone. */
@@ -99,14 +104,15 @@ export class Connections {
   /**
    * Begins a connection's sign-in: a new connection, or one of the same name signed in again. Open
    * its signIn.url in the browser where the person approves it, within 30 minutes: the link works
-   * once, and only that browser can finish it. Then waitUntilConnected(). A connection of yours
-   * through agental's app for service, or through an app of yours; with user, that user's.
+   * once, and only that browser can finish it. Then waitUntilConnected(). It goes through
+   * agental's app for service, or through an app of yours; with user, it is that user's.
    */
   async connect(options: ConnectOptions): Promise<Connection> {
     const { name, scopes, user } = options;
     const body = {
       name,
-      ...("service" in options && options.service !== undefined ? { service: options.service } : { app: options.app }),
+      ...(options.service !== undefined ? { service: options.service } : {}),
+      ...(options.app !== undefined ? { app: options.app } : {}),
       ...(scopes !== undefined ? { scopes } : {}),
       ...(user !== undefined ? { user } : {}),
       ...("returnUrl" in options && options.returnUrl !== undefined ? { returnUrl: options.returnUrl } : {}),
@@ -194,9 +200,27 @@ export class ConnectionAppsApi {
 }
 
 /**
+ * The host an app's secret is sent to, for each service agental's servers list. Held here and not
+ * asked of the API, whose answer would otherwise say where the secret may go. The repository's
+ * test/connection-services.test.ts holds it to the servers' own list.
+ */
+export const LISTED_TOKEN_HOSTS: Readonly<Record<string, string>> = {
+  github: "github.com",
+  linear: "api.linear.app",
+  gitlab: "gitlab.com",
+  jira: "auth.atlassian.com",
+  asana: "app.asana.com",
+  hubspot: "api.hubapi.com",
+  dropbox: "api.dropboxapi.com",
+  airtable: "airtable.com",
+  pagerduty: "identity.pagerduty.com",
+};
+
+/**
  * What an app's envelope holds, as the box reads it (deploy/box/hidden-proxy/connect.go connectApp),
  * and the token host it is sealed for: the only host the box sends the secret to. Throws, before
- * anything is sealed or sent, for what the box would refuse once a sign-in begins.
+ * anything is sealed or sent, for what the box would refuse once a sign-in begins. A service given by
+ * its id is one the boxes list: the app then holds no address, and LISTED_TOKEN_HOSTS says its token host.
  */
 export function connectionAppValue(app: ConnectionAppInput): { value: string; tokenHost: string } {
   const { clientId, clientSecret, service } = app;
@@ -207,6 +231,13 @@ export function connectionAppValue(app: ConnectionAppInput): { value: string; to
   const secretBytes = new TextEncoder().encode(clientSecret).length;
   if (secretBytes < SHORTEST_SECRET || secretBytes > LONGEST_SECRET) {
     refuse(`A client secret is ${SHORTEST_SECRET} to ${LONGEST_SECRET} bytes`);
+  }
+  if (typeof service === "string") {
+    const tokenHost = Object.hasOwn(LISTED_TOKEN_HOSTS, service) ? LISTED_TOKEN_HOSTS[service] : undefined;
+    if (tokenHost === undefined) {
+      return refuse(`This SDK knows no service ${service} that agental's servers list: it knows ${Object.keys(LISTED_TOKEN_HOSTS).join(", ")}. Give another service by its addresses`);
+    }
+    return { value: JSON.stringify({ clientId, clientSecret }), tokenHost };
   }
   const tokenUrl = serviceAddress(service.tokenUrl, "tokenUrl");
   const authorizeUrl = serviceAddress(service.authorizeUrl, "authorizeUrl");

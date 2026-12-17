@@ -69,7 +69,19 @@ export type UpdateGuild = Schemas["UpdateGuild"];
 export type PlanGuild = Schemas["PlanGuild"];
 /** A guild as a create would make it, with every problem a create would refuse it for; ok when there are none. */
 export type GuildPlan = Schemas["GuildPlan"];
+/** A proposed edit to an existing guild. */
+export type PlanGuildUpdate = operations["planGuildUpdate"]["requestBody"]["content"]["application/json"];
+/** The proposed definition, its base revision and any validation problems. */
+export type GuildUpdatePlan = Schemas["GuildUpdatePlan"];
 export type GuildTemplate = Schemas["GuildTemplate"];
+/** The guild's shared bucket binding and its templates' access. */
+export type GuildBucket = Schemas["GuildBucket"];
+/** The bucket and optional fixed folder to bind to a guild. */
+export type SetGuildBucket = operations["setGuildBucket"]["requestBody"]["content"]["application/json"];
+/** An answer's reference to a file, with its path relative to the guild's shared folder. */
+export type GuildFileReference = Schemas["GuildFileReference"];
+/** A page of a guild's file references. */
+export type GuildFilePage = Schemas["GuildFilePage"];
 export type GuildRunner = Schemas["GuildRunner"];
 export type NewGuildRunner = Schemas["NewGuildRunner"];
 export type GuildRoleHolder = Schemas["GuildRoleHolder"];

@@ -87,7 +87,8 @@ export class ApiError extends AgentalError {
    * burst fee. Null where waiting would not help: on running_limit_reached, or for a start
    * larger than the plan's whole free starts. On a large body refused with too_many_uploads or
    * uploads_busy (which the client sends again by itself, up to maxRetries): seconds to wait
-   * before sending it again. Undefined on any other error.
+   * before sending it again. On a guild's or the mail's limit refused with 429: seconds until that
+   * limit takes another message, null where waiting would not help. Undefined on most other errors.
    */
   readonly retryAfterSeconds?: number | null;
 
@@ -129,6 +130,20 @@ export class ProxyError extends AgentalError {
 
 /** The API could not be reached at all. Whether the request arrived is not known. */
 export class ConnectionError extends AgentalError {}
+
+/** A private Guild file request failed at the gateway. */
+export class GuildFileTransferError extends AgentalError {
+  constructor(message: string, readonly status?: number) {
+    super(message);
+  }
+}
+
+/** Delivery failed after a transfer attempt started. */
+export class GuildDeliveryError extends AgentalError {
+  constructor(readonly uploadedPaths: readonly string[], cause: AgentalError) {
+    super(`Guild delivery did not finish. Confirmed uploads: ${uploadedPaths.length}. ${cause.message}`, { cause });
+  }
+}
 
 /**
  * The agent in the sandbox that runs its commands is not answering, so what goes through it

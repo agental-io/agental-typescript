@@ -1,4 +1,4 @@
-import { AgentalError, ApiError, ConnectionError, ProxyError } from "./errors.js";
+import { AgentalError, ApiError, ConnectionError, GuildFileTransferError, ProxyError } from "./errors.js";
 import type { WebSocketConstructor } from "./terminal.js";
 import type { ImageUsers } from "./types.js";
 import { VERSION } from "./version.js";
@@ -15,6 +15,8 @@ export interface AgentalOptions {
   apiKey?: string;
   /** Where the API answers. Left out, it is AGENTAL_API_URL, or the API the agental command signed in to, or https://agental.io. */
   baseUrl?: string;
+  /** Trusted HTTPS origin for Guild file transfers. Defaults to https://s3.agental.io. */
+  bucketGatewayOrigin?: string;
   /** What requests are sent with. Left out, it is the runtime's own fetch. */
   fetch?: typeof fetch;
   /** How many times a request that is safe to send again is sent again. Default 3. */
@@ -43,6 +45,8 @@ export interface Call {
    * again by itself: a read, a create with its key, a file write. A command is not.
    */
   replay?: boolean;
+  /** Refuses redirects for requests that mint or use transfer credentials. */
+  noRedirect?: boolean;
   signal?: AbortSignal;
 }
 
@@ -149,6 +153,7 @@ export class Http {
   // the key there. A browser's devtools still show it when a logged object is opened.
   readonly #apiKey: string;
   private readonly baseUrl: string;
+  private readonly bucketGatewayOrigin: string;
   private readonly fetch: typeof fetch;
   readonly maxRetries: number;
   readonly retryDelayMs: number;
@@ -172,6 +177,7 @@ export class Http {
     }
     this.#apiKey = apiKey;
     this.baseUrl = (baseUrl ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
+    this.bucketGatewayOrigin = options.bucketGatewayOrigin ?? "https://s3.agental.io";
     if (!options.fetch) {
       refuseNodeThatStallsRequests(runtime()?.versions);
     }
@@ -245,6 +251,7 @@ export class Http {
       ...(call.body === undefined ? {} : { body: JSON.stringify(call.body) }),
       ...(call.bytes === undefined ? {} : { body: call.bytes as NonNullable<RequestInit["body"]> }),
       ...(call.signal ? { signal: call.signal } : {}),
+      ...(call.noRedirect ? { redirect: "manual" } : {}),
     };
     for (let attempt = 0; ; attempt += 1) {
       let failure: AgentalError;
@@ -276,6 +283,46 @@ export class Http {
    */
   async putOutside(url: string, bytes: Uint8Array, signal?: AbortSignal): Promise<Response> {
     return await this.fetch(url, { method: "PUT", body: bytes as NonNullable<RequestInit["body"]>, ...(signal ? { signal } : {}) });
+  }
+
+  /** Sends a credential for a single Guild file operation to the trusted gateway. */
+  async guildFileTransfer(
+    grant: { url: string; token: string },
+    method: "GET" | "HEAD" | "PUT",
+    options: { data?: Blob | Uint8Array; contentType?: string; range?: string; signal?: AbortSignal } = {},
+  ): Promise<Response> {
+    let url: URL;
+    let gateway: URL;
+    try {
+      url = new URL(grant.url);
+      gateway = new URL(this.bucketGatewayOrigin);
+    } catch {
+      throw new GuildFileTransferError("Invalid Guild file gateway address.");
+    }
+    if (url.protocol !== "https:" || url.origin !== gateway.origin || gateway.href !== gateway.origin + "/"
+      || url.username || url.password || url.search || url.hash) {
+      throw new GuildFileTransferError("Untrusted Guild file gateway address.");
+    }
+    const headers: Record<string, string> = { Authorization: `Bearer ${grant.token}` };
+    if (options.contentType !== undefined) headers["Content-Type"] = options.contentType;
+    if (options.range !== undefined) headers.Range = options.range;
+    let response: Response;
+    try {
+      response = await this.fetch(url.href, {
+        method, headers, credentials: "omit", redirect: "manual", signal: options.signal,
+        ...(options.data === undefined ? {} : { body: options.data as NonNullable<RequestInit["body"]> }),
+      });
+    } catch {
+      throw new GuildFileTransferError("Could not reach the Guild file gateway.");
+    }
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => undefined);
+      if (method === "PUT" && response.status === 412) {
+        throw new GuildFileTransferError("A destination path already exists (HTTP 412). Use unused paths for all files and a new retry key. Existing objects are kept.", 412);
+      }
+      throw new GuildFileTransferError(`The Guild file gateway refused the transfer (HTTP ${response.status}).`, response.status);
+    }
+    return response;
   }
 
   /** The JSON a request was answered with, and the status and headers it came with. */

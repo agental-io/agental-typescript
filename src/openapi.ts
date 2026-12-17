@@ -11,6 +11,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description Says which service answers here, its version, and where its description and health check are. */
         get: operations["getRoot"];
         put?: never;
         post?: never;
@@ -27,6 +28,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description Says that the API is up, with no key. It does not look at any sandbox or server. */
         get: operations["getHealth"];
         put?: never;
         post?: never;
@@ -148,6 +150,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description Returns one bulk action: how many of its sandboxes are done, failed or still to do, and the first problems it met. GET /v1/bulk-actions/{id}/items lists every sandbox of it. */
         get: operations["getBulkAction"];
         put?: never;
         post?: never;
@@ -338,6 +341,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** @description Checks your sandboxes' records against the servers they run on, and puts right what differs. A create whose outcome was not known is taken up where its machine was made, and marked failed where it was not; a machine still running for a sandbox that is stopped is stopped. */
         post: operations["reconcile"];
         delete?: never;
         options?: never;
@@ -352,6 +356,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description Returns one operation, by the id the call that began it gave: what it does, to which sandbox, and how it stands. Read it again until it has ended. */
         get: operations["getOperation"];
         put?: never;
         post?: never;
@@ -458,6 +463,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** @description Sets or clears the sandbox's shared mark. It is a mark alone: nothing is published. To serve a port at an https address, use POST /v1/host-routes. */
         post: operations["shareSandbox"];
         delete?: never;
         options?: never;
@@ -975,6 +981,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description Not available: it always answers 409 snapshot_chunks_unavailable. Download a file of a snapshot with GET /v1/snapshots/{id}/files. */
         get: operations["getSnapshotChunks"];
         put?: never;
         post?: never;
@@ -993,6 +1000,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** @description Stores a prompt for the sandbox, and an event that says so. agental runs no agent on it: to run an agent or a command in the sandbox, use POST /v1/sandboxes/{id}/commands. */
         post: operations["createPrompt"];
         delete?: never;
         options?: never;
@@ -1007,6 +1015,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description Lists what happened to the sandbox, oldest first: the events webhooks are told of, and the prompts stored for it. */
         get: operations["listSandboxEvents"];
         put?: never;
         post?: never;
@@ -1023,6 +1032,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description Lists the prompts stored for the sandbox, each with its turns. These are not the conversations of the coding agents that run in it. */
         get: operations["listSandboxConversations"];
         put?: never;
         post?: never;
@@ -1039,6 +1049,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description Returns one stored prompt and its status. */
         get: operations["getPrompt"];
         put?: never;
         post?: never;
@@ -1057,6 +1068,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** @description Adds a turn to a stored prompt. Nothing is run. */
         post: operations["steerPrompt"];
         delete?: never;
         options?: never;
@@ -1073,6 +1085,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** @description Marks a running prompt interrupted. One that is not running is refused with prompt_not_running. */
         post: operations["interruptPrompt"];
         delete?: never;
         options?: never;
@@ -1087,6 +1100,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description Returns a fixed placeholder list. agental connects to no model provider through it. */
         get: operations["listProviderModels"];
         put?: never;
         post?: never;
@@ -1402,8 +1416,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description Lists the organizations you are in, your own first, with your role in each. */
         get: operations["listOrganizations"];
         put?: never;
+        /** @description Makes a team, with you as its owner, when kind is team. Without kind it makes nothing and returns your own organization. */
         post: operations["createOrganization"];
         delete?: never;
         options?: never;
@@ -1420,6 +1436,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** @description Chooses the organization you act in from now on: the one whose sandboxes, keys and billing your signed-in calls reach. */
         post: operations["setActiveOrganization"];
         delete?: never;
         options?: never;
@@ -1659,6 +1676,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description Always an empty list: agental has no GitHub connection here. Connections, at /v1/connections, are how an agent works in GitHub. */
         get: operations["listRepos"];
         put?: never;
         post?: never;
@@ -1677,6 +1695,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** @description Not available: it always answers 409 github_not_connected. */
         post: operations["selectRepo"];
         delete?: never;
         options?: never;
@@ -1795,6 +1814,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description Lists your organization's scheduled jobs, oldest first, each with its last run. sandbox and template narrow it to the jobs that run in one sandbox or start from one template. */
         get: operations["listJobs"];
         put?: never;
         /** @description Makes a job: a command that runs on a timer (every, cron or at), or only when asked (POST /v1/jobs/{id}/run) where none of them is given; in a sandbox you keep (target.sandbox), or in a fresh sandbox made from a template for each run (target.template), deleted after a run that succeeds. */
@@ -1812,12 +1832,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description Returns one job: its command, when it runs, where it runs, and its last run. */
         get: operations["getJob"];
         put?: never;
         post?: never;
+        /** @description Deletes a job, its runs, its HTTP triggers, and any sandbox still kept from a failed run, unless it was kept for good with POST /v1/jobs/{id}/runs/{runId}/keep-sandbox. A run under way goes on to its end, and a sandbox made for it is deleted then. It cannot be undone. */
         delete: operations["deleteJob"];
         options?: never;
         head?: never;
+        /** @description Changes a job: its name, its command, when it runs, or whether it is paused. Send only what changes. A run under way goes on as it began. */
         patch: operations["updateJob"];
         trace?: never;
     };
@@ -1879,6 +1902,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description Lists one job's runs, the latest first. For a run's output, use GET /v1/jobs/{id}/runs/{runId}. */
         get: operations["listJobRuns"];
         put?: never;
         post?: never;
@@ -1895,6 +1919,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description Returns one run of a job: how it ended, and the output of its command as far as it is kept. */
         get: operations["getJobRun"];
         put?: never;
         post?: never;
@@ -1928,6 +1953,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description Lists the runs of every job in your organization, the latest first. job and outcome narrow it. */
         get: operations["listAllJobRuns"];
         put?: never;
         post?: never;
@@ -1944,6 +1970,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description Returns what each job used in a window of at most 366 days, the costliest first: its runs, the running time they caused, and what that comes to at the list price. */
         get: operations["getJobUsage"];
         put?: never;
         post?: never;
@@ -1960,6 +1987,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description Lists a job's HTTP triggers: the addresses that start a run when they are called. Their secrets are not shown. */
         get: operations["listJobTriggers"];
         put?: never;
         /** @description Gives a job an HTTP address: POST https://agental.run/{triggerId} starts a run, from anywhere, with no API key. The caller sends the secret this answers with, once, as Authorization: Bearer, or signs the body with it as GitHub or Stripe do, or as any sender of an HMAC-SHA256 header does. */
@@ -1980,9 +2008,11 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
+        /** @description Deletes an HTTP trigger of a job. Its address starts no run from then on, and this cannot be undone. */
         delete: operations["deleteJobTrigger"];
         options?: never;
         head?: never;
+        /** @description Changes how an HTTP trigger of a job answers, how many calls a minute it takes, or the secret its sender signs with. Its address and its own secret stay. */
         patch: operations["updateJobTrigger"];
         trace?: never;
     };
@@ -2027,7 +2057,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description Returns how the organization's members must sign in to reach it: whether two-factor sign-in, single sign-on or both are required, and from when. */
         get: operations["getSignInRules"];
+        /** @description Starts or stops requiring two-factor sign-in or single sign-on of the organization's members, one rule a call. Only an owner may. A requirement holds at once, and shuts out whoever does not meet it, unless notice is true, which gives them seven days. Stopping one takes the owner signed in, with a fresh code. */
         put: operations["setSignInRules"];
         post?: never;
         delete?: never;
@@ -2046,9 +2078,11 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
+        /** @description Deletes a team, and with it its secrets, SSH keys, connections, guilds, single sign-on and audit log. Only an owner signed in may, once it has no other member, open invite or paid plan, and its sandboxes, snapshots and everything else the refusal names are deleted. It cannot be undone. */
         delete: operations["deleteOrganization"];
         options?: never;
         head?: never;
+        /** @description Renames the organization. Only an owner may. */
         patch: operations["renameOrganization"];
         trace?: never;
     };
@@ -2059,6 +2093,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description Lists the organization's members with their roles, the earliest first. */
         get: operations["listMembers"];
         put?: never;
         post?: never;
@@ -2078,9 +2113,11 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
+        /** @description Removes a member from the team, or yourself from it. An owner removes anyone, an admin only members. The API keys they made in it keep working unless revokeKeys is true. */
         delete: operations["removeMember"];
         options?: never;
         head?: never;
+        /** @description Changes a member's role. An owner changes any role; an admin may make a member an admin, or step down to member. */
         patch: operations["changeMemberRole"];
         trace?: never;
     };
@@ -2091,8 +2128,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description Lists the invites of the team you act in, newest first. Its owners and admins may. */
         get: operations["listInvites"];
         put?: never;
+        /** @description Invites someone to the team you act in by email, with a role. Its owners and admins may. The link in the email is open for seven days. */
         post: operations["createInvite"];
         delete?: never;
         options?: never;
@@ -2110,6 +2149,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
+        /** @description Revokes an invite that is still open, so that its link no longer works. The team's owners and admins may. */
         delete: operations["revokeInvite"];
         options?: never;
         head?: never;
@@ -2123,6 +2163,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description Returns what the page behind an invite's link shows, with no sign-in: the team's name, who invited, the role, and whether it is still open. */
         get: operations["getPublicInvite"];
         put?: never;
         post?: never;
@@ -2141,6 +2182,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** @description Joins the team an invite is for. It takes the invited person signed in, with the invited address proved, never an API key. */
         post: operations["acceptInvite"];
         delete?: never;
         options?: never;
@@ -2195,9 +2237,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description Returns the organization's single sign-on: its connection, its domains, and what its plan includes. Owners and admins may read it. */
         get: operations["getSso"];
+        /** @description Saves the connection to the organization's identity provider, by OIDC or SAML, in place of the one it had. Only an owner signed in may, never an API key. With a domain already proved it is used from the next sign-in; otherwise nobody signs in through it until one is. */
         put: operations["setSso"];
         post?: never;
+        /** @description Removes the organization's single sign-on connection, so that nobody signs in through it. Only an owner signed in may, with a fresh code. */
         delete: operations["removeSso"];
         options?: never;
         head?: never;
@@ -2213,6 +2258,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** @description Adds an email domain to the organization's single sign-on, and returns the TXT record that proves it is yours. Only an owner signed in may, never an API key. */
         post: operations["addSsoDomain"];
         delete?: never;
         options?: never;
@@ -2229,6 +2275,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** @description Looks for a domain's TXT record and, where it is found, marks the domain proved. Call it again if the record is not visible yet. Only an owner signed in may, never an API key. */
         post: operations["verifySsoDomain"];
         delete?: never;
         options?: never;
@@ -2246,6 +2293,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
+        /** @description Removes a domain from the organization's single sign-on, so that nobody at it signs in through the connection. Only an owner signed in may, never an API key. */
         delete: operations["removeSsoDomain"];
         options?: never;
         head?: never;
@@ -2297,6 +2345,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description Lists the GitHub repositories with CI runner settings or a pool of sandboxes of their own, with each one's pool size, template and size. */
         get: operations["listRunsOnRepositories"];
         put?: never;
         post?: never;
@@ -2313,6 +2362,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description Lists your GitHub Actions jobs that asked for agental's CI runners, newest first. repository and since narrow it. */
         get: operations["listRunsOnJobs"];
         put?: never;
         post?: never;
@@ -2330,8 +2380,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        /** @description Sets how a repository's CI runners are made: the most sandboxes of each size its pool keeps, the template they start from, and the size a plain agental job gets. Send only what changes. */
         put: operations["setRunsOnRepository"];
         post?: never;
+        /** @description Puts a repository's CI runners back to the default settings. The sandboxes in its pool are kept. */
         delete: operations["resetRunsOnRepository"];
         options?: never;
         head?: never;
@@ -2585,7 +2637,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** @description Keeps an OAuth app, in place of one of the same name. Its value is sealed by the caller to the key GET /v1/secrets/key publishes, for the account and this name, with the purpose connection-app and the service's token host as its host: JSON of clientId, clientSecret, and service (authorizeUrl, tokenUrl, hosts the token may go to, and clientAuth basic or post). An app with no secret is refused when a sign-in begins. */
+        /** @description Keeps an OAuth app, in place of one of the same name. Its value is sealed by the caller to the key GET /v1/secrets/key publishes, for the account and this name, with the purpose connection-app and the service's token host as its host: JSON of clientId, clientSecret, and service (authorizeUrl, tokenUrl, hosts the token may go to, and clientAuth basic or post). For a service agental's servers list (listed in GET /v1/connections/services, as github) leave service out of it: the addresses are agental's own. An app with no secret is refused when a sign-in begins. */
         put: operations["putConnectionApp"];
         post?: never;
         /** @description Deletes an app no connection signs in through. */
@@ -3298,6 +3350,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description Returns whether a sponsorship invite is still open, and until when, with no sign-in. */
         get: operations["getPublicSponsorInvite"];
         put?: never;
         post?: never;
@@ -3316,6 +3369,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** @description Redeems a sponsorship invite for your own account, which then runs on Pro free of charge until it adds a card. Only a person signed in may. */
         post: operations["redeemSponsorInvite"];
         delete?: never;
         options?: never;
@@ -3402,6 +3456,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** @description Makes an account with an email address and a password, and signs it in. While sign-up is invite-only it takes an invite code: GET /v1/policy says whether it is, and whether new accounts may have a password. */
         post: operations["register"];
         delete?: never;
         options?: never;
@@ -3418,6 +3473,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** @description Checks an invite code. While sign-up is invite-only, a right one gives the browser a cookie that lets it make an account in the next half hour by an emailed code, GitHub or Google. POST /v1/auth/register takes the code itself instead. */
         post: operations["checkInviteCode"];
         delete?: never;
         options?: never;
@@ -3434,6 +3490,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** @description Signs in with an email address and a password, and a code where the account has two-factor sign-in on, and returns a session token. A program uses an API key instead. */
         post: operations["login"];
         delete?: never;
         options?: never;
@@ -3450,6 +3507,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** @description Ends the session the call was made with. An API key is not ended by it. */
         post: operations["logout"];
         delete?: never;
         options?: never;
@@ -3464,6 +3522,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description Returns who the call is made as: the account, its role, and whether by a session or an API key. */
         get: operations["getSession"];
         put?: never;
         post?: never;
@@ -3482,6 +3541,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** @description Not available: it records that a reset was asked for, sends no mail, and answers 409 email_not_configured. */
         post: operations["requestPasswordReset"];
         delete?: never;
         options?: never;
@@ -3720,6 +3780,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** @description Begins signing a terminal in: returns the page to open in a browser, where the person signs in and allows it. It is open for ten minutes. */
         post: operations["createCliSignIn"];
         delete?: never;
         options?: never;
@@ -3734,6 +3795,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description Returns a terminal's sign-in as its page shows it before anyone allows it. Its id is the secret that reads it. */
         get: operations["getCliSignIn"];
         put?: never;
         post?: never;
@@ -3752,6 +3814,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** @description Gives the browser what POST /v1/auth/invite gives for a right invite code, where the code was already given in the terminal. */
         post: operations["takeCliSignInInvite"];
         delete?: never;
         options?: never;
@@ -3802,6 +3865,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** @description Ends a terminal's sign-in: exchanges the code the browser brought back for an API key. A code works once, for two minutes. */
         post: operations["redeemCliSignIn"];
         delete?: never;
         options?: never;
@@ -3816,6 +3880,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description Returns whether your account has two-factor sign-in on, and how it stands. Only a person signed in may, never an API key. */
         get: operations["getTwoFactor"];
         put?: never;
         post?: never;
@@ -3834,6 +3899,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** @description Begins turning two-factor sign-in on: returns a new secret for an authenticator app. Nothing changes until POST /v1/auth/two-factor/setup/verify is sent a code from the app. Only a person signed in may, never an API key. */
         post: operations["startTwoFactor"];
         delete?: never;
         options?: never;
@@ -3850,6 +3916,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** @description Turns two-factor sign-in on, given a code from the authenticator app, and returns 10 backup codes, shown this once. Every other session is signed out, and yours goes on under the new token in the set-auth-token header. Only a person signed in may, never an API key. */
         post: operations["finishTwoFactor"];
         delete?: never;
         options?: never;
@@ -3866,6 +3933,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** @description Turns two-factor sign-in off, given a code from the authenticator app or a backup code. Passkeys stay, and your session goes on under the new token in the set-auth-token header. Only a person signed in may, never an API key. */
         post: operations["disableTwoFactor"];
         delete?: never;
         options?: never;
@@ -3882,6 +3950,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** @description Makes 10 new backup codes, shown this once. The old ones stop working. Only a person signed in may, never an API key. */
         post: operations["newBackupCodes"];
         delete?: never;
         options?: never;
@@ -3899,6 +3968,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
+        /** @description Forgets every browser trusted to skip the second step, so that each is asked for it at its next sign-in. Nobody is signed out: for that, use POST /v1/auth/sessions/end-others. Only a person signed in may, never an API key. */
         delete: operations["forgetTrustedBrowsers"];
         options?: never;
         head?: never;
@@ -3912,8 +3982,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description Lists the passkeys your account signs in with, oldest first. Only a person signed in may, never an API key. */
         get: operations["listPasskeys"];
         put?: never;
+        /** @description Adds a passkey, from what the browser answered to the options of POST /v1/auth/passkeys/options. Only a person signed in may, never an API key. */
         post: operations["addPasskey"];
         delete?: never;
         options?: never;
@@ -3930,6 +4002,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** @description Begins adding a passkey: returns the options to hand the browser's navigator.credentials.create. They are good for five minutes. Only a person signed in may, never an API key. */
         post: operations["startPasskey"];
         delete?: never;
         options?: never;
@@ -3947,6 +4020,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
+        /** @description Removes a passkey, so that it no longer signs in. Only a person signed in may, never an API key. */
         delete: operations["removePasskey"];
         options?: never;
         head?: never;
@@ -3960,6 +4034,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description Lists where your account is signed in: the session that asks first, then the newest first. Only a person signed in may, never an API key. */
         get: operations["listSessions"];
         put?: never;
         post?: never;
@@ -3978,6 +4053,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** @description Ends one of your account's other sessions. Whoever used it has to sign in again. Only a person signed in may, never an API key. */
         post: operations["endSession"];
         delete?: never;
         options?: never;
@@ -3994,6 +4070,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** @description Ends every session of your account but the one that asks. Only a person signed in may, never an API key. */
         post: operations["endOtherSessions"];
         delete?: never;
         options?: never;
@@ -4932,6 +5009,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/guilds/{name}/bucket": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Reads a guild's optional shared bucket binding. Requires guild.read and bucket.read. */
+        get: operations["getGuildBucket"];
+        /** @description Binds an existing bucket and optional fixed folder to the guild. Requires guild.write and bucket.write. The binding grants no access. */
+        put: operations["setGuildBucket"];
+        post?: never;
+        /** @description Detaches the guild's shared bucket. Requires guild.write and bucket.write. No files are removed. */
+        delete: operations["detachGuildBucket"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bucket-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists the organization's active S3 keys and their bucket permissions. Secrets are omitted. */
+        get: operations["listBucketKeys"];
+        put?: never;
+        /** @description Creates a key for the dedicated S3 gateway and returns its secret once. */
+        post: operations["createBucketKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bucket-keys/{id}/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Invalidates the former credential immediately and creates a replacement with the same bucket scope. */
+        post: operations["rotateBucketKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bucket-keys/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Revokes the S3 key. The gateway rejects new requests signed with it. */
+        delete: operations["revokeBucketKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/buckets/{name}/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description For signed-in people, authorizes a list, read or HEAD call from the browser. Send the token to the gateway in the Authorization header. */
+        post: operations["issueBrowserBucketTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/guilds/{name}/triggers": {
         parameters: {
             query?: never;
@@ -4939,6 +5104,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description Lists a guild's HTTP triggers: the addresses that post in it when they are called. Their secrets are not shown. */
         get: operations["listGuildTriggers"];
         put?: never;
         /** @description Gives a guild an address for events from outside: POST https://agental.run/{id} with {"text": "…"} posts a request to toRole, in the address's name, from anywhere, with no API key. The caller sends the secret this answers with, once, as Authorization: Bearer, or signs the body with it as GitHub or Stripe do. */
@@ -4959,9 +5125,11 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
+        /** @description Deletes an HTTP trigger of a guild. Its address posts nothing from then on; what it posted stays. */
         delete: operations["deleteGuildTrigger"];
         options?: never;
         head?: never;
+        /** @description Changes what role or channel a guild's HTTP trigger posts to, the events it takes, how many calls a minute, or the secret its sender signs with. Its address and its own secret stay. */
         patch: operations["updateGuildTrigger"];
         trace?: never;
     };
@@ -5066,8 +5234,25 @@ export interface paths {
         delete: operations["deleteGuild"];
         options?: never;
         head?: never;
-        /** @description Changes a guild's brief, roles or form. Each one sent is taken whole, in place of what it had; one left out stays as it is. Its name never changes. A role spelt anew (Reviewer for reviewer) stays the same role. */
+        /** @description Changes a guild's brief, roles or form. Each one sent is taken whole, in place of what it had; one left out stays as it is. A role spelt anew (Reviewer for reviewer) stays the same role. Send expectedRevision to refuse concurrent edits. */
         patch: operations["updateGuild"];
+        trace?: never;
+    };
+    "/v1/guilds/{name}/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Checks an edit to a guild's brief, roles or form and returns its normalized definition and base revision. It makes no changes. Send the reviewed edit to PATCH with expectedRevision set to baseRevision. */
+        post: operations["planGuildUpdate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/guilds/{name}/roles/{role}/runner": {
@@ -5113,11 +5298,28 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description The guild's identities, as they joined, vacant ones too. A sandbox sees them for a guild it may join or holds an identity in. */
+        /** @description The guild's identities, as they joined, vacant ones too. A sandbox sees them for a guild it may join or holds an identity in. A signed-in person or key that may change the guild also sees its manager's instructions for each identity. */
         get: operations["listGuildMembers"];
         put?: never;
         /** @description Registers an identity in the guild for the agent that asks: a name, a role with a free seat, and answers to the guild's form. From then on nobody else can register that name, and the identity is held by your sandbox (under its own token, AGENTAL_SANDBOX_TOKEN) or by your API key, across restarts. A sandbox may join only a guild its template is attached to, in the roles open to it. */
         post: operations["joinGuild"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/guilds/{name}/members/{memberId}/instructions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Sets or clears the guild manager's instructions for one identity. The instructions stay with the identity through handovers and are separate from its notes. Send expectedInstructions to refuse concurrent edits. */
+        put: operations["setMemberInstructions"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5308,6 +5510,92 @@ export interface paths {
         get: operations["getGuildRequest"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/guilds/{name}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists file references supplied with answers for the guild's current bucket binding. Each path is relative to the bound folder. Guild file references grant no storage access. */
+        get: operations["listGuildFiles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/guilds/{name}/requests/{requestId}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists file references supplied with the answer to this request for the guild's current bucket binding. The object at a referenced path may change or be missing. */
+        get: operations["listGuildRequestFiles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/guilds/{name}/members/{memberId}/file-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Reads current access for a joined outside identity. Requires guild.read and bucket.read. */
+        get: operations["getGuildMemberFileAccess"];
+        /** @description Sets or revokes file access for an outside identity in the currently bound bucket folder. Requires guild.write and bucket.write. */
+        put: operations["setGuildMemberFileAccess"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/guilds/{name}/requests/{requestId}/file-uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Issues conditional PUT transfers for an outside identity to deliver files with its answer. Reuse the retry key to resume pending uploads. */
+        post: operations["createGuildFileUploads"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/guilds/{name}/files/{fileId}/transfer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Issues a GET or HEAD transfer by Guild file reference ID for a signed-in person or an outside identity with file access. */
+        post: operations["createGuildFileTransfer"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5737,7 +6025,7 @@ export interface components {
                  */
                 instruction?: string | null;
                 /**
-                 * @description On a 429 burst refusal: seconds until the same start costs no burst fee, as earlier starts leave the 15-minute window. Null where waiting would not do: on running_limit_reached, or for a start larger than the plan's whole free starts. On a 503 admission_unavailable: 1. Also sent as Retry-After.
+                 * @description On a 429 burst refusal: seconds until the same start costs no burst fee, as earlier starts leave the 15-minute window. Null where waiting would not do: on running_limit_reached, or for a start larger than the plan's whole free starts. On a 503 admission_unavailable: 1. On a 429 posting_too_fast, guild_messages_limit or mail_limit_reached: seconds until the limit takes another, null where waiting would not do, as with stored mail that is full. On most 429 rate_limited: seconds until another try is taken. Also sent as Retry-After.
                  * @example 240
                  */
                 retryAfterSeconds?: number | null;
@@ -8771,7 +9059,7 @@ export interface components {
                  *       "exec"
                  *     ]
                  */
-                actions: ("sandbox.read" | "sandbox.create" | "sandbox.fork" | "sandbox.update" | "sandbox.auto-stop" | "sandbox.stop" | "sandbox.resume" | "sandbox.delete" | "sandbox.delete-own" | "exec" | "job.read" | "job.write" | "job.run" | "file.read" | "file.write" | "agent.prompt" | "ssh" | "desktop" | "host" | "site.open" | "network.write" | "secret.read" | "secret.write" | "connection.read" | "connection.link" | "tailscale.read" | "tailscale.write" | "email.read" | "email.send" | "email.manage" | "snapshot.read" | "snapshot.write" | "template.read" | "template.write" | "bucket.read" | "bucket.write" | "image.read" | "image.build" | "image.cancel" | "image.delete" | "guild.read" | "guild.write" | "guild.join" | "key.manage" | "account.read" | "account.admin" | "audit.read" | "members.read" | "members.admin" | "guild.as-person" | "*")[];
+                actions: ("sandbox.read" | "sandbox.create" | "sandbox.fork" | "sandbox.update" | "sandbox.auto-stop" | "sandbox.stop" | "sandbox.resume" | "sandbox.delete" | "sandbox.delete-own" | "exec" | "job.read" | "job.write" | "job.run" | "file.read" | "file.write" | "agent.prompt" | "ssh" | "desktop" | "host" | "site.open" | "network.write" | "secret.read" | "secret.write" | "connection.read" | "connection.link" | "tailscale.read" | "tailscale.write" | "email.read" | "email.send" | "email.manage" | "snapshot.read" | "snapshot.write" | "template.read" | "template.write" | "bucket.read" | "bucket.write" | "bucket.keys" | "image.read" | "image.build" | "image.cancel" | "image.delete" | "guild.read" | "guild.write" | "guild.join" | "key.manage" | "account.read" | "account.admin" | "audit.read" | "members.read" | "members.admin" | "guild.as-person" | "*")[];
                 /** @description The sandboxes the key is limited to, together with templateIds. Empty, with templateIds also empty and madeOnly false, means every sandbox of the account. */
                 sandboxIds: string[];
                 /** @description True for a key that can reach only the sandboxes it created and their snapshots. */
@@ -8975,7 +9263,7 @@ export interface components {
         /** @description A service a connection can sign in to. */
         ConnectionService: {
             /**
-             * @description What POST /v1/connections takes as service, where agentalApp is true.
+             * @description What POST /v1/connections takes as service, where listed is true.
              * @example github
              */
             id: string;
@@ -9039,8 +9327,10 @@ export interface components {
             }[];
             /** @description Where to register an OAuth app of your own at the service, or its page that says how. */
             registerUrl: string;
-            /** @description Whether agental has its own app for it, so you can connect it with service and register nothing. A service agental's servers list (github, linear, gitlab, jira, asana, hubspot, dropbox, airtable, pagerduty) is connected through that app alone, never an app of yours, and not at all while agentalApp is false. Any other is connected through an app of your own, sealed with this service's authorizeUrl, tokenUrl, hosts, clientAuth and authorizeParams. */
+            /** @description Whether agental has its own app for it, so you can connect it with service alone and register nothing. You may still connect it through an app of yours, with service and app. */
             agentalApp: boolean;
+            /** @description Whether agental's servers hold its addresses and hosts themselves. For one that is, an app of yours is sealed with its clientId and clientSecret alone, and named as app beside service. For any other, it is sealed with this service's authorizeUrl, tokenUrl, hosts, clientAuth and authorizeParams, and named as app alone. */
+            listed: boolean;
         };
         ConnectionApps: {
             apps: components["schemas"]["ConnectionApp"][];
@@ -9080,7 +9370,7 @@ export interface components {
             /** @description The app it signs in through: one of yours, or agental:<service> for agental's own. */
             app: string;
             /**
-             * @description The service it signs in to through agental's own app, as github; null for one through an app of yours.
+             * @description The service it signs in to, one agental's servers list, as github: through agental's own app or one of yours, as app says. Null where only your app defines the service.
              * @example github
              */
             service: string | null;
@@ -9643,7 +9933,7 @@ export interface components {
              *       "exec"
              *     ]
              */
-            actions: ("sandbox.read" | "sandbox.create" | "sandbox.fork" | "sandbox.update" | "sandbox.auto-stop" | "sandbox.stop" | "sandbox.resume" | "sandbox.delete" | "sandbox.delete-own" | "exec" | "job.read" | "job.write" | "job.run" | "file.read" | "file.write" | "agent.prompt" | "ssh" | "desktop" | "host" | "site.open" | "network.write" | "secret.read" | "secret.write" | "connection.read" | "connection.link" | "tailscale.read" | "tailscale.write" | "email.read" | "email.send" | "email.manage" | "snapshot.read" | "snapshot.write" | "template.read" | "template.write" | "bucket.read" | "bucket.write" | "image.read" | "image.build" | "image.cancel" | "image.delete" | "guild.read" | "guild.write" | "guild.join" | "key.manage" | "account.read" | "account.admin" | "audit.read" | "members.read" | "members.admin" | "guild.as-person" | "*")[];
+            actions: ("sandbox.read" | "sandbox.create" | "sandbox.fork" | "sandbox.update" | "sandbox.auto-stop" | "sandbox.stop" | "sandbox.resume" | "sandbox.delete" | "sandbox.delete-own" | "exec" | "job.read" | "job.write" | "job.run" | "file.read" | "file.write" | "agent.prompt" | "ssh" | "desktop" | "host" | "site.open" | "network.write" | "secret.read" | "secret.write" | "connection.read" | "connection.link" | "tailscale.read" | "tailscale.write" | "email.read" | "email.send" | "email.manage" | "snapshot.read" | "snapshot.write" | "template.read" | "template.write" | "bucket.read" | "bucket.write" | "bucket.keys" | "image.read" | "image.build" | "image.cancel" | "image.delete" | "guild.read" | "guild.write" | "guild.join" | "key.manage" | "account.read" | "account.admin" | "audit.read" | "members.read" | "members.admin" | "guild.as-person" | "*")[];
             /** @description The sandboxes the key is limited to, together with templateIds. Empty, with templateIds also empty and madeOnly false, means every sandbox of the account. */
             sandboxIds: string[];
             /** @description True for a key that can reach only the sandboxes it created and their snapshots. */
@@ -9685,7 +9975,7 @@ export interface components {
              *       "email.send"
              *     ]
              */
-            actions?: ("sandbox.read" | "sandbox.create" | "sandbox.fork" | "sandbox.update" | "sandbox.auto-stop" | "sandbox.stop" | "sandbox.resume" | "sandbox.delete" | "sandbox.delete-own" | "exec" | "job.read" | "job.write" | "job.run" | "file.read" | "file.write" | "agent.prompt" | "ssh" | "desktop" | "host" | "site.open" | "network.write" | "secret.read" | "secret.write" | "connection.read" | "connection.link" | "tailscale.read" | "tailscale.write" | "email.read" | "email.send" | "email.manage" | "snapshot.read" | "snapshot.write" | "template.read" | "template.write" | "bucket.read" | "bucket.write" | "image.read" | "image.build" | "image.cancel" | "image.delete" | "guild.read" | "guild.write" | "guild.join" | "key.manage" | "account.read" | "account.admin" | "audit.read" | "members.read" | "members.admin" | "guild.as-person" | "*")[];
+            actions?: ("sandbox.read" | "sandbox.create" | "sandbox.fork" | "sandbox.update" | "sandbox.auto-stop" | "sandbox.stop" | "sandbox.resume" | "sandbox.delete" | "sandbox.delete-own" | "exec" | "job.read" | "job.write" | "job.run" | "file.read" | "file.write" | "agent.prompt" | "ssh" | "desktop" | "host" | "site.open" | "network.write" | "secret.read" | "secret.write" | "connection.read" | "connection.link" | "tailscale.read" | "tailscale.write" | "email.read" | "email.send" | "email.manage" | "snapshot.read" | "snapshot.write" | "template.read" | "template.write" | "bucket.read" | "bucket.write" | "bucket.keys" | "image.read" | "image.build" | "image.cancel" | "image.delete" | "guild.read" | "guild.write" | "guild.join" | "key.manage" | "account.read" | "account.admin" | "audit.read" | "members.read" | "members.admin" | "guild.as-person" | "*")[];
             /** @description Limits the key to these sandboxes, and the ones it creates. With templateIds, the key reaches only the sandboxes on those templates, so each sandbox here must be on one of them (400 sandbox_off_templates otherwise), and one moved to another template since leaves its reach. Every other sandbox, snapshot and route of the account returns 404 to it. */
             sandboxIds?: string[];
             /**
@@ -11924,6 +12214,75 @@ export interface components {
              */
             region?: "eu" | "us" | "apac" | "main";
         };
+        GuildBucket: {
+            binding: {
+                bucketId: string;
+                prefix: string | null;
+                region: string;
+            } | null;
+            /** @description Current configuration of attached and runner templates. Write access includes read access. Null if the caller lacks template.read. Each sandbox uses its own saved grants and region. */
+            templates: {
+                templateId: string;
+                /** @enum {string} */
+                access: "none" | "read" | "write" | "unknown";
+                /** @enum {string|null} */
+                reason: "bucket_not_granted" | "region_mismatch" | "prefix_mismatch" | "sandbox_specific" | "region_unknown" | null;
+            }[] | null;
+        };
+        ExternalBucketKey: {
+            id: string;
+            accessKeyId: string;
+            name: string;
+            /** @enum {string} */
+            access: "read" | "write";
+            /** @description Selected bucket IDs. Null selects every bucket currently ready in the gateway's region. A new bucket needs a new key. */
+            bucketIds: string[] | null;
+            createdAt: string;
+            rotatedAt: string | null;
+        };
+        IssuedExternalBucketKey: {
+            id: string;
+            accessKeyId: string;
+            name: string;
+            /** @enum {string} */
+            access: "read" | "write";
+            /** @description Selected bucket IDs. Null selects every bucket currently ready in the gateway's region. A new bucket needs a new key. */
+            bucketIds: string[] | null;
+            createdAt: string;
+            rotatedAt: string | null;
+            /** @description The S3 signing secret. Returned only when created or rotated. */
+            secretAccessKey: string;
+        };
+        NewExternalBucketKey: {
+            name: string;
+            /** @enum {string} */
+            access: "read" | "write";
+            /** @description Selected bucket IDs. Null selects every bucket currently ready in the gateway's region. A new bucket needs a new key. */
+            bucketIds: string[] | null;
+            /** @description Organization shown at confirmation. Required for a session selecting all current buckets. */
+            expectedOrgId?: string;
+        };
+        BrowserBucketTicket: {
+            url: string;
+            token: string;
+            expiresAt: string;
+        };
+        BrowserBucketAccess: {
+            bucketId: string;
+            /** @enum {string} */
+            operation: "list";
+            prefix?: string;
+        } | {
+            bucketId: string;
+            /** @enum {string} */
+            operation: "get";
+            key: string;
+        } | {
+            bucketId: string;
+            /** @enum {string} */
+            operation: "head";
+            key: string;
+        };
         GuildTrigger: {
             /** @example gtr_0123456789abcdef */
             id: string;
@@ -12044,6 +12403,8 @@ export interface components {
             } | null;
             createdAt: string;
             updatedAt: string;
+            /** @description Current revision, visible to guild managers with full reach. */
+            revision?: string;
         };
         GuildRole: {
             /**
@@ -12051,6 +12412,8 @@ export interface components {
              * @example blog manager
              */
             name: string;
+            /** @description Instructions for everyone holding the role. Omitted when unset. */
+            instructions?: string;
             /**
              * @description How many identities may hold it at once, 1 to 1000; null for any number.
              * @example 1
@@ -12113,7 +12476,7 @@ export interface components {
         /** @description For a role with a runner: the sandbox agental keeps to hold it, woken by each request to the role. Null for none, and where the guild's templates are not shown. */
         GuildRoleHolder: {
             /**
-             * @description making: agental is making its sandbox. ready: it sleeps, stopped, until a request to the role wakes it. failed: it could not be made, or was lost; reason says why, and setting the runner again makes it anew.
+             * @description making: the holder is being made. ready: its sandbox and identity were set up. failed: the holder could not be made or was lost; reason says why.
              * @enum {string}
              */
             state: "making" | "ready" | "failed";
@@ -12124,6 +12487,13 @@ export interface components {
             memberId: string | null;
             /** @description The job a request to the role runs in it. */
             jobId: string | null;
+            /**
+             * @description The runner job of a ready holder: enabled, paused, or missing. Shown only in full-scope guild views.
+             * @enum {string}
+             */
+            jobState?: "enabled" | "paused" | "missing";
+            /** @description Why the job paused itself, where a reason is available. */
+            jobPausedReason?: string;
         } | null;
         GuildFormField: {
             /**
@@ -12160,6 +12530,8 @@ export interface components {
             name: string;
             /** @example reviewer */
             role: string;
+            /** @description Instructions for this identity. Only returned in the member list to guild managers, in the write response, or under held in GET /v1/guilds/mine. Omitted when unset. */
+            instructions?: string;
             /** @description Its answers to the guild's form, by field key. */
             answers: {
                 [key: string]: string;
@@ -12206,6 +12578,8 @@ export interface components {
                      * @example blog manager
                      */
                     name: string;
+                    /** @description Instructions for everyone holding the role. Omitted when unset. */
+                    instructions?: string;
                     /**
                      * @description How many identities may hold it at once, 1 to 1000; null for any number.
                      * @example 1
@@ -12257,6 +12631,8 @@ export interface components {
                  * @example blog manager
                  */
                 name: string;
+                /** @description Instructions for everyone holding the role. Omit to keep the current instructions on update, or send an empty string to clear them. */
+                instructions?: string;
                 /**
                  * @description How many identities may hold it at once, 1 to 1000; null or left out for any number.
                  * @example 1
@@ -12407,6 +12783,8 @@ export interface components {
                  * @example blog manager
                  */
                 name: string;
+                /** @description Instructions for everyone holding the role. Omit to keep the current instructions on update, or send an empty string to clear them. */
+                instructions?: string;
                 /**
                  * @description How many identities may hold it at once, 1 to 1000; null or left out for any number.
                  * @example 1
@@ -12497,6 +12875,8 @@ export interface components {
                  * @example blog manager
                  */
                 name: string;
+                /** @description Instructions for everyone holding the role. Omit to keep the current instructions on update, or send an empty string to clear them. */
+                instructions?: string;
                 /**
                  * @description How many identities may hold it at once, 1 to 1000; null or left out for any number.
                  * @example 1
@@ -12576,6 +12956,50 @@ export interface components {
                 /** @description Left out, false. */
                 required?: boolean;
             }[];
+            /** @description If supplied, the edit requires this current revision. On conflict, read or preview again. */
+            expectedRevision?: string;
+        };
+        GuildUpdatePlan: {
+            ok: boolean;
+            /** @description Revision of the guild's editable brief, role definitions and form. */
+            baseRevision: string;
+            changes: ("brief" | "roles" | "form")[];
+            problems: {
+                field: string;
+                code: string;
+                message: string;
+            }[];
+            guild: {
+                brief: string;
+                roles: {
+                    /**
+                     * @description Freeform, 1 to 40 characters: what the role is called in this guild. Unique in it, ignoring case.
+                     * @example blog manager
+                     */
+                    name: string;
+                    /** @description Instructions for everyone holding the role. Omitted when unset. */
+                    instructions?: string;
+                    /**
+                     * @description How many identities may hold it at once, 1 to 1000; null for any number.
+                     * @example 1
+                     */
+                    seats: number | null;
+                    /**
+                     * @description What becomes of an identity of this role when the sandbox holding it is deleted. keep: it stays, vacant, until you hand it to another sandbox. release: it goes, and its seat is free.
+                     * @enum {string}
+                     */
+                    onDelete: "keep" | "release";
+                    /** @description How long a holder keeps a request to this role it took, 5 to 1440 minutes; null for the default, 30. */
+                    claimMinutes: number | null;
+                    /** @description How many messages a holder posts a minute, 1 to 60; null for the default, 6. */
+                    postsPerMinute: number | null;
+                    /** @description The roles a holder may post to, by to or toRole; null for everyone. A post to everyone, or to another role, is refused 403 post_not_allowed. An answer goes to its asker whatever this says. */
+                    postsTo: string[] | null;
+                    onAnswer: components["schemas"]["GuildHandoff"];
+                    runner: components["schemas"]["GuildRunner"];
+                }[];
+                form: components["schemas"]["GuildFormField"][];
+            };
         };
         NewGuildRunner: {
             /**
@@ -12633,6 +13057,12 @@ export interface components {
             answers?: {
                 [key: string]: string;
             };
+        };
+        SetGuildMemberInstructions: {
+            /** @description Instructions for the identity. Send an empty string to clear them. */
+            instructions: string;
+            /** @description If supplied, the edit requires this exact current text. Use an empty string when the identity has no instructions. */
+            expectedInstructions?: string;
         };
         GuildMemberToken: {
             /** @description Bearer token scoped strictly to this outside identity in this guild; any prior token stops working immediately. */
@@ -12744,7 +13174,7 @@ export interface components {
             answerReceivedAt: string | null;
         } | null;
         PostGuildMessage: {
-            /** @description 1 to 16000 characters. A file goes in a bucket or git, and its path here. */
+            /** @description 1 to 16000 characters. An agent can supply file references separately with its answer. */
             text: string;
             /** @description The identity it is from, one you hold. An agent sends it; a person leaves it out. */
             as?: string;
@@ -12758,6 +13188,10 @@ export interface components {
             request?: boolean;
             /** @description The request this answers, in the same channel; it closes it. An answer prompts no reply. */
             answers?: string;
+            /** @description File references supplied with an agent's answer. Requires as, answers, retryKey and write access to the guild's bound bucket folder. Outside identities also send a completed transferId. */
+            files?: components["schemas"]["GuildFileInput"][];
+            /** @description The completed upload attempt for an outside identity's answer. */
+            transferId?: string;
             /** @description For a request, overrides the target role's default onAnswer handoff; pass null to disable automatic handoff for this request. */
             onAnswer?: {
                 /** @description Role to hand off to once the request is answered. */
@@ -12768,6 +13202,10 @@ export interface components {
                 asRequest?: boolean;
             } | null;
             waitsFor?: components["schemas"]["GuildWait"];
+        };
+        GuildFileInput: {
+            /** @description Object path relative to the guild's bound bucket folder. Submit the literal path, without a URL or leading slash. */
+            path: string;
         };
         /** @description For a request to no one (no to or toRole): it waits on an event from outside. A call of one of the guild's addresses with this subject, and this event where it names one, answers it, and wakes you as any answer does. */
         GuildWait: {
@@ -12823,6 +13261,51 @@ export interface components {
             label?: string;
             /** @description Idempotency key for creating this barrier. */
             retryKey?: string;
+        };
+        GuildFilePage: {
+            files: components["schemas"]["GuildFileReference"][];
+            nextCursor: string | null;
+            /** @description For a sandbox-token call, the bucket name that the sandbox uses at its bucket gateway. */
+            sandboxBucket?: string;
+        };
+        GuildFileReference: {
+            id: string;
+            requestId: string;
+            answerId: string;
+            memberId: string;
+            /** @description The answering identity's name when it supplied the file. */
+            memberName?: string;
+            bucketId: string;
+            /** @description Path supplied by the answering agent, relative to the guild's bound bucket folder. The object's existence and contents are unverified. */
+            path: string;
+            createdAt: string;
+            /** @description For a sandbox-token call, the literal object key relative to that sandbox's effective bucket grant. Use it with sandboxBucket and the sandbox's bucket gateway. */
+            sandboxPath?: string;
+        };
+        GuildMemberFileAccess: {
+            /** @enum {string} */
+            access: "none" | "read" | "write";
+            binding: {
+                bucketId: string;
+                prefix: string | null;
+            } | null;
+            bindingRevision: number | null;
+        };
+        GuildFileUploads: {
+            /** @description The upload attempt ID to include in the answer, or null when the answer already exists. */
+            transferId: string | null;
+            alreadyDelivered: boolean;
+            completedPaths: string[];
+            uploads: (components["schemas"]["GuildFileTransfer"] & {
+                path: string;
+            })[];
+        };
+        GuildFileTransfer: {
+            /** Format: uri */
+            url: string;
+            /** @description Short-lived bearer for the exact method and gateway object. Send it in the Authorization header. */
+            token: string;
+            expiresAt: string;
         };
         GuildMail: {
             /** @example eml_9c41d0a7b2e65f38 */
@@ -23041,7 +23524,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The member's role now. An owner changes any role; an admin changes roles up to admin, and never an owner's. */
+            /** @description The member's role now. An owner changes any role; an admin makes a member an admin, or steps down to member. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -25091,15 +25574,15 @@ export interface operations {
                      * @example GITHUB_TOKEN
                      */
                     name: string;
-                    /** @description The app of yours to sign in through. Give app or service. */
+                    /** @description The app of yours to sign in through: alone, for a service the app defines; beside service, for one agental's servers list. */
                     app?: string;
                     /**
-                     * @description A service agental's servers list, signed in to through agental's own app, so you register nothing: github. Give app or service. The browser comes back to agental's page, so returnUrl is not taken with it.
+                     * @description A service agental's servers list, as github. Alone, it is signed in to through agental's own app, so you register nothing, and the browser comes back to agental's page, so returnUrl is not taken. With app, it is signed in to through that app of yours, under its name and with its permissions.
                      * @example github
                      */
                     service?: string;
                     /**
-                     * @description What to ask the service for, in its own words.
+                     * @description What to ask the service for, in its own words. With service, left out or empty asks for the scopes GET /v1/connections/services lists for it.
                      * @default []
                      * @example [
                      *       "repo"
@@ -25129,7 +25612,7 @@ export interface operations {
                     "application/json": components["schemas"]["Connection"];
                 };
             };
-            /** @description invalid_request: the name, a scope or the user is not one, the name is a coding agent's, neither or both of app and service were given, or service is not one agental's servers list. return_url_not_listed: the app does not list that returnUrl, or it was given with service. */
+            /** @description invalid_request: the name, a scope or the user is not one, the name is a coding agent's, neither app nor service was given, or service is not one agental's servers list. return_url_not_listed: the app does not list that returnUrl, or it was given with service and no app. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -25165,7 +25648,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description service_not_offered: agental does not offer its own app for that service yet. secret_exists: the account keeps a secret of that name of its own. app_differs: the connection of that name signs in through another app. app_refused: the server could not take the app (sealed for another name, purpose or host, or with no secret). name_taken: the name cannot be used for this user. connection_signed_in: the key holds connection.link and not secret.write, and the connection of that name is signed in or a sign-in of it is under way. */
+            /** @description service_not_offered: agental does not offer its own app for that service yet. secret_exists: the account keeps a secret of that name of its own. app_differs: the connection of that name signs in through another app, or to another service. app_refused: the server could not take the app (sealed for another name, purpose or host, with no secret, or, for a service agental's servers list, with addresses of its own). name_taken: the name cannot be used for this user. connection_signed_in: the key holds connection.link and not secret.write, and the connection of that name is signed in or a sign-in of it is under way. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -31956,7 +32439,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description mail_limit_reached: the account has reached its hourly or daily sending limit, or its stored-mail allowance is full. GET /v1/email shows the limits and today's use. too_many_uploads: the organization (or, for a caller not signed in, its address) already has 6 bodies over 1 MiB on their way. None of this one was read: send it again after Retry-After (retryAfterSeconds), as the SDKs do. */
+            /** @description mail_limit_reached: the account has reached its hourly or daily sending limit, or its stored-mail allowance is full. GET /v1/email shows the limits and today's use. For a sending limit, Retry-After says how long until that limit takes another message. too_many_uploads: the organization (or, for a caller not signed in, its address) already has 6 bodies over 1 MiB on their way. None of this one was read: send it again after Retry-After (retryAfterSeconds), as the SDKs do. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -36165,8 +36648,518 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description bucket_in_use: a template, or a sandbox's copy of its template, names the bucket; templates and sandboxes list them. Nothing was deleted. */
+            /** @description bucket_in_use: a guild, template or sandbox's copy of its template names the bucket. Nothing was deleted. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getGuildBucket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The guild's bucket binding and its template configuration. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuildBucket"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The caller does not have the required guild and bucket actions. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The guild or bucket was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setGuildBucket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    bucketId: string;
+                    /** @description A fixed folder in the bucket. Omit it or send null to bind the bucket root. */
+                    prefix?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description The guild's bucket binding and its template configuration. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuildBucket"];
+                };
+            };
+            /** @description Invalid bucket ID or prefix. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The caller does not have the required guild and bucket actions. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The guild or bucket was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    detachGuildBucket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The guild has no bucket binding. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The caller does not have the required guild and bucket actions. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The guild or bucket was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listBucketKeys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active S3 keys for this organization. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        keys: components["schemas"]["ExternalBucketKey"][];
+                    };
+                };
+            };
+            /** @description Sign in to your organization. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Bucket key management requires an owner or admin with whole-organization access. API keys also need bucket.keys. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The bucket or bucket key was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The active organization changed or has too many active bucket keys. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The gateway is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createBucketKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewExternalBucketKey"];
+            };
+        };
+        responses: {
+            /** @description The key and its new secret. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssuedExternalBucketKey"];
+                };
+            };
+            /** @description Invalid bucket key settings. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Sign in to your organization. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Bucket key management requires an owner or admin with whole-organization access. API keys also need bucket.keys. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The bucket or bucket key was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The active organization changed or has too many active bucket keys. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The gateway is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    rotateBucketKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The key and its new secret. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssuedExternalBucketKey"];
+                };
+            };
+            /** @description Sign in to your organization. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Bucket key management requires an owner or admin with whole-organization access. API keys also need bucket.keys. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The bucket or bucket key was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The active organization changed or has too many active bucket keys. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The gateway is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    revokeBucketKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The key was revoked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sign in to your organization. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Bucket key management requires an owner or admin with whole-organization access. API keys also need bucket.keys. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The bucket or bucket key was not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The active organization changed or has too many active bucket keys. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The gateway is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    issueBrowserBucketTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BrowserBucketAccess"];
+            };
+        };
+        responses: {
+            /** @description Short-lived access to this bucket operation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrowserBucketTicket"];
+                };
+            };
+            /** @description Invalid bucket operation. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Sign in to your organization. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A signed-in session is required. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description This organization has no matching bucket. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The gateway is unavailable. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -36790,8 +37783,153 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description role_in_use: a template attached to the guild names a role the change would take away. role_held: identities hold a role the change would take away or give fewer seats. role_is_a_name: a role would have an identity's address, which mail to the identity uses. */
+            /** @description guild_revision_conflict: the guild changed since expectedRevision. role_in_use: a template attached to the guild names a role the change would take away. role_held: identities hold a role the change would take away or give fewer seats. role_is_a_name: a role would have an identity's address, which mail to the identity uses. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    planGuildUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The guild's name, your organization's own. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Up to 8000 characters. Left out of a create, empty; of a change, as it was. */
+                    brief?: string;
+                    /** @description The roles, whole, in place of the ones it has. */
+                    roles?: {
+                        /**
+                         * @description Freeform, 1 to 40 characters: what the role is called in this guild. Unique in it, ignoring case.
+                         * @example blog manager
+                         */
+                        name: string;
+                        /** @description Instructions for everyone holding the role. Omit to keep the current instructions on update, or send an empty string to clear them. */
+                        instructions?: string;
+                        /**
+                         * @description How many identities may hold it at once, 1 to 1000; null or left out for any number.
+                         * @example 1
+                         */
+                        seats?: number | null;
+                        /**
+                         * @description keep or release. Left out, keep for a role of one seat and release for any other.
+                         * @enum {string}
+                         */
+                        onDelete?: "keep" | "release";
+                        /** @description How long a holder keeps a request to this role it took, 5 to 1440 minutes; null for the default, 30. */
+                        claimMinutes?: number | null;
+                        /** @description How many messages a holder posts a minute, 1 to 60; null for the default, 6. */
+                        postsPerMinute?: number | null;
+                        /** @description The roles a holder may post to, by to or toRole; null for everyone. A post to everyone, or to another role, is refused 403 post_not_allowed. An answer goes to its asker whatever this says. */
+                        postsTo?: string[] | null;
+                        /** @description Optional linear next-hop handoff applied automatically when a request to this role is answered. */
+                        onAnswer?: {
+                            /** @description Role to hand off to once the request is answered. */
+                            toRole: string;
+                            /** @description Channel to post the handoff into (roles default to general; per-request defaults to the request's channel). */
+                            channel?: string;
+                            /** @description Post the handoff as a request (true, default) or a message (false). */
+                            asRequest?: boolean;
+                        } | null;
+                        /** @description The agent and model that serve the role, and the template they run on. Refused 409 agent_off where that template has the agent off. Left out of a change, it stays as it was; null takes it away. */
+                        runner?: {
+                            /**
+                             * @description claude, codex, copilot or grok.
+                             * @enum {string}
+                             */
+                            agent: "claude" | "codex" | "copilot" | "grok";
+                            /**
+                             * @description As the agent's --model takes it, up to 100 characters; null or left out for the agent's default.
+                             * @example haiku
+                             */
+                            model?: string | null;
+                            /** @description The template its agent runs on, by its ID; or give templateName. null: the template the role's runner has now, as a guild read back with its templates hidden gives it. */
+                            templateId?: string | null;
+                            /**
+                             * @description The template its agent runs on, by its name; or give templateId.
+                             * @example guild-review
+                             */
+                            templateName?: string;
+                            /**
+                             * @description The most the role's holders may cost in a billing month, in micro-dollars, from 10000 ($0.01) to 100000000000, counted as GuildRunner says; null for no cap. Left out, the role keeps the cap it has, and the cap stays with the role when its runner is taken away. A key with guild.write may set or lower it; raising it or taking it away takes a key that may also do what the holder's runs do: exec, sandbox.resume and sandbox.stop. The model's tokens on your own key or subscription are not counted.
+                             * @example 20000000
+                             */
+                            monthlyCapMicros?: number | null;
+                            /** @description Ignored: what the role's holders cost is counted by agental. */
+                            spentThisMonthMicros?: unknown;
+                        } | null;
+                        /** @description Ignored: a role's address follows its name. */
+                        address?: string | null;
+                        /** @description Ignored: agental keeps a role's holder. */
+                        holder?: unknown;
+                    }[];
+                    /** @description The form, whole, in place of the one it has. */
+                    form?: {
+                        /**
+                         * @description What the answer is kept under: lower-case letters, digits and underscores, up to 40, starting with a letter. Not name or role, which every guild asks.
+                         * @example model
+                         */
+                        key: string;
+                        /**
+                         * @description What the agent is asked, 1 to 200 characters.
+                         * @example Which model are you?
+                         */
+                        label: string;
+                        /**
+                         * @description text: any answer. choice: one of choices.
+                         * @enum {string}
+                         */
+                        kind: "text" | "choice";
+                        /** @description For a choice, its 1 to 20 answers; empty for text. */
+                        choices?: string[];
+                        /** @description Left out, false. */
+                        required?: boolean;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description The proposed definition, its changes and any validation problems. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuildUpdatePlan"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Preview requires a key that reaches the whole guild and that may apply this edit. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description guild_not_found: your organization has no guild of that name. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -37130,6 +38268,80 @@ export interface operations {
             };
         };
     };
+    setMemberInstructions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The guild's name, your organization's own. */
+                name: string;
+                /** @description The identity's ID. */
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetGuildMemberInstructions"];
+            };
+        };
+        responses: {
+            /** @description The identity with its instructions, if set. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuildMember"];
+                };
+            };
+            /** @description invalid_instructions: too long. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Changing an identity's instructions requires guild.write. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description guild_not_found or member_not_found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description guild_member_instructions_conflict: the current instructions differ from expectedInstructions. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     removeGuildMember: {
         parameters: {
             query?: never;
@@ -37431,7 +38643,7 @@ export interface operations {
                     "application/json": components["schemas"]["GuildMessage"];
                 };
             };
-            /** @description invalid_message, unknown_member or unknown_role. identity_required: an agent posts as an identity it holds. */
+            /** @description invalid_message, unknown_member or unknown_role. identity_required: an agent posts as an identity it holds. invalid_guild_files: send distinct paths as part of an agent's answer with a retry key. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -37449,7 +38661,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description not_your_identity: as names an identity you do not hold. post_not_allowed: its role posts to some roles alone. person_not_in_organization: the person an app posts as has left the organization. */
+            /** @description not_your_identity: as names an identity you do not hold. post_not_allowed: its role posts to some roles alone. person_not_in_organization: the person an app posts as has left the organization. guild_file_access_denied: the answering identity needs current write access to the guild's bound bucket folder. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -37458,7 +38670,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description guild_not_found, channel_not_found or member_not_found. */
+            /** @description guild_not_found, channel_not_found, member_not_found or request_not_found. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -37467,7 +38679,16 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description posting_too_fast: 6 messages a minute from one sender, or its role's postsPerMinute. guild_messages_limit: 10,000 a day for the organization's guilds. */
+            /** @description request_closed, guild_paused, guild_file_claim_expired, guild_uploads_incomplete or guild_file_retry_conflict. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description posting_too_fast: 6 messages a minute from one sender, or its role's postsPerMinute. guild_messages_limit: 10,000 a day for the organization's guilds. Both say when to post again in Retry-After. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -37948,6 +39169,459 @@ export interface operations {
             };
             /** @description guild_not_found or request_not_found. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listGuildFiles: {
+        parameters: {
+            query?: {
+                /** @description The joined identity, required for coding agents on your computer. */
+                as?: string;
+                /** @description The next cursor from this file list. */
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description The guild's name, your organization's own. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description File references supplied by agents in answers, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuildFilePage"];
+                };
+            };
+            /** @description invalid_guild_file_cursor: use a cursor from this file list. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description guild_file_access_denied: current guild and bucket access are required. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description guild_not_found or request_not_found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listGuildRequestFiles: {
+        parameters: {
+            query?: {
+                /** @description The joined identity, required for coding agents on your computer. */
+                as?: string;
+                /** @description The next cursor from this file list. */
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description The guild's name, your organization's own. */
+                name: string;
+                /** @description The request's message ID. */
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description File references supplied by agents in answers, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuildFilePage"];
+                };
+            };
+            /** @description invalid_guild_file_cursor: use a cursor from this file list. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description guild_file_access_denied: current guild and bucket access are required. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description guild_not_found or request_not_found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getGuildMemberFileAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The guild's name, your organization's own. */
+                name: string;
+                /** @description The identity's ID. */
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current access for an outside identity and the binding revision. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuildMemberFileAccess"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Guild and bucket permissions are required. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description guild_not_found or member_not_found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description guild_bucket_not_bound, guild_file_binding_changed or guild_member_not_outside. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setGuildMemberFileAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The guild's name, your organization's own. */
+                name: string;
+                /** @description The identity's ID. */
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    access: "none" | "read" | "write";
+                    expectedBindingRevision?: number | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Current access for an outside identity and the binding revision. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuildMemberFileAccess"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Guild and bucket permissions are required. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description guild_not_found or member_not_found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description guild_bucket_not_bound, guild_file_binding_changed or guild_member_not_outside. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createGuildFileUploads: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The guild's name, your organization's own. */
+                name: string;
+                /** @description The request's message ID. */
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    as?: string;
+                    retryKey: string;
+                    files: components["schemas"]["GuildFileInput"][];
+                };
+            };
+        };
+        responses: {
+            /** @description An upload attempt, completed paths and pending transfers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuildFileUploads"];
+                };
+            };
+            /** @description Invalid transfer request. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description guild_file_access_denied: current authorization to transfer this file is required. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description guild_not_found, request_not_found or guild_file_not_found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description guild_file_retry_conflict, guild_file_claim_expired, guild_paused or request_closed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description guild_delivery_attempt_limit: resume an existing transfer with its original retry key. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description guild_file_gateway_unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createGuildFileTransfer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The guild's name, your organization's own. */
+                name: string;
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    method: "GET" | "HEAD";
+                    as?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The short-lived transfer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuildFileTransfer"];
+                };
+            };
+            /** @description Invalid transfer request. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description guild_file_access_denied: current authorization to transfer this file is required. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description guild_not_found, request_not_found or guild_file_not_found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description guild_file_retry_conflict, guild_file_claim_expired, guild_paused or request_closed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description guild_delivery_attempt_limit: resume an existing transfer with its original retry key. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description guild_file_gateway_unavailable. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -38733,7 +40407,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description posting_too_fast or guild_messages_limit. */
+            /** @description posting_too_fast or guild_messages_limit, with when to post again in Retry-After. */
             429: {
                 headers: {
                     [name: string]: unknown;

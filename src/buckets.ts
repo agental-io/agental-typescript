@@ -1,11 +1,41 @@
 import type { Http } from "./http.js";
 import type { Bucket } from "./types.js";
 
+export type BucketKeyAccess = "read" | "write";
+
+export interface BucketKey {
+  id: string;
+  accessKeyId: string;
+  name: string;
+  access: BucketKeyAccess;
+  /** null represents the buckets that were ready in the gateway's region at creation. */
+  bucketIds: string[] | null;
+  createdAt: string;
+  rotatedAt: string | null;
+}
+
+/** A new S3 credential. The secret is available only through the explicit getter. */
+export class CreatedBucketKey {
+  readonly #secretAccessKey: string;
+
+  constructor(readonly key: BucketKey, secretAccessKey: string) {
+    this.#secretAccessKey = secretAccessKey;
+  }
+
+  get secretAccessKey(): string {
+    return this.#secretAccessKey;
+  }
+
+  [Symbol.for("nodejs.util.inspect.custom")]() {
+    return { key: this.key };
+  }
+}
+
 /**
  * Your organization's buckets: files kept apart from any sandbox, until you delete them. A
  * sandbox reads and writes the buckets its template names (Template.setBuckets), as S3 at
  * s3://name/... with the profile agental. A bucket is in one region for its whole life, and
- * only sandboxes of that region reach it. It cannot be reached from outside a sandbox yet.
+ * only sandboxes of that region reach it. External S3 clients use their own bucket keys.
  *
  * A key held to some sandboxes or templates reaches no bucket: list() gives it none.
  */
@@ -44,6 +74,38 @@ export class Buckets {
   async delete(name: string): Promise<Bucket> {
     return (await this.http.json<Bucket>({ method: "DELETE", path: bucketPath(name) })).body;
   }
+
+  /** Lists external S3 keys for this organization. Requires bucket.keys. */
+  async listKeys(): Promise<BucketKey[]> {
+    const { body } = await this.http.json<{ keys: BucketKey[] }>({ method: "GET", path: "/v1/bucket-keys", replay: true });
+    return body.keys;
+  }
+
+  /** Creates an external S3 key. Pass null to select the organization's ready buckets in the gateway's region at creation. */
+  async createKey(input: { name: string; access: BucketKeyAccess; bucketIds: readonly string[] | null }): Promise<CreatedBucketKey> {
+    const { body } = await this.http.json<BucketKey & { secretAccessKey: string }>({
+      method: "POST", path: "/v1/bucket-keys", body: input, noRedirect: true,
+    });
+    return createdBucketKey(body);
+  }
+
+  /** Replaces an external S3 key's credentials and immediately invalidates the previous pair. */
+  async rotateKey(id: string): Promise<CreatedBucketKey> {
+    const { body } = await this.http.json<BucketKey & { secretAccessKey: string }>({
+      method: "POST", path: `/v1/bucket-keys/${encodeURIComponent(id)}/rotate`, noRedirect: true,
+    });
+    return createdBucketKey(body);
+  }
+
+  /** Revokes an external S3 key. */
+  async revokeKey(id: string): Promise<void> {
+    await this.http.send({ method: "DELETE", path: `/v1/bucket-keys/${encodeURIComponent(id)}`, noRedirect: true });
+  }
+}
+
+function createdBucketKey(body: BucketKey & { secretAccessKey: string }): CreatedBucketKey {
+  const { id, accessKeyId, name, access, bucketIds, createdAt, rotatedAt, secretAccessKey } = body;
+  return new CreatedBucketKey({ id, accessKeyId, name, access, bucketIds, createdAt, rotatedAt }, secretAccessKey);
 }
 
 function bucketPath(name: string): string {

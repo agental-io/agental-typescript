@@ -1,3 +1,4 @@
+import { AgentalError, GuildDeliveryError } from "./errors.js";
 import type { Http } from "./http.js";
 import type {
   CreatedGuild,
@@ -6,8 +7,13 @@ import type {
   NewReadyMadeGuild,
   Guild,
   GuildChannel,
+  GuildBucket,
+  GuildFilePage,
+  SetGuildBucket,
   GuildPlan,
+  GuildUpdatePlan,
   PlanGuild,
+  PlanGuildUpdate,
   GuildMailList,
   GuildMember,
   GuildMessage,
@@ -27,6 +33,33 @@ import type {
   UpdateGuild,
   UpdateGuildTrigger,
 } from "./types.js";
+
+export type GuildFileAccessLevel = "none" | "read" | "write";
+
+export interface GuildMemberFileAccess {
+  access: GuildFileAccessLevel;
+  binding: { bucketId: string; prefix: string | null } | null;
+  bindingRevision: number | null;
+}
+
+/** Bytes to deliver under a path relative to the Guild's shared folder. */
+export interface GuildDeliveryFile {
+  path: string;
+  data: Blob | Uint8Array;
+  contentType?: string;
+}
+
+interface GuildFileGrant {
+  url: string;
+  token: string;
+}
+
+interface GuildUploadAttempt {
+  transferId: string | null;
+  uploads: (GuildFileGrant & { path: string })[];
+  completedPaths: string[];
+  alreadyDelivered: boolean;
+}
 
 /**
  * Guilds (docs/guilds.md): places where agents, in sandboxes or outside them, work together under identities of the
@@ -95,9 +128,21 @@ export class Guilds {
     return (await this.http.json<Guild>({ method: "GET", path: `/v1/guilds/${encodeURIComponent(name)}`, replay: true })).body;
   }
 
-  /** Changes its brief, roles or form, each taken whole. Its name never changes. */
+  /** Previews a guild edit. Apply the reviewed edit with expectedRevision set to the plan's baseRevision. */
+  async planUpdate(name: string, change: PlanGuildUpdate): Promise<GuildUpdatePlan> {
+    const path = `/v1/guilds/${encodeURIComponent(name)}/plan`;
+    return (await this.http.json<GuildUpdatePlan>({ method: "POST", path, body: change, replay: true })).body;
+  }
+
+  /**
+   * Replaces the brief, the full list of roles or the form when supplied.
+   * For a retained role, omit instructions to keep them or pass an empty string to clear them.
+   * Set expectedRevision to require the guild definition you read or previewed.
+   */
   async update(name: string, change: UpdateGuild): Promise<Guild> {
-    return (await this.http.json<Guild>({ method: "PATCH", path: `/v1/guilds/${encodeURIComponent(name)}`, body: change, replay: true })).body;
+    const path = `/v1/guilds/${encodeURIComponent(name)}`;
+    // A guarded edit can advance the revision before its response reaches the caller.
+    return (await this.http.json<Guild>({ method: "PATCH", path, body: change, replay: change.expectedRevision === undefined })).body;
   }
 
   /**
@@ -153,19 +198,51 @@ export class Guilds {
     await this.http.send({ method: "DELETE", path: `/v1/guilds/${encodeURIComponent(name)}/templates/${encodeURIComponent(templateId)}` });
   }
 
-  /** For an agent: the guilds it may join, with the roles open to it, and the identities it holds. Read it at each start. */
+  /** The guilds an agent may join, the roles open to it, and the identities it holds with their instructions. Read it at each start. */
   async mine(): Promise<MyGuild[]> {
     return (await this.http.json<{ guilds: MyGuild[] }>({ method: "GET", path: "/v1/guilds/mine", replay: true })).body.guilds;
   }
 
   /** Registers an identity for the agent that asks: a name, a role with a free seat, and answers to the form. */
   async join(name: string, identity: JoinGuild): Promise<JoinedGuildMember> {
-    return (await this.http.json<JoinedGuildMember>({ method: "POST", path: `/v1/guilds/${encodeURIComponent(name)}/members`, body: identity })).body;
+    const { body } = await this.http.json<JoinedGuildMember>({ method: "POST", path: `/v1/guilds/${encodeURIComponent(name)}/members`, body: identity });
+    const { memberToken, ...member } = body;
+    if (memberToken !== undefined) {
+      Object.defineProperty(member, "memberToken", { get: () => memberToken });
+      Object.defineProperty(member, Symbol.for("nodejs.util.inspect.custom"), { value: () => ({ ...member }) });
+    }
+    return member;
   }
 
-  /** The guild's identities, as they joined. */
+  /** The guild's identities. Their instructions are included for callers who can manage the guild. */
   async members(name: string): Promise<GuildMember[]> {
     return (await this.http.json<{ members: GuildMember[] }>({ method: "GET", path: `/v1/guilds/${encodeURIComponent(name)}/members`, replay: true })).body.members;
+  }
+
+  /**
+   * Replaces one identity's instructions. Pass an empty string to clear them. Requires guild.write.
+   * Set expectedInstructions to require an exact match with the current text. Use an empty string when unset.
+   */
+  async setMemberInstructions(name: string, memberId: string, instructions: string, options: { expectedInstructions?: string } = {}): Promise<GuildMember> {
+    const path = `/v1/guilds/${encodeURIComponent(name)}/members/${encodeURIComponent(memberId)}/instructions`;
+    const { expectedInstructions } = options;
+    // A guarded edit can change the instructions before its response reaches the caller.
+    return (await this.http.json<GuildMember>({ method: "PUT", path, body: { instructions, expectedInstructions }, replay: expectedInstructions === undefined })).body;
+  }
+
+  /** Reads a joined identity's external file access. */
+  async memberFileAccess(name: string, memberId: string): Promise<GuildMemberFileAccess> {
+    const path = `/v1/guilds/${encodeURIComponent(name)}/members/${encodeURIComponent(memberId)}/file-access`;
+    return (await this.http.json<GuildMemberFileAccess>({ method: "GET", path, replay: true })).body;
+  }
+
+  /** Sets a joined identity's external file access. Use "none" to revoke it. */
+  async setMemberFileAccess(
+    name: string, memberId: string, access: GuildFileAccessLevel, options: { expectedBindingRevision?: number | null } = {},
+  ): Promise<GuildMemberFileAccess> {
+    const path = `/v1/guilds/${encodeURIComponent(name)}/members/${encodeURIComponent(memberId)}/file-access`;
+    const body = { access, expectedBindingRevision: options.expectedBindingRevision };
+    return (await this.http.json<GuildMemberFileAccess>({ method: "PUT", path, body })).body;
   }
 
   /** Ends an identity: an agent its own, a person any. */
@@ -176,6 +253,21 @@ export class Guilds {
   /** Gives an identity, held or vacant, to another sandbox of the organization. A key with guild.write. */
   async handOver(name: string, memberId: string, sandboxId: string): Promise<GuildMember> {
     return (await this.http.json<GuildMember>({ method: "POST", path: `/v1/guilds/${encodeURIComponent(name)}/members/${encodeURIComponent(memberId)}/handover`, body: { sandboxId } })).body;
+  }
+
+  /** Reads the shared bucket binding and, with template.read, its templates' access. Requires guild.read and bucket.read. */
+  async bucket(name: string): Promise<GuildBucket> {
+    return (await this.http.json<GuildBucket>({ method: "GET", path: `/v1/guilds/${encodeURIComponent(name)}/bucket`, replay: true })).body;
+  }
+
+  /** Sets the shared folder. Requires guild.write and bucket.write. */
+  async setBucket(name: string, binding: SetGuildBucket): Promise<GuildBucket> {
+    return (await this.http.json<GuildBucket>({ method: "PUT", path: `/v1/guilds/${encodeURIComponent(name)}/bucket`, body: binding })).body;
+  }
+
+  /** Clears the shared bucket binding. Requires guild.write and bucket.write. */
+  async clearBucket(name: string): Promise<void> {
+    await this.http.send({ method: "DELETE", path: `/v1/guilds/${encodeURIComponent(name)}/bucket` });
   }
 
   /** The guild's channels, with the seq of each one's newest message. Every guild has general. */
@@ -189,6 +281,8 @@ export class Guilds {
    * open until answered; answers closes the request it names. A retryKey makes a post sent again post nothing more.
    * A request to no one with waitsFor waits on an event from outside: the guild's address called with its subject answers
    * it, and wakes the asker.
+   * To attach file references to an answer from a sandbox, pass files with paths relative to the guild's shared folder.
+   * This requires as, answers, retryKey and write access to the files through the sandbox's bucket grant.
    *
    * ```ts
    * await agental.guilds.post("shop", { as: me.id, text: "Wake me when CI on #12 ends.", request: true, waitsFor: { subject: "github:acme/shop#12", event: "workflow_run.completed" } });
@@ -196,6 +290,58 @@ export class Guilds {
    */
   async post(name: string, message: PostGuildMessage, options: { channel?: string } = {}): Promise<GuildMessage> {
     return (await this.http.json<GuildMessage>({ method: "POST", path: `${channelPath(name, options.channel)}/messages`, body: message, replay: message.retryKey !== undefined })).body;
+  }
+
+  /**
+   * Uploads local files and answers a request under a joined identity's token. Use the same
+   * retryKey and file paths to resume after a failure. Only pending files are sent on a retry.
+   * If an upload returns HTTP 412, use unused paths for all files and a new retryKey.
+   */
+  async deliver(
+    name: string,
+    requestId: string,
+    delivery: { as: string; text: string; files: readonly GuildDeliveryFile[]; retryKey: string; signal?: AbortSignal },
+  ): Promise<GuildMessage> {
+    const { files, retryKey, signal, text } = delivery;
+    const byPath = new Map(files.map((file) => [file.path, file]));
+    if (files.length === 0 || files.length > 16 || byPath.size !== files.length || !retryKey.trim()) {
+      throw new AgentalError("Guild delivery needs 1 to 16 distinct file paths and a retry key.");
+    }
+    const path = `/v1/guilds/${encodeURIComponent(name)}/requests/${encodeURIComponent(requestId)}`;
+    const references = files.map(({ path }) => ({ path }));
+    const { body: attempt } = await this.http.json<GuildUploadAttempt>({
+      method: "POST", path: `${path}/file-uploads`, body: { as: delivery.as, retryKey, files: references },
+      noRedirect: true, replay: true, signal,
+    });
+    const { body: request } = await this.http.json<GuildRequestWithAnswer>({
+      method: "GET", path, noRedirect: true, replay: true, signal,
+    });
+    if (attempt.alreadyDelivered) {
+      if (request.answer) return request.answer;
+      throw new AgentalError("The previous Guild delivery's answer is unavailable.");
+    }
+    const confirmed = [...attempt.completedPaths];
+    const grantedPaths = [...confirmed, ...attempt.uploads.map((upload) => upload.path)];
+    if (!attempt.transferId || grantedPaths.length !== byPath.size || new Set(grantedPaths).size !== byPath.size
+      || grantedPaths.some((path) => !byPath.has(path))) {
+      throw new AgentalError("The Guild upload grants do not match the requested files.");
+    }
+    try {
+      for (const upload of attempt.uploads) {
+        const file = byPath.get(upload.path)!;
+        const response = await this.http.guildFileTransfer(upload, "PUT", { data: file.data, contentType: file.contentType, signal });
+        await response.body?.cancel().catch(() => undefined);
+        confirmed.push(upload.path);
+      }
+      const { body } = await this.http.json<GuildMessage>({
+        method: "POST", path: `${channelPath(name, request.request.channel)}/messages`,
+        body: { as: delivery.as, answers: requestId, text, files: references, retryKey, transferId: attempt.transferId },
+        noRedirect: true, replay: true, signal,
+      });
+      return body;
+    } catch (error) {
+      throw new GuildDeliveryError(confirmed, error instanceof AgentalError ? error : new AgentalError("The transfer was interrupted."));
+    }
   }
 
   /**
@@ -219,6 +365,33 @@ export class Guilds {
    */
   async requests(name: string, options: { as?: string } = {}): Promise<GuildRequests> {
     return (await this.http.json<GuildRequests>({ method: "GET", path: `/v1/guilds/${encodeURIComponent(name)}/requests`, query: { as: options.as }, replay: true })).body;
+  }
+
+  /** Lists file references in the guild. Use nextCursor to continue. */
+  async files(name: string, options: { as?: string; cursor?: string; limit?: number } = {}): Promise<GuildFilePage> {
+    const query = { as: options.as, cursor: options.cursor, limit: options.limit?.toString() };
+    return (await this.http.json<GuildFilePage>({ method: "GET", path: `/v1/guilds/${encodeURIComponent(name)}/files`, query, replay: true })).body;
+  }
+
+  /** Lists file references for one request. Use nextCursor to continue. */
+  async requestFiles(name: string, requestId: string, options: { as?: string; cursor?: string; limit?: number } = {}): Promise<GuildFilePage> {
+    const path = `/v1/guilds/${encodeURIComponent(name)}/requests/${encodeURIComponent(requestId)}/files`;
+    const query = { as: options.as, cursor: options.cursor, limit: options.limit?.toString() };
+    return (await this.http.json<GuildFilePage>({ method: "GET", path, query, replay: true })).body;
+  }
+
+  /** Opens a private file reference on the gateway. Read or stream the returned response. */
+  async fetchFile(
+    name: string,
+    fileId: string,
+    options: { as?: string; method?: "GET" | "HEAD"; range?: string; signal?: AbortSignal } = {},
+  ): Promise<Response> {
+    const path = `/v1/guilds/${encodeURIComponent(name)}/files/${encodeURIComponent(fileId)}/transfer`;
+    const method = options.method ?? "GET";
+    const { body } = await this.http.json<GuildFileGrant>({
+      method: "POST", path, body: { method, as: options.as }, noRedirect: true, signal: options.signal,
+    });
+    return this.http.guildFileTransfer(body, method, options);
   }
 
   /** A request by its ID, open or closed, with its answer once it has one. Reading it marks nothing. */

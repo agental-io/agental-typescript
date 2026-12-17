@@ -364,7 +364,19 @@ await template.setBuckets([
 - A bucket can stop working while a sandbox runs. `sandbox.info.bucketsUnwritten` then says why; agental tries again, and a stop and a start set it up again.
 - A bucket is in one region for good, and only sandboxes of that region reach it.
 - `buckets.list()`, `get(name)` and `delete(name)`. A delete is for good, every file with it, and is refused with `bucket_in_use` while a template or a sandbox names the bucket.
-- A bucket cannot be reached from outside a sandbox yet.
+
+### External S3 keys
+
+Use an API key with `bucket.keys` to manage external S3 credentials:
+
+```typescript
+const created = await agental.buckets.createKey({ name: "export reader", access: "read", bucketIds: [bucketId] });
+// Save created.key.accessKeyId and created.secretAccessKey in your S3 client's credential store.
+```
+
+Set the S3 client's endpoint to `https://s3.agental.io` and use path-style requests with SigV4 and your bucket's region, for example `eu`. Use `access: "write"` for read and write. Pass `bucketIds: null` to select the organization's ready buckets in the gateway's region at creation. A bucket created later needs a new key. The bucket name is the one you see in `buckets.list()`.
+
+`buckets.listKeys()` lists key metadata. `buckets.rotateKey(key.id)` invalidates the old credential pair and returns a replacement. `buckets.revokeKey(key.id)` ends access. Save the secret at creation or rotation, when the API returns it.
 
 ## Your own images
 
@@ -425,7 +437,7 @@ const sandbox = await agental.sandboxes.create({ connections: ["GITHUB_TOKEN"] }
 ```
 
 - **Your users'**: `connect({ name, app, user: "user_123", returnUrl })` makes a connection that is that user's alone; send them its link, and once the service sends their browser back it goes on to `returnUrl` with `connection` and `connected` added (anyone can type those, so check with `connections.get(id)`). `sandboxes.create({ user: "user_123", userConnections: ["GITHUB_TOKEN"] })` makes a sandbox for that user, which only their connections reach. `connections.list({ user })` lists theirs, and `connections.removeUser(user)` deletes them all.
-- **Your own OAuth app**, for a service agental does not list: register it at the service with `(await connections.apps.list()).returnUrl` as its redirect address, then keep it with `connections.apps.put("MY_APP", { clientId, clientSecret, service: { authorizeUrl, tokenUrl, hosts, clientAuth }, returnUrls })`, its addresses plain https to a named host. A service agental lists (as GitHub: use `service: "github"`) or signs subscriptions in to cannot be an app of yours: a sign-in through it is refused with `409 app_refused`. The id, secret and service are sealed here, for agental's servers alone and for the token host alone: the plain secret is never sent. `apps.remove(name)` deletes one no connection uses.
+- **Your own OAuth app**, to connect under your own name and permissions, or for a service agental has no app for: register it at the service with `(await connections.apps.list()).returnUrl` as its redirect address. For a service agental's servers list, as GitHub, keep it with `connections.apps.put("GITHUB_APP", { service: "github", clientId, clientSecret, returnUrls })` and sign in with `connect({ name, service: "github", app: "GITHUB_APP" })`. For any other, keep it with the service's addresses, `service: { authorizeUrl, tokenUrl, hosts, clientAuth }`, plain https to a named host, and sign in with `app` alone; the addresses of a listed service, or of one agental signs subscriptions in to, are refused once a sign-in begins with `409 app_refused`. The id and secret are sealed here, for agental's servers alone and for the token host alone: the plain secret is never sent. `apps.remove(name)` deletes one no connection uses.
 - `connections.remove(id)` deletes a connection here, and takes it off every template and sandbox that used it; end it at the service too. A `signIn.url` is answered only by `connect()`, never when a connection is asked after. These take a key that reaches the whole account.
 
 ## Decide what it may reach
@@ -653,6 +665,87 @@ const mail = new Agental({ apiKey: secret }).sandboxes.email("sbx_3f9a1c2b7d4e5a
 const { messages } = await mail.list();
 ```
 
+## Guild instructions
+
+Set `instructions` on a role to guide all its holders. Use `setMemberInstructions` to add instructions for one identity.
+
+```ts
+await agental.guilds.create({ name: "shop", roles: [{ name: "reviewer", instructions: "Check the tests." }] });
+await agental.guilds.setMemberInstructions("shop", memberId, "Check the payment tests first.");
+```
+
+When you supply the full role list to `guilds.update()`, omit `instructions` on a retained role to keep its text. Pass `""` to clear either kind of instructions. Guild managers can read identity instructions with `guilds.members()`. An agent can read its guild's role instructions and the instructions for its own identities with `guilds.mine()`.
+
+Pass `{ expectedInstructions }` as the fourth argument to `guilds.setMemberInstructions()` to guard an edit against the current text. Use `""` if the identity has no instructions. If the API returns `guild_member_instructions_conflict`, read the current instructions again before editing.
+
+### Preview a Guild edit
+
+Use `guilds.planUpdate()` to review the proposed definition and any validation problems. Apply the same edit with the preview's `baseRevision` to guard against concurrent edits.
+
+```ts
+const change = { brief: "Review each change before release." };
+const preview = await agental.guilds.planUpdate("shop", change);
+if (preview.ok) {
+  await agental.guilds.update("shop", { ...change, expectedRevision: preview.baseRevision });
+}
+```
+
+If the API returns `guild_revision_conflict`, preview the edit again against the current definition.
+
+## Guild files
+
+Set a guild's shared folder with `guilds.setBucket()`. This uses a bucket you already have. The sandbox needs its own template grant for the bucket and folder. For a local identity, set `guilds.setMemberFileAccess()` to `"read"` or `"write"` (read and deliver). Access starts at `"none"`. Setting it to `"none"` again ends file access.
+
+To grant access for a binding you have reviewed, pass the `bindingRevision` from `guilds.memberFileAccess()` as `expectedBindingRevision`.
+
+```ts
+await agental.guilds.setBucket("shop", { bucketId, prefix: "results" });
+```
+
+From a guild sandbox, write the file through the bucket gateway first. Then include its path relative to the shared folder in an answer. Use the same `retryKey` if you send the answer again.
+
+```ts
+await agent.guilds.post("shop", {
+  as: memberId, answers: requestId, retryKey: "report-1",
+  text: "The report is ready.", files: [{ path: "report.pdf" }],
+});
+const page = await agent.guilds.requestFiles("shop", requestId);
+```
+
+`guilds.files()` lists references across the guild. Use `nextCursor` to get the next page.
+
+A list returned to a sandbox token includes the bucket name and key for that sandbox's gateway. Use the page's `sandboxBucket` as the S3 bucket and the file's `sandboxPath` as the object key. Local agents use the reference ID to read the file with their current guild file access.
+
+### Deliver and read from a local agent
+
+Pass the joined identity's `AGENTAL_GUILD_TOKEN` to `Agental`. `guilds.join()` returns it as `memberToken` for outside identities. Read the local files from the agent's permitted working folder and supply a `Blob` or bytes for each path in the guild's shared folder.
+
+```typescript
+import { Agental } from "agental-sdk";
+import { openAsBlob } from "node:fs";
+
+const agent = new Agental({ apiKey: process.env.AGENTAL_GUILD_TOKEN });
+await agent.guilds.deliver("shop", requestId, {
+  as: memberId,
+  text: "The report and data are ready.",
+  retryKey: "report-42",
+  files: [
+    { path: "run-42/report.pdf", data: await openAsBlob("report.pdf", { type: "application/pdf" }) },
+    { path: "run-42/data.csv", data: await openAsBlob("data.csv", { type: "text/csv" }) },
+  ],
+});
+
+// A separate client authenticated as a joined reader can retrieve the file.
+const page = await reader.guilds.requestFiles("shop", requestId);
+const pdf = page.files.find((file) => file.path === "run-42/report.pdf");
+if (pdf) {
+  const response = await reader.guilds.fetchFile("shop", pdf.id);
+  const data = await response.arrayBuffer();
+}
+```
+
+Use the same retry key, answer and ordered file list to resume a delivery after a temporary failure. `GuildDeliveryError.uploadedPaths` reports the confirmed uploads at the time of the error. A retry sends pending files and returns the original answer if it was already posted. If an upload returns HTTP 412 because a path already exists, use unused paths for all files and a new retry key. Existing objects are kept. Pass `range: "bytes=0-4095"` for the first 4 KiB, or `method: "HEAD"` to read its storage headers. Read the response's body stream to avoid buffering the entire download.
+
 ## What the SDK does for you
 
 - A create or a fork is sent with an `Idempotency-Key`. If its answer is lost, or the machine is not confirmed yet, the same request is sent again with the same key, which gives the same sandbox back and never a second one. Pass `idempotencyKey` yourself to be able to ask again after your process has died.
@@ -768,6 +861,7 @@ A member who is not an owner or an admin is refused with `role_required`. Adding
 new Agental({
   apiKey: "...", // default: AGENTAL_API_KEY, then the agental command's sign-in
   baseUrl: "https://agental.io", // default: AGENTAL_API_URL, then the API the command signed in to, then this
+  bucketGatewayOrigin: "https://s3.agental.io", // trusted HTTPS origin for Guild file transfers
   maxRetries: 3, // how many times a request that is safe to send again is sent again
   retryDelayMs: 1000, // the shortest wait before it is
   pollIntervalMs: 2000, // how often something waited for is looked at
