@@ -11244,7 +11244,7 @@ export interface components {
             runningUnits: number;
             /** @description Units it starts for nothing in any windowMinutes, counted the same way: three times runningUnits. */
             freeBurstUnits: number;
-            /** @description The memory of its sandboxes running, being made or being started. */
+            /** @description The memory of its sandboxes running, being made or being started. Those on a server of agental's that has not been heard from for 3 minutes are left out until it is. */
             runningMb: number;
             /** @description runningMb by size, the sizes with none left out, the five in their order and then your organization's own: the same sandboxes counted the same way as runningMb. */
             runningBySize: {
@@ -39196,7 +39196,7 @@ export interface operations {
                      * @example claude-code
                      * @enum {string}
                      */
-                    agent: "claude-code" | "codex" | "grok-build" | "cursor" | "windsurf" | "gemini-cli" | "opencode";
+                    agent: "claude-code" | "codex" | "grok-build" | "cursor" | "windsurf" | "gemini-cli" | "opencode" | "pi";
                     /**
                      * @description The computer it runs on, as its host name: Settings › Apps shows the app as the agent on it.
                      * @example ian-mac
