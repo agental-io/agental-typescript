@@ -9439,7 +9439,7 @@ export interface components {
              * @description Which email.
              * @enum {string}
              */
-            kind: "allowance_80" | "storage_charged" | "burst_fees" | "burst_refused" | "spot_summary" | "member_joined" | "webhook_off";
+            kind: "allowance_80" | "storage_charged" | "burst_fees" | "burst_refused" | "spot_summary" | "member_joined" | "webhook_off" | "guild_approval";
             /**
              * @description What the console calls it.
              * @example Someone joined the team
