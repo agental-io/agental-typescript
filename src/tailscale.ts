@@ -1,5 +1,6 @@
 import { AgentalError } from "./errors.js";
 import type { Http } from "./http.js";
+import type { SealingTrustOptions } from "./org-sealing.js";
 import { ROOT_PUBLIC_KEYS } from "./sealed.js";
 import { sealForAccount } from "./secrets.js";
 import type { TailscaleIntegration } from "./types.js";
@@ -20,6 +21,7 @@ export class Tailscale {
   constructor(
     private readonly http: Http,
     private readonly roots: readonly string[] = ROOT_PUBLIC_KEYS,
+    private readonly trust?: SealingTrustOptions,
   ) {}
 
   /** Whether a client is connected, and which: never its secret. It takes a key with tailscale.read that reaches the whole account. */
@@ -33,7 +35,7 @@ export class Tailscale {
     if (!secret.startsWith(`tskey-client-${clientId}-`)) {
       throw new AgentalError(`That is not Tailscale OAuth client ${clientId}'s secret, which starts tskey-client-${clientId}-. Nothing was sent.`);
     }
-    const clientSecret = await sealForAccount(this.http, this.roots, SECRET_NAME, secret, [SECRET_HOST], "tailscale-oauth");
+    const clientSecret = await sealForAccount(this.http, this.roots, SECRET_NAME, secret, [SECRET_HOST], "tailscale-oauth", undefined, this.trust);
     return (await this.http.json<TailscaleIntegration>({ method: "PUT", path: "/v1/integrations/tailscale", body: { clientId, clientSecret }, replay: true })).body;
   }
 

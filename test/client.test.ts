@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createHmac } from "node:crypto";
+import { createHmac, createPrivateKey, sign } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -3433,9 +3433,11 @@ function server(changes: Partial<Server> = {}): Server {
     ksm: { on: null },
     holds: { creating: 0, running: 0, stopped: 0, failed: 0, withSnapshots: 0 },
     ownBucket: null,
+    sealingKey: null,
+    dataPlane: null,
     stays: [],
     addedAt: "2026-12-01T09:00:00.000Z",
-    update: { runs: null, wanted: "0.2.64", waitingFor: null, urgent: false },
+    update: { runs: null, wanted: "0.2.64", waitingFor: null, urgent: false, needsApproval: false },
     ...changes,
   };
 }
@@ -3584,7 +3586,7 @@ test("the update window is read, set with its hours left out, and taken away wit
 
 // Keys signed by the root key of the shared test vectors, not agental's, which the client trusts by default.
 const sealedVectors = JSON.parse(readFileSync(new URL("./sealed-vectors.json", import.meta.url), "utf8")) as {
-  root: { publicKey: string };
+  root: { seed: string; publicKey: string };
   keys: Record<string, { kid: string; owner: string } & Record<string, unknown>>;
 };
 
@@ -3618,6 +3620,51 @@ test("an account secret is sealed here to each of agental's keys for the organiz
   assert.deepEqual([sent[6]?.method, sent[6]?.path], ["PUT", "/v1/secrets/GITHUB_TOKEN"]);
   assert.deepEqual((sent[6]?.body as { sealed: unknown[] }).sealed, (sent[5]?.body as { sealed: unknown[] }).sealed);
   assert.ok(!JSON.stringify(sent[6]?.body).includes("ghp_9876543210"));
+});
+
+test("an account secret ignores test keys by default, seals to agental and test when opted in, excludes test for connection-app/sign-in-code, and rejects test-only", async () => {
+  const agentalKey = sealedVectors.keys.key!;
+  const otherPub = sealedVectors.keys.orgKey!;
+  const root = createPrivateKey({ key: Buffer.concat([Buffer.from("302e020100300506032b657004220420", "hex"), Buffer.from(sealedVectors.root.seed, "base64url")]), format: "der", type: "pkcs8" });
+  const testUnsigned = { kid: otherPub.kid, suite: otherPub.suite as string, owner: "test", publicKey: otherPub.publicKey as string, seq: 1, notAfter: "2029-12-19T00:00:00Z" };
+  const testKey = { ...testUnsigned, signature: sign(null, Buffer.from(`agental sealing key v2\n${testUnsigned.kid}\n${testUnsigned.suite}\n${testUnsigned.owner}\n${testUnsigned.publicKey}\n1\n${testUnsigned.notAfter}`), root).toString("base64url") };
+
+  // Default (no opt-in): ignores testKey and seals solely to agentalKey (SEC-SEAL-1, SEC-SEAL-3).
+  const kept = { name: "GITHUB_TOKEN", hosts: ["api.github.com"], sealedTo: [agentalKey.kid], usedBy: { templates: [], sandboxes: [] }, refused: [], createdAt: "", updatedAt: "" };
+  const { agental: aDefault, sent: sDefault } = scripted(
+    json(200, { keys: [testKey, agentalKey] }),
+    json(200, { activeOrganizationId: "org_1" }),
+    json(201, kept),
+  );
+  await accountSecretsOf(aDefault).set("GITHUB_TOKEN", "ghp_0123456789", { hosts: ["api.github.com"] });
+  assert.deepEqual((sDefault[2]!.body as { sealed: Array<{ kid: string }> }).sealed.map((e) => e.kid), [agentalKey.kid]);
+
+  // Opted-in AccountSecrets: seals to [agentalKey, testKey] in that exact order.
+  const { agental: aOpt, sent: sOpt } = scripted(
+    json(200, { keys: [testKey, agentalKey] }),
+    json(200, { activeOrganizationId: "org_1" }),
+    json(201, { ...kept, sealedTo: [agentalKey.kid, testKey.kid] }),
+  );
+  const optSecrets = new AccountSecrets((aOpt as unknown as { http: ConstructorParameters<typeof AccountSecrets>[0] }).http, [sealedVectors.root.publicKey], true);
+  await optSecrets.set("GITHUB_TOKEN", "ghp_0123456789", { hosts: ["api.github.com"] });
+  assert.deepEqual((sOpt[2]!.body as { sealed: Array<{ kid: string }> }).sealed.map((e) => e.kid), [agentalKey.kid, testKey.kid]);
+
+  // Opted-in sealForAccount includes testKey for tailscale-oauth, excludes it for connection-app and sign-in-code, and rejects test-only.
+  const { sealForAccount } = await import("../src/secrets.js");
+  const { agental: aTs } = scripted(json(200, { keys: [testKey, agentalKey] }), json(200, { activeOrganizationId: "org_1" }));
+  const tsEnv = await sealForAccount((aTs as unknown as { http: Parameters<typeof sealForAccount>[0] }).http, [sealedVectors.root.publicKey], "TAILSCALE_OAUTH", "tskey-client-1", ["api.tailscale.com"], "tailscale-oauth", true);
+  assert.deepEqual(tsEnv.map((e) => e.kid), [agentalKey.kid, testKey.kid]);
+
+  const { agental: a2 } = scripted(json(200, { keys: [testKey, agentalKey] }), json(200, { activeOrganizationId: "org_1" }));
+  const appEnvelopes = await sealForAccount((a2 as unknown as { http: Parameters<typeof sealForAccount>[0] }).http, [sealedVectors.root.publicKey], "MY_APP", "secret-val", ["github.com"], "connection-app", true);
+  assert.deepEqual(appEnvelopes.map((e) => e.kid), [agentalKey.kid]);
+
+  const { agental: a3 } = scripted(json(200, { keys: [testKey, agentalKey] }), json(200, { activeOrganizationId: "org_1" }));
+  const codeEnvelopes = await sealForAccount((a3 as unknown as { http: Parameters<typeof sealForAccount>[0] }).http, [sealedVectors.root.publicKey], "CLAUDE_CODE_OAUTH_TOKEN", "code#state", ["platform.claude.com"], "sign-in-code", true);
+  assert.deepEqual(codeEnvelopes.map((e) => e.kid), [agentalKey.kid]);
+
+  const { agental: aOnly } = scripted(json(200, { keys: [testKey] }));
+  await assert.rejects(sealForAccount((aOnly as unknown as { http: Parameters<typeof sealForAccount>[0] }).http, [sealedVectors.root.publicKey], "GITHUB_TOKEN", "ghp_0123456789", ["api.github.com"], "variable", true), /no key of agental's servers/);
 });
 
 test("an account secret is not sent when its value is short, no key of agental's is published, or the key is not signed by a known root", async () => {
@@ -4046,6 +4093,62 @@ test("SEC-KEY-2: no object of the SDK prints the API key: not in JSON, util.insp
   }
   assert.ok(seen.size > 20, "the walk reached the objects that hold the client");
   assert.match(JSON.stringify(box), /"http":\{"baseUrl":"https:\/\/api\.test"\}/);
+});
+
+test("#4159, SEC-KEY-2: a secret given once is read on purpose, and never in JSON, util.inspect, console.log, a spread or a clone", async () => {
+  const secret = "ag_synthetic_secret_that_must_not_print";
+  const trigger = { id: "trg_1", name: "ci" };
+  const { agental } = scripted(
+    json(201, { id: "key_1", name: "ci", secret }),
+    json(201, { trigger, secret }),
+    json(200, { trigger, secret }),
+    json(201, { trigger, secret }),
+    json(200, { trigger, secret }),
+    json(201, { id: "wh_1", url: "https://example.com/hook", deliveries: [], signingSecret: secret }),
+    json(200, { id: "wh_1", url: "https://example.com/hook", deliveries: [], signingSecret: secret }),
+    json(201, { id: "gld_1", name: "support-desk", triggers: [{ trigger, secret }] }),
+    json(201, { id: "box_1", join: { token: secret, expiresAt: "t", installCommand: `(echo AGENTAL_JOIN_TOKEN=${secret}; curl -fsSL https://agental.io/server) | sudo bash` } }),
+    json(200, { id: "box_1", join: { token: secret, expiresAt: "t", installCommand: `(echo AGENTAL_JOIN_TOKEN=${secret}; curl -fsSL https://agental.io/server) | sudo bash` } }),
+  );
+  const key = await agental.apiKeys.create({ name: "ci", preset: "ci" });
+  const jobMade = await agental.jobs.triggers.create("report");
+  const jobRotated = await agental.jobs.triggers.rotate("report", "trg_1");
+  const guildMade = await agental.guilds.triggers.create("shop", { name: "ci", toRole: "triage" });
+  const guildRotated = await agental.guilds.triggers.rotate("shop", "ci");
+  const hookMade = await agental.createWebhook({ url: "https://example.com/hook" });
+  const hookRotated = await agental.rotateWebhookSecret("wh_1");
+  const guild = await agental.guilds.createFrom("support-desk", { templateName: "agents" });
+  const added = await agental.servers.add("own-1");
+  const renewed = await agental.servers.newJoinToken("box_1");
+
+  const read: Array<[string, unknown, string | undefined]> = [
+    ["apiKeys.create", key, key.secret],
+    ["jobs.triggers.create", jobMade, jobMade.secret],
+    ["jobs.triggers.rotate", jobRotated, jobRotated.secret],
+    ["guilds.triggers.create", guildMade, guildMade.secret],
+    ["guilds.triggers.rotate", guildRotated, guildRotated.secret],
+    ["createWebhook", hookMade, hookMade.signingSecret],
+    ["rotateWebhookSecret", hookRotated, hookRotated.signingSecret],
+    ["guilds.createFrom", guild, guild.triggers?.[0]?.secret],
+    ["servers.add", added, added.join.token],
+    ["servers.newJoinToken", renewed, renewed.join.token],
+  ];
+  for (const [where, answer, onPurpose] of read) {
+    assert.equal(onPurpose, secret, `${where} gives its secret by name`);
+    const shown = {
+      "JSON.stringify": JSON.stringify(answer),
+      "util.inspect": inspect(answer, { depth: Infinity }),
+      "util.inspect with showHidden": inspect(answer, { depth: Infinity, showHidden: true }),
+      "util.inspect without custom inspects": inspect(answer, { depth: Infinity, showHidden: true, customInspect: false }),
+      "a template string": `${inspect(answer)}`,
+      "a spread": JSON.stringify({ ...(answer as object) }),
+      structuredClone: inspect(structuredClone(answer), { depth: Infinity, showHidden: true }),
+    };
+    for (const [how, text] of Object.entries(shown)) {
+      assert.ok(!text.includes(secret), `${how} of ${where} shows the secret`);
+    }
+  }
+  assert.ok(added.join.installCommand.includes(secret), "the install command, with its token in it, is read by name");
 });
 
 test("the audit log is read a page at a time, every entry by entries(), and exported as a file's text", async () => {

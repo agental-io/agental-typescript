@@ -23,10 +23,14 @@ export interface SealingKey {
   /** "sk_" and the first 24 hex digits of the public key's SHA-256. */
   kid: string;
   suite: string;
-  /** "agental" for the boxes' key, or the id of the organization whose own servers hold it. */
+  /** "agental" for agental's hosted boxes, "test" for region test servers, or the id of the organization whose own servers hold it. */
   owner: string;
   /** The raw X25519 public key, base64url. */
   publicKey: string;
+  /** Monotonic sequence number (1, 2, ...) for v2 sealing keys; omitted or 0 for legacy v1 "agental" keys. */
+  seq?: number;
+  /** RFC 3339 UTC second expiry for v2 sealing keys. */
+  notAfter?: string;
   /** The root key's Ed25519 signature over sealingKeyMessage(), base64url. */
   signature: string;
 }
@@ -76,6 +80,9 @@ const AEAD_ID = 0x0002;
 const INFO = "agental sealed secret v1";
 const AAD_LABEL = "agental sealed secret aad v1";
 const KEY_MESSAGE_LABEL = "agental sealing key v1";
+const KEY_MESSAGE_LABEL_V2 = "agental sealing key v2";
+const GROUP_NAME = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
+const RFC3339_UTC_SECONDS = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
 
 /** Thrown when a key or a secret cannot be sealed to; nothing was sealed. */
 export class SealingError extends AgentalError {}
@@ -106,12 +113,56 @@ export async function sealWithEphemeralForTests(key: SealingKey, secret: SecretT
   return sealWith(key, secret, { privateKey, publicKey });
 }
 
-/** Throws SealingError unless one of the root keys signed this sealing key, and its id and suite fit it. */
-export async function verifySealingKey(key: SealingKey, roots: readonly string[] = ROOT_PUBLIC_KEYS): Promise<void> {
+/** Throws SealingError unless one of the root keys signed this sealing key, and its id, suite, owner, and (for v2) seq/notAfter fit it. */
+export async function verifySealingKey(key: SealingKey, roots: readonly string[] = ROOT_PUBLIC_KEYS, now: Date = new Date()): Promise<void> {
   if (key.suite !== SEALED_SUITE) throw new SealingError(`sealing key ${key.kid} is for suite ${key.suite}, not ${SEALED_SUITE}`);
   // The signed text joins the fields with newlines, so none may hold one.
   if ([key.kid, key.owner, key.publicKey, key.signature].some((field) => !field || /[\n\u0000]/.test(field))) {
     throw new SealingError(`sealing key ${key.kid} has an empty field or one holding a newline`);
+  }
+  if (!GROUP_NAME.test(key.owner)) {
+    throw new SealingError(`sealing key ${key.kid} has invalid owner ${key.owner}`);
+  }
+  if (key.seq !== undefined && key.seq !== null && (typeof key.seq !== "number" || !Number.isSafeInteger(key.seq) || key.seq < 0)) {
+    throw new SealingError(`sealing key ${key.kid} must have an integer seq >= 1`);
+  }
+  if (key.notAfter !== undefined && key.notAfter !== null && typeof key.notAfter !== "string") {
+    throw new SealingError(`sealing key ${key.kid} notAfter must be a string`);
+  }
+  const hasSeq = key.seq !== undefined && key.seq !== null && key.seq !== 0;
+  const hasNotAfter = key.notAfter !== undefined && key.notAfter !== null && key.notAfter !== "";
+  if (hasSeq !== hasNotAfter) {
+    throw new SealingError(`sealing key ${key.kid} must include both seq and notAfter, or neither`);
+  }
+  if (!hasSeq && key.owner === "test") {
+    throw new SealingError(`sealing key ${key.kid} for group test must include seq and notAfter`);
+  }
+  if (hasSeq) {
+    if (typeof key.seq !== "number" || !Number.isSafeInteger(key.seq) || key.seq < 1) {
+      throw new SealingError(`sealing key ${key.kid} must have an integer seq >= 1`);
+    }
+    if (typeof key.notAfter !== "string" || !RFC3339_UTC_SECONDS.test(key.notAfter)) {
+      throw new SealingError(`sealing key ${key.kid} notAfter ${String(key.notAfter)} is not RFC 3339 UTC to the second`);
+    }
+    const expMs = Date.parse(key.notAfter);
+    if (!Number.isFinite(expMs) || new Date(expMs).toISOString().replace(".000Z", "Z") !== key.notAfter) {
+      throw new SealingError(`sealing key ${key.kid} notAfter ${key.notAfter} is not a valid calendar time`);
+    }
+    if (expMs <= now.getTime()) {
+      throw new SealingError(`sealing key ${key.kid} has expired at ${key.notAfter}`);
+    }
+  }
+  if (key.owner !== "agental" && key.owner !== "test") {
+    const isAgentalRoot = roots.some((root) => {
+      try {
+        return ROOT_PUBLIC_KEYS.includes(toBase64url(fromBase64url(root)));
+      } catch {
+        return false;
+      }
+    });
+    if (isAgentalRoot) {
+      throw new SealingError(`organization sealing key ${key.kid} for ${key.owner} cannot be signed by agental's root key`);
+    }
   }
   const publicKey = fromBase64url(key.publicKey);
   if (publicKey.length !== 32) throw new SealingError(`sealing key ${key.kid} is not a 32-byte X25519 key`);
@@ -131,8 +182,11 @@ export async function verifySealingKey(key: SealingKey, roots: readonly string[]
   throw new SealingError(`sealing key ${key.kid} is not signed by agental's root key`);
 }
 
-/** The bytes the root key signs for a sealing key, as text. */
-export function sealingKeyMessage(key: Pick<SealingKey, "kid" | "suite" | "owner" | "publicKey">): string {
+/** The bytes the root key signs for a sealing key, as text. v2 keys bind monotonic seq and bounded notAfter. */
+export function sealingKeyMessage(key: Pick<SealingKey, "kid" | "suite" | "owner" | "publicKey" | "seq" | "notAfter">): string {
+  if ((typeof key.seq === "number" && key.seq > 0) || (typeof key.notAfter === "string" && key.notAfter !== "")) {
+    return [KEY_MESSAGE_LABEL_V2, key.kid, key.suite, key.owner, key.publicKey, String(key.seq ?? 0), key.notAfter ?? ""].join("\n");
+  }
   return [KEY_MESSAGE_LABEL, key.kid, key.suite, key.owner, key.publicKey].join("\n");
 }
 
@@ -175,8 +229,12 @@ async function sealWith(key: SealingKey, secret: SecretToSeal, ephemeral: Crypto
 }
 
 function checkSecret(key: SealingKey, secret: SecretToSeal): void {
-  if (key.owner !== "agental" && key.owner !== secret.org) {
+  if (key.owner !== "agental" && key.owner !== "test" && key.owner !== secret.org) {
     throw new SealingError(`sealing key ${key.kid} holds ${key.owner}'s secrets, not ${secret.org}'s`);
+  }
+  const purpose = secret.purpose ?? "variable";
+  if (key.owner === "test" && purpose !== "variable" && purpose !== "tailscale-oauth") {
+    throw new SealingError(`sealing key ${key.kid} for group test holds only variable and tailscale-oauth secrets, not ${purpose}`);
   }
   if (!secret.org || !secret.name) throw new SealingError("a secret needs its organization and its name");
   if (secret.purpose !== undefined && !(SEALED_PURPOSES as readonly string[]).includes(secret.purpose)) {
@@ -278,5 +336,7 @@ function toBase64url(bytes: Bytes): string {
 function fromBase64url(text: string): Bytes {
   if (!/^[A-Za-z0-9_-]*$/.test(text) || text.length % 4 === 1) throw new SealingError("not base64url");
   const binary = atob(text.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (text.length % 4)) % 4));
-  return Uint8Array.from(binary, (char) => char.charCodeAt(0));
+  const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+  if (toBase64url(bytes) !== text) throw new SealingError("not base64url");
+  return bytes;
 }

@@ -3259,9 +3259,27 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description The public keys a secret is sealed to before it is sent, so that only the servers that run its sandboxes can open it: agental's, and the organization's own where it has servers of its own. The CLI and the SDKs fetch them, check agental's root key signed them, and seal. Empty until a server says it holds one. */
+        /** @description The public keys a secret is sealed to before it is sent, so that only the servers that run its sandboxes can open it: agental's, or the organization's own where it has registered a sealing root key (plus agental's only when explicitly opted into dual-sealing). Empty until a server says it holds one. */
         get: operations["getSealingKey"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/secrets/policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Returns the organization's sealing-key policy, registered offline root key, cached Rekor v2 transparency proof, dual-seal opt-in status, and console hardening toggles. */
+        get: operations["getOrgSecretPolicy"];
+        /** @description Registers or updates the organization's offline root public key, v2 sealing key, cached Sigstore Rekor v2 inclusion proof, dual-seal opt-in, authoritative domain, and console hardening settings. Owners and admins may update; changing an existing root key, enabling dual-sealing, or disabling hardening toggles requires an owner (and 2FA when signed in with it enabled). Removing a root key, or changing one that has signed a key, is refused with 409 while servers are joined or anything is still sealed to its key. */
+        put: operations["updateOrgSecretPolicy"];
         post?: never;
         delete?: never;
         options?: never;
@@ -3592,7 +3610,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Starts a purchase and returns the payment page to send the browser to: save a card for the free plan (nothing is charged), subscribe to a plan, or buy a top-up of credits that do not expire. Send exactly one of plan, card or topUp. An account that already has a plan and picks another is switched without a payment page (url is null, changed is true); see the response for how the month's credits are split. */
+        /** @description Starts a purchase and returns the payment page to send the browser to: save a card for the free plan (nothing is charged), subscribe to a plan, or buy a top-up of credits that do not expire. Send exactly one of plan, card or topUp. Changing plans can charge the saved card immediately. Open any returned url to complete payment, including a bank check. */
         post: operations["createBillingCheckout"];
         delete?: never;
         options?: never;
@@ -3744,7 +3762,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Returns the card the account pays with (the one charged for plan months, top-ups and auto-reloads): brand, last four digits and expiry only, read live from the payment provider. Change it in the billing portal (POST /v1/billing/portal). */
+        /** @description Returns the card for auto-reload, with its brand, last four digits, expiry and wallet. The plan's default card takes priority. If the plan has no default, the account's default applies, as it does on Free. Change it in the billing portal (POST /v1/billing/portal). */
         get: operations["getBillingCard"];
         put?: never;
         post?: never;
@@ -4261,9 +4279,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description When the organization's own servers take a new version of agental's agent: inside a weekly window, or at once with none. A security release is taken at once, window or not. */
+        /** @description When the organization's own servers take a new version of agental's agent: inside a weekly window, at once with none, or only after explicit approval when manualApproval is on. Without manualApproval, a security release is taken at once, window or not. */
         get: operations["getUpdateWindow"];
-        /** @description Sets the weekly window in which the organization's own servers take a new agent, or with window null takes it away, so that they take one at once. The agent updates while its sandboxes run on. A security release agental marks urgent is taken at once, outside the window too. */
+        /** @description Updates the weekly window and/or manual update approval for the organization's own servers. Fields left out stay as they were. With manualApproval on, servers never auto-update (even for urgent security releases) until approvedVersion matches the release. The agent updates while its sandboxes run on. */
         put: operations["setUpdateWindow"];
         post?: never;
         delete?: never;
@@ -4386,6 +4404,23 @@ export interface paths {
         put?: never;
         /** @description Says your organization's key keyId is lost for good: no server of yours holds it any more and you have no copy. Every archive sealed under it is then lost, since nobody, agental included, can open it: each such sandbox is said lost at once, cannot be started, and waits for you to delete it. This cannot be undone. Refused while any of your servers still holds the key. */
         post: operations["sayOwnKeyLost"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sandboxes/{id}/e2e-tunnel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Returns direct or E2E-encrypted data-plane connection details for a running sandbox on one of your organization's own servers. In e2e mode, mints a single-use opaque hub relay ticket (present it in the first WebSocket text frame as {"type": "auth", "ticket": "..."}, never in query parameters). In direct mode, returns only the server's direct endpoint and never mints a hub ticket. Clients must verify the server's TLS 1.3 identity against their org root key via GET /v1/data-plane/attestation inside the tunnel. */
+        post: operations["openSandboxE2ETunnel"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9232,6 +9267,8 @@ export interface components {
             revokeAt: string;
         };
         SubscriptionSignIn: {
+            /** @description The sign-in's id on the server, included when attestation is present. */
+            id?: string;
             /** @description For ChatGPT, Copilot and Grok: the short code the person enters on verificationUrl. */
             userCode: string | null;
             /** @description The vendor's page to enter userCode on. */
@@ -9240,6 +9277,10 @@ export interface components {
             authorizeUrl: string | null;
             /** @description When the code stops working, and the sign-in with it. */
             expiresAt: string;
+            /** @description Box identity attestation chained to the organization's (or fleet's) root key. */
+            attestation?: {
+                [key: string]: unknown;
+            };
         } | null;
         /** @description A value sealed to a key only agental's servers hold, by the CLI, an SDK or the console: the API keeps it and cannot open it. */
         SealedEnvelope: {
@@ -9380,9 +9421,17 @@ export interface components {
              */
             state: "none" | "signing_in" | "signed_in" | "signed_out";
             signIn: {
+                /** @description The sign-in's id on the server, included when attestation is present. */
+                id?: string;
                 /** @description The link to open in the browser where the person will approve it: it sends that browser on to the service's page, and works once. Answered only to whoever began the sign-in, and null when it is asked after. */
                 url: string | null;
+                /** @description The service's authorize URL as signed in attestation, included when attestation is present. */
+                authorizeUrl?: string;
                 expiresAt: string;
+                /** @description Box identity attestation chained to the organization's (or fleet's) root key. */
+                attestation?: {
+                    [key: string]: unknown;
+                };
             } | null;
             /** @description What it asks the service for. */
             scopes: string[];
@@ -9823,6 +9872,18 @@ export interface components {
         };
         SealingKeys: {
             keys: components["schemas"]["SealingKey"][];
+            /** @enum {string} */
+            policy?: "hosted" | "own_only" | "dual";
+            orgRootPublicKey?: string;
+            authoritativeDomain?: string;
+            disallowConsolePlaintext?: boolean;
+            dualSealOptIn?: {
+                organization: string;
+                agentalKid: string;
+                seq: number;
+                notAfter: string;
+                signature: string;
+            };
         };
         SealingKey: {
             /**
@@ -9836,14 +9897,67 @@ export interface components {
              */
             suite: string;
             /**
-             * @description agental for the key agental's servers hold, or the id of the organization whose own servers hold it.
+             * @description agental for the key agental's servers hold, test for region test servers, or the id of the organization whose own servers hold it.
              * @example agental
              */
             owner: string;
+            /** @description Monotonic sequence number for v2 keys (present on test and organization keys, and v2 agental keys). */
+            seq?: number;
+            /** @description RFC 3339 UTC expiry timestamp for v2 keys. */
+            notAfter?: string;
             /** @description The raw X25519 public key, base64url. */
             publicKey: string;
-            /** @description agental's root key's Ed25519 signature over the key's id, suite, owner and public key, base64url. Check it before sealing. */
+            /** @description The root key's Ed25519 signature over the key's fields (v1 or v2), base64url. Check it before sealing. */
             signature: string;
+            /** @description Cached offline-verifiable Sigstore Rekor v2 transparency inclusion proof for this key, when published. */
+            rekorProof?: {
+                [key: string]: unknown;
+            };
+        };
+        OrgSecretPolicy: {
+            /** @enum {string} */
+            mode: "hosted" | "own_only" | "dual";
+            rootPublicKey: string | null;
+            sealingKey: components["schemas"]["SealingKey"] & (Record<string, never> | null);
+            previousSealingKey: components["schemas"]["SealingKey"] & (Record<string, never> | null);
+            rekorProof: {
+                [key: string]: unknown;
+            } | null;
+            dualSeal: components["schemas"]["DualSealSummary"];
+            /** @description When on, only owners and admins add, replace or delete the organization's secrets, subscriptions, connections, OAuth apps and Tailscale credentials. It does not cover which of them a template or a sandbox uses, nor the variables and files set on one. */
+            secretAdminOnly: boolean;
+            disallowConsolePlaintext: boolean;
+            authoritativeDomain: string | null;
+            ownAppsAllowed: boolean;
+            canConfigureRootKey: boolean;
+            updatedAt: string | null;
+        };
+        DualSealSummary: {
+            agentalKid: string;
+            seq: number;
+            notAfter: string;
+        } | null;
+        OrgSecretPolicyPatch: {
+            rootPublicKey?: string | null;
+            sealingKey?: {
+                [key: string]: unknown;
+            };
+            rekorProof?: {
+                [key: string]: unknown;
+            };
+            dualSealOptIn?: {
+                organization: string;
+                agentalKid: string;
+                seq: number;
+                notAfter: string;
+                signature: string;
+            } | null;
+            /** @description When on, only owners and admins add, replace or delete the organization's secrets, subscriptions, connections, OAuth apps and Tailscale credentials. It does not cover which of them a template or a sandbox uses, nor the variables and files set on one. */
+            secretAdminOnly?: boolean;
+            disallowConsolePlaintext?: boolean;
+            authoritativeDomain?: string | null;
+            /** @description For a person signed in with two-factor sign-in on: a code from the app, or a backup code. */
+            code?: string;
         };
         AccountSecrets: {
             secrets: components["schemas"]["AccountSecret"][];
@@ -10533,12 +10647,12 @@ export interface components {
             canRun: boolean;
             /** @enum {string|null} */
             reason: "billing_required" | "out_of_credit" | null;
-            /** @description The auto-reload: when the month's credits and the top-ups run out, the card saved at the last purchase is charged for a top-up of this many US dollars, with tax, and its credits are added at once, before any sandbox is stopped. Null while it is off. Set with PUT /v1/billing/auto-reload. */
+            /** @description The auto-reload: when the month's credits and the top-ups run out, the plan's default card or, if none is set, the account's default card is charged for a top-up of this many US dollars, with tax, and its credits are added at once, before any sandbox is stopped. Null while it is off. Set with PUT /v1/billing/auto-reload. */
             autoReload: {
                 /** @description The top-up charged, in whole US dollars. */
                 dollars: number;
             } | null;
-            /** @description Whether an auto-reload can be set: Stripe sells here, and the account has saved a card there, or bought a plan or a top-up. */
+            /** @description Whether auto-reload setup is available. A usable default card is also required. Check GET /v1/billing/card before enabling it. */
             canAutoReload: boolean;
             /** @description Set while the account has no card saved, or has used its free allowance and its credits, and still holds sandboxes or snapshots. The account is emailed when it begins, 7 days before deletesAt and the day before; the account itself stays open. A top-up that pays what is owed, a card saved, a plan started, or deleting everything ends it. Null otherwise, and always where plans are not enforced. */
             lapse: {
@@ -10644,7 +10758,7 @@ export interface components {
             next: string | null;
         };
         BillingCard: {
-            /** @description Null where the account has no card saved. */
+            /** @description Null when the selected default card is unavailable or no default is set. */
             card: {
                 /** @example visa */
                 brand: string | null;
@@ -11014,6 +11128,20 @@ export interface components {
                 /** @description How your other servers are set otherwise: another bucket, none, or not this key. A sandbox archived from this server comes back only on a server that names its bucket and holds its key. Null where they all match. */
                 differs: string | null;
             } | null;
+            /** @description This server's sealing-key status for your organization's key group. Null before joining or when the proxy has not reported. */
+            sealingKey: {
+                /** @description The id of your organization's sealing key held in this server's proxy memory. Never the key itself. */
+                id: string | null;
+                /** @description Non-secret KMS backing provider name configured on this server (such as gcp-kms), or null when none is configured. Never credentials or key references. */
+                backing: string | null;
+                /** @description True only when the server's agent has verified a wrapped KMS backup exists for the currently held sealing key id. */
+                backupVerified?: boolean;
+                /** @description How many online open or held servers of your organization currently hold this sealing key. */
+                holders: number;
+                /** @description Warning shown when only one online server holds the key with no KMS backing: back up offline or admit a second server. */
+                singleHolderWarning: string | null;
+            } | null;
+            dataPlane: components["schemas"]["ServerDataPlane"];
             /** @description While the server is drained: each stopped sandbox on it that is not archived to your bucket, and why. Empty otherwise. */
             stays: {
                 sandboxId: string;
@@ -11029,12 +11157,22 @@ export interface components {
                 runs: string | null;
                 /** @description The version agental's servers run now, which it is to take. */
                 wanted: string | null;
-                /** @description Where it runs another version and waits for the organization's update window: when the window next opens. Null when it takes the wanted version now, or runs it. */
+                /** @description Where it runs another version and waits for the organization's update window: when the window next opens. Null when it takes the wanted version now, waits for manual approval, or runs it. */
                 waitingFor: string | null;
-                /** @description Whether it runs a version below the latest security release agental marked, or has not said which: it then takes the wanted version at once, outside its window too. */
+                /** @description Whether it runs a version below the latest security release agental marked, or has not said which: it then takes the wanted version at once, outside its window too, unless manual approval holds it. */
                 urgent: boolean;
+                /** @description Whether manual update approval is enabled and holds this server from installing wanted until that version is approved. */
+                needsApproval: boolean;
             };
         };
+        /** @description Non-secret data-plane isolation mode configured on this server (/etc/agental/data-plane.json). Null before joining or on older agents. */
+        ServerDataPlane: {
+            /** @enum {string} */
+            mode: "hub" | "e2e" | "direct";
+            directEndpoint: string | null;
+            allowDirectSites: boolean;
+            authMethods: ("org-capability" | "oidc")[];
+        } | null;
         ServerToJoin: {
             server: components["schemas"]["Server"];
             join: {
@@ -11200,10 +11338,24 @@ export interface components {
             } | null;
             /** @description When the window next opens, after now. Null with no window. */
             nextStart: string | null;
+            /** @description When true, the organization's servers never auto-update (even for urgent security releases) until the target version is approved. */
+            manualApproval: boolean;
+            /** @description The release version approved for rollout while manualApproval is true, or null. */
+            approvedVersion: string | null;
+            /** @description When approvedVersion was approved, or null. */
+            approvedAt: string | null;
+            /** @description The user or API key id that approved approvedVersion, or null. */
+            approvedBy: string | null;
+            /** @description The current AGENT_VERSION offered by agental, or null. */
+            currentAgentVersion: string | null;
+            /** @description How many joined servers of this organization are currently held back waiting for manual approval. */
+            pendingServers: number;
+            /** @description True when manualApproval holds at least one server back from an urgent security release. */
+            urgentPending: boolean;
         };
         SetUpdateWindow: {
-            /** @description The window, or null to have the servers take a new agent at once. */
-            window: {
+            /** @description The window, or null to have the servers take a new agent at once. Left out, it stays as it was. */
+            window?: {
                 /**
                  * @example sunday
                  * @enum {string}
@@ -11225,6 +11377,10 @@ export interface components {
                  */
                 hours?: number;
             } | null;
+            /** @description Turn strict manual update approval on or off. Left out, it stays as it was. */
+            manualApproval?: boolean;
+            /** @description Approve a release version while manualApproval is on, or null to clear the approval. Left out, it stays as it was. */
+            approvedVersion?: string | null;
         };
         ServerReadings: {
             since: string;
@@ -11267,6 +11423,39 @@ export interface components {
         ServerCode: {
             /** @description For a person signed in with two-factor sign-in on: a code from the app, or a backup code. */
             code?: string;
+        };
+        SandboxE2ETunnel: {
+            sandboxId: string;
+            boxId: string;
+            orgId: string;
+            /** @enum {string} */
+            mode: "e2e" | "direct";
+            /** @description HTTPS endpoint of the server's direct data plane inside the customer's VPC or Tailnet, if configured. */
+            directEndpoint: string | null;
+            /** @description Whether direct or E2E-encrypted published-site access is enabled on this server. */
+            allowDirectSites: boolean;
+            /** @description Authentication methods accepted by the server's data plane (org-signed capability tokens and/or customer OIDC JWTs). */
+            authMethods: ("org-capability" | "oidc")[];
+            identity: {
+                /** @description Hint: box Ed25519 signing public key (base64url). Always verify /v1/data-plane/attestation against your org root key inside the TLS 1.3 tunnel. */
+                sign: string;
+                /** @description Hint: box X25519 sealing public key (base64url). */
+                seal: string;
+            } | null;
+            /** @description Hub opaque relay parameters in e2e mode. Always null in direct mode. */
+            relay: {
+                /** @description Opaque hub WebSocket relay URL ending in /e2e-guest. */
+                url: string;
+                /**
+                 * @description WebSocket subprotocol to negotiate with the hub relay.
+                 * @example agental-e2e-guest.1
+                 */
+                subprotocol: string;
+                /** @description Single-use HMAC relay ticket. Send in the first WebSocket text frame as {"type": "auth", "ticket": "..."}, never in URL query parameters. sandboxId in the ticket is informational; the server enforces per-sandbox authorization inside TLS 1.3. */
+                ticket: string;
+                /** @description ISO 8601 expiry time of the relay ticket. */
+                expiresAt: string;
+            } | null;
         };
         TelemetryAnswer: {
             telemetry: components["schemas"]["Telemetry"] | null;
@@ -20109,6 +20298,8 @@ export interface operations {
                         email: string | null;
                         role: string;
                         activeOrganizationId: string;
+                        /** @description True only for an operator-created test account whose sandboxes run on test servers. Omitted for customer accounts. */
+                        testAccount?: boolean;
                         /** @description The organizations the caller is in, their own first, with their role in each. */
                         organizations: {
                             id: string;
@@ -22024,7 +22215,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description sandbox_not_running: the sandbox is not running. Start it first. */
+            /** @description sandbox_not_running: the sandbox is not running. Start it first. data_plane_restricted: this server requires direct or E2E-encrypted data plane. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -22092,6 +22283,15 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description data_plane_restricted: this server requires direct or E2E-encrypted data plane. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     closeSandboxTerminal: {
@@ -22133,7 +22333,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description sandbox_not_running: the sandbox is not running, and its shells ended when it stopped. */
+            /** @description sandbox_not_running: the sandbox is not running, and its shells ended when it stopped. data_plane_restricted: this server requires direct or E2E-encrypted data plane. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -23351,8 +23551,17 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description team_not_empty, plan_active, or personal_organization: a person's own organization goes only with their account. */
+            /** @description team_not_empty: the team still has members, invites or what the message names. plan_active: it has a plan, also one cancelled but not over yet, auto-reload or an Enterprise agreement. payment_pending: a payment is not confirmed yet; check Billing. checkout_pending: a plan checkout was paid or opened meanwhile; check Billing. personal_organization: a person's own organization goes only with their account. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description billing_unavailable: the payment provider did not respond. Nothing was deleted. Try again in a moment. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -24932,8 +25141,17 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description team_owner: the account is the only owner of a team with other members. Make another member an owner first. Nothing was closed. */
+            /** @description team_owner: the account is the only owner of a team that has other members, open invites, a plan, auto-reload, enabled jobs, or sandboxes, snapshots, buckets or images; or other people are in the account's own organization, or invited to it. servers_joined: an organization it alone owns still has servers. on_enterprise: an Enterprise agreement needs support first. payment_pending: a payment is not confirmed yet; check Billing. checkout_pending: a plan checkout was paid or opened meanwhile; check Billing. The message says whether the plan ended. The account stays open. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description billing_unavailable: the payment provider did not respond. The account stays open. Try again in a moment. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -25092,7 +25310,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description sign_in_unavailable: no server can run a sign-in now. sign_in_failed: the vendor did not begin it. */
+            /** @description sign_in_unavailable: no server can run a sign-in now. your_servers_offline: none of your organization's servers are online holding your sealing key. sign_in_failed: the vendor did not begin it. */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -25657,7 +25875,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description sign_in_unavailable: no server can run a sign-in now. sign_in_failed: it was not begun. */
+            /** @description sign_in_unavailable: no server can run a sign-in now. your_servers_offline: none of your organization's servers are online holding your sealing key. sign_in_failed: it was not begun. */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -29065,7 +29283,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The keys to seal to: agental's, and the organization's own where it has one. Empty until a server says it holds one. */
+            /** @description The keys to seal to. Empty until a server says it holds one. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -29085,6 +29303,122 @@ export interface operations {
             };
             /** @description Not found. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getOrgSecretPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The organization's sealing policy. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgSecretPolicy"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description key_reach_limited: the key is held to some sandboxes or templates. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateOrgSecretPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrgSecretPolicyPatch"];
+            };
+        };
+        responses: {
+            /** @description The updated sealing policy. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgSecretPolicy"];
+                };
+            };
+            /** @description invalid_request or invalid_rekor_proof. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description role_required, enterprise_required, key_reach_limited, or key_action_forbidden. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description seq_downgrade, org_servers_present, or org_sealed_secrets_present. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -30343,6 +30677,8 @@ export interface operations {
                         role: "user" | "operator";
                         /** @enum {string} */
                         auth: "session" | "api_key";
+                        /** @description The organization this call acts in: the person's active organization, the API key's organization, or org_local for a development key. */
+                        organizationId: string;
                         seesAll: boolean;
                         /** @description Whether the account has two-factor sign-in on. An operator's account needs it before Admin answers. False for a key that belongs to no account. */
                         twoFactor: boolean;
@@ -30479,7 +30815,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The payment page URL. When an account with a plan picks another, url is null and changed is true: the month's credits are each plan's for the part of the month it is held. A switch to a smaller plan happens at once, and to a bigger one once the payment provider has charged the difference, within seconds. To return to the free plan, cancel the plan in the billing portal. */
+            /** @description When payment needs a person, url opens the payment page and changed is false. Otherwise a plan change returns null for url and true for changed. A smaller plan takes effect at once. A bigger plan takes effect after payment. Each plan gives credits for its part of the month. To return to the free plan, cancel the plan in the billing portal. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -30497,6 +30833,15 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description payment_failed: check for an open invoice or update the card before trying again. */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description forbidden: in a team, only an owner can change its plan, card and credits. */
             403: {
                 headers: {
@@ -30506,7 +30851,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description billing_not_configured: nothing is sold on this deployment. sponsored: the account is sponsored, so it adds a card before it buys a plan or a top-up. test_mode: the account is sponsored and payments here are in test mode, so a card cannot be added yet. already_on_plan: the account is already on that plan. card_saved: a card is already saved. payment_late: the plan's last payment has not gone through, so the plan cannot change until it has. */
+            /** @description billing_not_configured: nothing is sold on this deployment. sponsored: the account is sponsored, so it adds a card before it buys a plan or a top-up. test_mode: the account is sponsored and payments here are in test mode, so a card cannot be added yet. already_on_plan: the account is already on that plan. card_saved: a card is already saved. payment_late: the plan's last payment has not gone through, so the plan cannot change until it has. plan_ending: undo the scheduled cancellation in Manage billing before upgrading. No upgrade charge was made. payment_pending: check Billing for an outstanding invoice. Contact support if payment is still uncertain. checkout_pending: an earlier plan checkout or subscription is not settled yet; check Billing before buying again. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -30524,7 +30869,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description billing_error: the payment provider returned an error. Nothing was charged. */
+            /** @description billing_error: the payment provider returned an error. Check the payment status before trying again. */
             500: {
                 headers: {
                     [name: string]: unknown;
@@ -30587,7 +30932,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description billing_not_configured: nothing is sold on this deployment. no_card: the account has no card saved at Stripe; save one, or buy a plan or a top-up. */
+            /** @description billing_not_configured: nothing is sold on this deployment. no_card: the plan or account needs a default card available for auto-reload. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -33004,7 +33349,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The window. */
+            /** @description The window and manual update approval settings. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -33055,7 +33400,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The window as it is now. */
+            /** @description The window and manual update approval settings as they are now. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -33617,6 +33962,74 @@ export interface operations {
             };
             /** @description key_still_held: a server of yours still holds the key. servers_not_read: a server of yours has not been read since agental last started, so whether it holds the key is not known. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    openSandboxE2ETunnel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The sandbox's ID. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Data-plane connection details (and relay ticket in e2e mode). */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SandboxE2ETunnel"];
+                };
+            };
+            /** @description Missing or invalid API key. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Key lacks exec, file.read, file.write, or host. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description sandbox_not_running or data_plane_not_enabled. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description hub_unavailable: E2E relay is not configured. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

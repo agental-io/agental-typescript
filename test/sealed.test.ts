@@ -10,6 +10,9 @@ const vectors = JSON.parse(readFileSync(new URL("./sealed-vectors.json", import.
   root: { seed: string; publicKey: string };
   keys: Record<string, SealingKey>;
   refusedKeys: { why: string; key: SealingKey }[];
+  v2Now: string;
+  v2Keys: Record<string, SealingKey>;
+  refusedV2Keys: { why: string; key: SealingKey }[];
   sealed: { secret: SecretToSeal; sealingKey: string; ephemeral: { privateKey: string; publicKey: string }; envelope: SealedEnvelope }[];
 };
 const roots = [vectors.root.publicKey];
@@ -87,4 +90,65 @@ test("an OAuth app is sealed for connection-app, and a purpose the boxes do not 
   const app = await seal(key, { ...secret, purpose: "connection-app" }, roots);
   assert.equal(app.kid, key.kid);
   await assert.rejects(seal(key, { ...secret, purpose: "connection" as never }, roots), /sealed for one of/);
+});
+
+test("v2 sealing keys bind seq and notAfter, enforce expiry, require v2 for test, and block agental root on org groups", async () => {
+  const root = createPrivateKey({ key: Buffer.concat([Buffer.from("302e020100300506032b657004220420", "hex"), Buffer.from(vectors.root.seed, "base64url")]), format: "der", type: "pkcs8" });
+  const signKey = (k: Omit<SealingKey, "signature">): SealingKey => ({
+    ...k,
+    signature: sign(null, Buffer.from(sealingKeyMessage(k)), root).toString("base64url"),
+  });
+  const future = "2027-12-19T00:00:00Z";
+  const now = new Date("2026-12-19T00:00:00Z");
+
+  // v2 test key verifies when unexpired and seals for any organization.
+  const testKey = signKey({ kid: key.kid, suite: SEALED_SUITE, owner: "test", publicKey: key.publicKey, seq: 1, notAfter: future });
+  assert.equal(
+    sealingKeyMessage(testKey),
+    `agental sealing key v2\n${testKey.kid}\n${testKey.suite}\ntest\n${testKey.publicKey}\n1\n${future}`,
+  );
+  await verifySealingKey(testKey, roots, now);
+  const env = await seal(testKey, { ...secret, org: "org_test_acct" }, roots);
+  assert.equal(env.kid, testKey.kid);
+
+  // Expired v2 key is refused.
+  const expired = signKey({ kid: key.kid, suite: SEALED_SUITE, owner: "test", publicKey: key.publicKey, seq: 1, notAfter: "2026-12-18T00:00:00Z" });
+  await assert.rejects(verifySealingKey(expired, roots, now), /expired/);
+
+  // v1 test key is refused.
+  const v1Test = signKey({ kid: key.kid, suite: SEALED_SUITE, owner: "test", publicKey: key.publicKey });
+  await assert.rejects(verifySealingKey(v1Test, roots, now), /must include seq and notAfter/);
+
+  // Null / mixed / fractional seq or bad notAfter are refused.
+  await assert.rejects(verifySealingKey({ ...testKey, seq: null as never }, roots, now), /must include both seq and notAfter/);
+  await assert.rejects(verifySealingKey({ ...testKey, notAfter: null as never }, roots, now), /must include both seq and notAfter/);
+  await assert.rejects(verifySealingKey({ ...testKey, seq: 1.5 }, roots, now), /integer seq >= 1/);
+  await assert.rejects(verifySealingKey({ ...testKey, notAfter: "2027-02-30T00:00:00Z" }, roots, now), /valid calendar time/);
+  await assert.rejects(verifySealingKey({ ...key, seq: 1 }, roots, now), /both seq and notAfter/);
+
+  // Organization keys may never be verified against agental's built-in root key (SEC-SEAL-3),
+  // even via a non-canonical base64url encoding of the same 32-byte key.
+  await assert.rejects(verifySealingKey({ ...vectors.keys.orgKey! }), /cannot be signed by agental's root key/);
+  const nonCanonicalRoot = "jNdFf3FKdbFQ5J-1e_NE7ZzuaNPRdci-mzlGj384Rmx";
+  await assert.rejects(verifySealingKey({ ...vectors.keys.orgKey! }, [nonCanonicalRoot]), /not base64url|not signed/);
+  await assert.rejects(verifySealingKey(key, [nonCanonicalRoot]), /not signed/);
+
+  // Null seq/notAfter on a legacy v1 agental key matches Go and Python (v1 message).
+  assert.equal(sealingKeyMessage({ ...key, seq: null as never, notAfter: null as never }), sealingKeyMessage(key));
+  await verifySealingKey({ ...key, seq: null as never, notAfter: null as never }, roots, now);
+
+  // Low-level seal() rejects test keys for connection-app and sign-in-code.
+  await assert.rejects(seal(testKey, { ...secret, purpose: "connection-app" }, roots), /holds only variable and tailscale-oauth/);
+  await assert.rejects(seal(testKey, { ...secret, purpose: "sign-in-code" }, roots), /holds only variable and tailscale-oauth/);
+});
+
+test("shared v2 sealing key vectors verify and refused v2 keys fail closed", async () => {
+  const now = new Date(vectors.v2Now);
+  for (const [name, k] of Object.entries(vectors.v2Keys)) {
+    await verifySealingKey(k, roots, now);
+    assert.ok(k.seq && k.notAfter, name);
+  }
+  for (const c of vectors.refusedV2Keys) {
+    await assert.rejects(verifySealingKey(c.key, roots, now), SealingError, c.why);
+  }
 });

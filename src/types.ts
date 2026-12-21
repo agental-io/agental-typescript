@@ -488,3 +488,37 @@ export type ImageUsers = Schemas["ImageUsers"];
 export type ImageBuildInfo = Schemas["ImageBuild"];
 /** A part of a build's log: output from `from`, and `next` to read on from. */
 export type ImageBuildLog = Schemas["ImageBuildLog"];
+
+/** Non-secret data-plane isolation mode configured locally on an Enterprise server (#4107). */
+export type DataPlaneMode = "hub" | "e2e" | "direct";
+/** Authentication methods accepted by an Enterprise server's direct/E2E data plane. */
+export type DataPlaneAuthMethod = "org-capability" | "oidc";
+/** Non-secret data-plane status reported on GET /v1/servers. */
+export type DataPlaneStatus = Schemas["ServerDataPlane"];
+/** Response returned by POST /v1/sandboxes/{id}/e2e-tunnel. */
+export type SandboxE2ETunnel = Schemas["SandboxE2ETunnel"];
+/** Opaque hub WebSocket relay parameters returned in e2e mode. */
+export type SandboxE2ERelay = NonNullable<SandboxE2ETunnel["relay"]>;
+/** Box attestation returned by GET /v1/data-plane/attestation inside the TLS 1.3 tunnel. */
+export interface DataPlaneAttestation {
+  boxId: string;
+  orgId: string;
+  identitySignPub: string;
+  certificate: import("./org-sealing.js").BoxCertificate;
+  admittingKey: import("./org-sealing.js").AdmittingKey;
+}
+/** Options for opening a verified direct or E2E-encrypted data-plane session. */
+export interface DataPlaneConnectOptions {
+  /** Org-signed capability token (`agcap1.*`) or customer OIDC JWT accepted by the box. */
+  token: string;
+  /** Pinned organization root public key(s), raw 32-byte base64url Ed25519. Never agental's root. */
+  orgRoots: readonly string[];
+  /** Optional direct endpoint override to bypass the control plane when boxId and orgId are supplied. */
+  directEndpoint?: string;
+  boxId?: string;
+  orgId?: string;
+  /** Optional map of box IDs declared lost (`boxId -> ISO timestamp`) to refuse during attestation. */
+  lostMarks?: Readonly<Record<string, string>>;
+  timeoutMs?: number;
+  now?: Date;
+}

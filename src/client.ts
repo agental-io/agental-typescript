@@ -1,4 +1,5 @@
 import { Http, sleep, type AgentalOptions } from "./http.js";
+import { hidingShownOnce } from "./shown-once.js";
 import { AccountSecrets } from "./secrets.js";
 import { AuditLog } from "./audit-log.js";
 import { OrgSshKeys } from "./org-ssh-keys.js";
@@ -504,7 +505,7 @@ class JobTriggers {
    * Needs a key that may change the job.
    */
   async create(idOrName: string, trigger: CreateJobTrigger = {}): Promise<JobTriggerWithSecret> {
-    return (await this.http.json<JobTriggerWithSecret>({ method: "POST", path: this.path(idOrName), body: trigger })).body;
+    return hidingShownOnce((await this.http.json<JobTriggerWithSecret>({ method: "POST", path: this.path(idOrName), body: trigger })).body, "secret");
   }
 
   /** Changes how a trigger answers and how many calls a minute it takes. Its address and its secret stay. */
@@ -514,7 +515,7 @@ class JobTriggers {
 
   /** Gives a trigger a new secret, at once: the old one no longer calls it. Its address stays. Answers the new secret, shown this once. */
   async rotate(idOrName: string, triggerId: string): Promise<JobTriggerWithSecret> {
-    return (await this.http.json<JobTriggerWithSecret>({ method: "POST", path: `${this.path(idOrName)}/${encodeURIComponent(triggerId)}/rotate` })).body;
+    return hidingShownOnce((await this.http.json<JobTriggerWithSecret>({ method: "POST", path: `${this.path(idOrName)}/${encodeURIComponent(triggerId)}/rotate` })).body, "secret");
   }
 
   /** Deletes a trigger: its address no longer starts a run. */
@@ -674,7 +675,7 @@ class ApiKeys {
   async create(key: CreateApiKey): Promise<CreatedApiKey> {
     // What is left out is not sent: JSON has no undefined.
     const body = { ...key, expiresAt: iso(key.expiresAt) };
-    return (await this.http.json<CreatedApiKey>({ method: "POST", path: "/v1/api-keys", body })).body;
+    return hidingShownOnce((await this.http.json<CreatedApiKey>({ method: "POST", path: "/v1/api-keys", body })).body, "secret");
   }
 
   /**
@@ -846,7 +847,9 @@ class Servers {
    * again: find the server by its label in list(), and give it another token with newJoinToken.
    */
   async add(label: string, options: { disk?: string } = {}): Promise<ServerToJoin> {
-    return (await this.http.json<ServerToJoin>({ method: "POST", path: "/v1/servers", body: { label, ...(options.disk === undefined ? {} : { disk: options.disk }) } })).body;
+    const { body } = await this.http.json<ServerToJoin>({ method: "POST", path: "/v1/servers", body: { label, ...(options.disk === undefined ? {} : { disk: options.disk }) } });
+    hidingShownOnce(body.join, "token", "installCommand");
+    return body;
   }
 
   async get(id: string): Promise<Server> {
@@ -871,7 +874,9 @@ class Servers {
    * for add, is put in the install line.
    */
   async newJoinToken(id: string, options: { disk?: string } = {}): Promise<ServerToJoin> {
-    return (await this.http.json<ServerToJoin>({ method: "POST", path: `${this.path(id)}/join-token`, ...(options.disk === undefined ? {} : { body: { disk: options.disk } }) })).body;
+    const { body } = await this.http.json<ServerToJoin>({ method: "POST", path: `${this.path(id)}/join-token`, ...(options.disk === undefined ? {} : { body: { disk: options.disk } }) });
+    hidingShownOnce(body.join, "token", "installCommand");
+    return body;
   }
 
   /** Takes a server out of placement: it takes no new sandbox. Nothing on it is stopped or moved. */
@@ -1051,12 +1056,12 @@ export class Agental {
     this.images = new Images(this.http);
     this.buckets = new Buckets(this.http);
     this.apiKeys = new ApiKeys(this.http);
-    this.secrets = new AccountSecrets(this.http);
+    this.secrets = new AccountSecrets(this.http, undefined, undefined, this.http.sealing);
     this.sshKeys = new OrgSshKeys(this.http);
     this.auditLog = new AuditLog(this.http);
-    this.subscriptions = new Subscriptions(this.http);
-    this.connections = new Connections(this.http);
-    this.tailscale = new Tailscale(this.http);
+    this.subscriptions = new Subscriptions(this.http, undefined, this.http.sealing);
+    this.connections = new Connections(this.http, undefined, this.http.sealing);
+    this.tailscale = new Tailscale(this.http, undefined, this.http.sealing);
     this.guilds = new Guilds(this.http);
     this.organizations = new Organizations(this.http);
     this.bulkActions = new BulkActions(this.http);
@@ -1164,9 +1169,10 @@ export class Agental {
    * 15 to 100,000; or `{ card: true }`, which saves a card for the free plan and charges
    * nothing. Once the card is saved, the account has the free plan's monthly allowance, once a card, and may
    * run sandboxes; an account with a card saved already is refused with 409 card_saved.
-   * A top-up adds exactly what it costs. An account that already has a plan and asks for another is
-   * moved to it at once: url is null and changed is true. Nothing is charged until the person
-   * pays. To go back to the free plan, cancel the plan in the billing portal.
+   * A top-up adds exactly what it costs. An upgrade can charge the saved card at once.
+   * If the bank needs confirmation, open the returned url. An upgrade takes effect once paid.
+   * A plan change that needs no page returns null for url and true for changed.
+   * To go back to the free plan, cancel the plan in the billing portal.
    */
   async checkout(purchase: { plan: "pro" | "business" } | { topUp: number } | { card: true }): Promise<Checkout> {
     return (await this.http.json<Checkout>({ method: "POST", path: "/v1/billing/checkout", body: purchase })).body;
@@ -1174,10 +1180,9 @@ export class Agental {
 
   /**
    * Sets the auto-reload, or turns it off with null: when the month's credits and the top-ups run
-   * out, the card saved at the last purchase is charged for a top-up of this many US dollars, with
-   * tax, and its credits are added at once, before any sandbox is stopped. At most three times a
-   * day, and not again for a day after a card that would not pay. It needs a card saved
-   * first, by checkout(): billing().canAutoReload says whether it can be set.
+   * out, it charges the plan's default card or, if none is set, the account's default card.
+   * The top-up is this many US dollars plus tax. Credits are added at once. We charge at
+   * most three times a day and wait a day after a decline. A default card is required.
    */
   async setAutoReload(dollars: number | null): Promise<AutoReload> {
     return (await this.http.json<AutoReload>({ method: "PUT", path: "/v1/billing/auto-reload", body: { dollars } })).body;
@@ -1214,7 +1219,7 @@ export class Agental {
     }
   }
 
-  /** The card the account pays with now, the one an auto-reload charges: its brand, last four, expiry and wallet, or null where none is saved. */
+  /** The card the account pays with now, the one an auto-reload charges: its brand, last four, expiry and wallet, or null when no usable default card is available. */
   async card(): Promise<BillingCard> {
     return (await this.http.json<BillingCard>({ method: "GET", path: "/v1/billing/card", replay: true })).body;
   }
@@ -1538,7 +1543,7 @@ export class Agental {
    * against it with verifyWebhook. It is sent once, so a lost answer is not sent again.
    */
   async createWebhook(webhook: { url: string; events?: string[]; description?: string }): Promise<Webhook> {
-    return (await this.http.json<Webhook>({ method: "POST", path: "/v1/webhooks", body: webhook })).body;
+    return hidingShownOnce((await this.http.json<Webhook>({ method: "POST", path: "/v1/webhooks", body: webhook })).body, "signingSecret");
   }
 
   /** One webhook, with its recent delivery attempts (up to 100 per page; pass `before: webhook.deliveriesNext` for older ones). */
@@ -1581,7 +1586,7 @@ export class Agental {
 
   /** Gives a webhook a new signing secret, in its signingSecret, once. The old one stops working at once. */
   async rotateWebhookSecret(id: string): Promise<Webhook> {
-    return (await this.http.json<Webhook>({ method: "POST", path: `/v1/webhooks/${encodeURIComponent(id)}/rotate` })).body;
+    return hidingShownOnce((await this.http.json<Webhook>({ method: "POST", path: `/v1/webhooks/${encodeURIComponent(id)}/rotate` })).body, "signingSecret");
   }
 
   /** Deletes a webhook, the events still owed to it, and its tries. */

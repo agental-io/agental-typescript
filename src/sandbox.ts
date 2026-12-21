@@ -1,3 +1,4 @@
+import { DataPlaneSession } from "./data-plane.js";
 import { AgentalError, AgentSilentError, ApiError, ConnectionError, ProxyError, TimeoutError } from "./errors.js";
 import { sleep, tagSegment, type Http } from "./http.js";
 import { Secrets, type Template } from "./template.js";
@@ -7,6 +8,8 @@ import type {
   SshKey,
   SshState,
   Command,
+  DataPlaneConnectOptions,
+  SandboxE2ETunnel,
   DesktopLink,
   DesktopScreenshot,
   DesktopTree,
@@ -1403,6 +1406,61 @@ export class Sandbox {
    */
   async exec(command: CommandLine, options: ExecOptions = {}): Promise<ExecResult> {
     return (await this.http.json<ExecResult>(this.command("/exec", command, options))).body;
+  }
+
+  /** Requests direct or E2E-encrypted data-plane connection details (and a single-use relay ticket in e2e mode). */
+  async e2eTunnel(): Promise<SandboxE2ETunnel> {
+    return (await this.http.json<SandboxE2ETunnel>({ method: "POST", path: `/v1/sandboxes/${encodeURIComponent(this.id)}/e2e-tunnel` })).body;
+  }
+
+  /** Opens a TLS 1.3 data-plane session pinned strictly to `options.orgRoots` (verifies box attestation before sending `options.token`). */
+  async dataPlane(options: DataPlaneConnectOptions): Promise<DataPlaneSession> {
+    if (options.directEndpoint && options.boxId && options.orgId) {
+      return await DataPlaneSession.connectDirect({
+        endpoint: options.directEndpoint,
+        boxId: options.boxId,
+        orgId: options.orgId,
+        sandboxId: this.id,
+        token: options.token,
+        orgRoots: options.orgRoots,
+        ...(options.lostMarks ? { lostMarks: options.lostMarks } : {}),
+        ...(options.timeoutMs !== undefined ? { timeoutMs: options.timeoutMs } : {}),
+        ...(options.now ? { now: options.now } : {}),
+      });
+    }
+    const tunnel = await this.e2eTunnel();
+    if (tunnel.mode === "direct" || options.directEndpoint) {
+      const endpoint = options.directEndpoint ?? tunnel.directEndpoint;
+      if (!endpoint) {
+        throw new AgentalError("Server is in direct data-plane mode but advertises no directEndpoint. Pass directEndpoint explicitly.");
+      }
+      return await DataPlaneSession.connectDirect({
+        endpoint,
+        boxId: tunnel.boxId,
+        orgId: tunnel.orgId,
+        sandboxId: this.id,
+        token: options.token,
+        orgRoots: options.orgRoots,
+        ...(options.lostMarks ? { lostMarks: options.lostMarks } : {}),
+        ...(options.timeoutMs !== undefined ? { timeoutMs: options.timeoutMs } : {}),
+        ...(options.now ? { now: options.now } : {}),
+      });
+    }
+    if (!tunnel.relay) {
+      throw new AgentalError("Server is in e2e mode but API returned no hub relay details.");
+    }
+    return await DataPlaneSession.connectViaHub({
+      relay: tunnel.relay,
+      boxId: tunnel.boxId,
+      orgId: tunnel.orgId,
+      sandboxId: this.id,
+      token: options.token,
+      orgRoots: options.orgRoots,
+      ...(options.lostMarks ? { lostMarks: options.lostMarks } : {}),
+      ...(this.http.WebSocket ? { WebSocket: this.http.WebSocket } : {}),
+      ...(options.timeoutMs !== undefined ? { timeoutMs: options.timeoutMs } : {}),
+      ...(options.now ? { now: options.now } : {}),
+    });
   }
 
   /**

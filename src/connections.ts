@@ -1,7 +1,9 @@
 import { AgentalError } from "./errors.js";
 import type { Http } from "./http.js";
+import type { BoxAttestation, SealingTrustOptions } from "./org-sealing.js";
 import { ROOT_PUBLIC_KEYS } from "./sealed.js";
 import { sealForAccount } from "./secrets.js";
+import { verifySignInAttestation } from "./subscriptions.js";
 import type { Connection, ConnectionApp } from "./types.js";
 
 /** Begins a connection's sign-in through agental's own app for a service, or through an app of yours. */
@@ -53,6 +55,8 @@ export interface ConnectionAppInput {
   };
   /** Where your users' browsers may be sent on to once the service sent them back: https, or http on localhost, at most 20. Left out, the ones it had are kept. */
   returnUrls?: string[];
+  /** Organization root Ed25519 signature over ConnectionAppMessage, required on org-owned servers (#2761). */
+  rootSignature?: string;
 }
 
 /** The account's OAuth apps, and the address to register each with at its service. */
@@ -92,8 +96,9 @@ export class Connections {
   constructor(
     private readonly http: Http,
     roots: readonly string[] = ROOT_PUBLIC_KEYS,
+    private readonly trust?: SealingTrustOptions,
   ) {
-    this.apps = new ConnectionAppsApi(http, roots);
+    this.apps = new ConnectionAppsApi(http, roots, trust);
   }
 
   /** The account's own connections, or with user, that user's alone. */
@@ -118,7 +123,10 @@ export class Connections {
       ...("returnUrl" in options && options.returnUrl !== undefined ? { returnUrl: options.returnUrl } : {}),
     };
     // Not sent again by itself: a second POST begins another sign-in, and the first link stops working.
-    return (await this.http.json<Connection>({ method: "POST", path: "/v1/connections", body })).body;
+    const made = (await this.http.json<Connection>({ method: "POST", path: "/v1/connections", body })).body;
+    const signIn = made.signIn as { id?: string; authorizeUrl?: string; expiresAt: string; attestation?: BoxAttestation } | null;
+    await verifySignInAttestation(this.http, this.apps.roots, this.trust, signIn, "connect", options.service ?? "custom");
+    return made;
   }
 
   /** One connection. A sign-in under way is asked after on its server first. Its signIn.url is null here: only connect() answers the link. */
@@ -166,7 +174,8 @@ export class Connections {
 export class ConnectionAppsApi {
   constructor(
     private readonly http: Http,
-    private readonly roots: readonly string[],
+    readonly roots: readonly string[],
+    private readonly trust?: SealingTrustOptions,
   ) {}
 
   /** The apps, never what they hold, and the address to register each with at its service as its redirect (callback). */
@@ -184,7 +193,7 @@ export class ConnectionAppsApi {
     const { value, tokenHost } = connectionAppValue(app);
     // One envelope, as the API keeps one: during a change of key, agental's servers seal the
     // apps sealed to the old key again to the new.
-    const [sealed] = await sealForAccount(this.http, this.roots, name, value, [tokenHost], "connection-app");
+    const [sealed] = await sealForAccount(this.http, this.roots, name, value, [tokenHost], "connection-app", undefined, this.trust);
     const body = { sealed, ...(app.returnUrls !== undefined ? { returnUrls: app.returnUrls } : {}) };
     return (await this.http.json<ConnectionApp>({ method: "PUT", path: this.path(name), body, replay: true })).body;
   }
@@ -237,7 +246,7 @@ export function connectionAppValue(app: ConnectionAppInput): { value: string; to
     if (tokenHost === undefined) {
       return refuse(`This SDK knows no service ${service} that agental's servers list: it knows ${Object.keys(LISTED_TOKEN_HOSTS).join(", ")}. Give another service by its addresses`);
     }
-    return { value: JSON.stringify({ clientId, clientSecret }), tokenHost };
+    return { value: JSON.stringify({ clientId, clientSecret, ...checkedRootSignature(app.rootSignature) }), tokenHost };
   }
   const tokenUrl = serviceAddress(service.tokenUrl, "tokenUrl");
   const authorizeUrl = serviceAddress(service.authorizeUrl, "authorizeUrl");
@@ -265,6 +274,7 @@ export function connectionAppValue(app: ConnectionAppInput): { value: string; to
       ...(service.clientAuth !== undefined ? { clientAuth: service.clientAuth } : {}),
       ...(service.authorizeParams !== undefined ? { authorizeParams: service.authorizeParams } : {}),
     },
+    ...checkedRootSignature(app.rootSignature),
   });
   return { value, tokenHost: tokenUrl.hostname };
 }
@@ -306,6 +316,14 @@ function serviceAddress(raw: string, field: string): URL {
     refuse(`service.${field} is https to a named host, on the usual port, with no user, query or fragment, and a plain path`);
   }
   return url;
+}
+
+function checkedRootSignature(sig: string | undefined): { rootSignature?: string } {
+  if (sig === undefined) return {};
+  if (typeof sig !== "string" || !/^[A-Za-z0-9_-]{86}$/.test(sig) || !"AQgw".includes(sig[85]!)) {
+    refuse("rootSignature must be a canonical 64-byte base64url Ed25519 signature");
+  }
+  return { rootSignature: sig };
 }
 
 function refuse(why: string): never {

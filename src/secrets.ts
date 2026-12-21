@@ -1,6 +1,14 @@
 import { AgentalError, ApiError } from "./errors.js";
 import type { Http } from "./http.js";
-import { ROOT_PUBLIC_KEYS, seal, verifySealingKey, type SealedEnvelope, type SealedPurpose, type SealingKey } from "./sealed.js";
+import {
+  resolveSealingTargets,
+  type OrgSecretPolicy,
+  type OrgSecretPolicyPatch,
+  type ResolvedSealingTargets,
+  type SealingKeysResponse,
+  type SealingTrustOptions,
+} from "./org-sealing.js";
+import { ROOT_PUBLIC_KEYS, seal, type SealedEnvelope, type SealedPurpose } from "./sealed.js";
 
 /** One of the account's secrets, as the API keeps it: never its value, which it cannot read. */
 export interface AccountSecret {
@@ -35,7 +43,19 @@ export class AccountSecrets {
   constructor(
     private readonly http: Http,
     private readonly roots: readonly string[] = ROOT_PUBLIC_KEYS,
+    private readonly allowTestKey?: boolean,
+    private readonly trust?: SealingTrustOptions,
   ) {}
+
+  /** Returns the organization's sealing-key policy, registered root key, Rekor v2 proof, and hardening flags. */
+  async policy(): Promise<OrgSecretPolicy> {
+    return (await this.http.json<OrgSecretPolicy>({ method: "GET", path: "/v1/secrets/policy", replay: true })).body;
+  }
+
+  /** Updates the organization's sealing-key policy (root key, v2 sealing key, Rekor proof, dual-seal opt-in, hardening flags). */
+  async updatePolicy(patch: OrgSecretPolicyPatch): Promise<OrgSecretPolicy> {
+    return (await this.http.json<OrgSecretPolicy>({ method: "PUT", path: "/v1/secrets/policy", body: patch })).body;
+  }
 
   async list(): Promise<AccountSecret[]> {
     return (await this.http.json<{ secrets: AccountSecret[] }>({ method: "GET", path: "/v1/secrets", replay: true })).body.secrets;
@@ -80,9 +100,9 @@ export class AccountSecrets {
     return (await this.http.json<{ usedBy: AccountSecret["usedBy"] }>({ method: "DELETE", path: this.path(name) })).body.usedBy;
   }
 
-  /** Seals the value to every key of agental's servers the API publishes, each checked against the root key first. */
+  /** Seals the value to every key of agental's servers (or the org's own servers) the API publishes, each checked first. */
   private async sealFor(name: string, value: string, hosts: string[]): Promise<SealedEnvelope[]> {
-    return await sealForAccount(this.http, this.roots, name, value, hosts, "variable");
+    return await sealForAccount(this.http, this.roots, name, value, hosts, "variable", this.allowTestKey, this.trust);
   }
 
   private path(name: string): string {
@@ -91,23 +111,69 @@ export class AccountSecrets {
 }
 
 /**
- * Seals value for the account, here, to every key of agental's servers the API publishes, each
- * checked against the root keys first: a variable, or the account's Tailscale OAuth client's
- * secret, which a server opens for minting a node's key alone.
+ * Resolves the caller's active organization id via GET /v1/me, falling back to GET /v1/auth/me
+ * strictly when GET /v1/me returns 403 key_action_forbidden (narrow keys without account.read).
  */
-export async function sealForAccount(http: Http, roots: readonly string[], name: string, value: string, hosts: string[], purpose: SealedPurpose): Promise<SealedEnvelope[]> {
-  const { keys } = (await http.json<{ keys: SealingKey[] }>({ method: "GET", path: "/v1/secrets/key", replay: true })).body;
-  const mine = keys.filter((key) => key.owner === "agental");
-  if (mine.length === 0) {
+export async function resolveCallerOrg(http: Http): Promise<string> {
+  try {
+    return String((await http.json<{ activeOrganizationId?: unknown }>({ method: "GET", path: "/v1/me", replay: true })).body.activeOrganizationId ?? "");
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 403 && error.code === "key_action_forbidden") {
+      const auth = (await http.json<{ organizationId?: unknown }>({ method: "GET", path: "/v1/auth/me", replay: true })).body;
+      const org = String(auth.organizationId ?? "");
+      if (org) return org;
+    }
+    throw error;
+  }
+}
+
+/**
+ * Seals value for the account, here, to the verified sealing keys for this organization:
+ * - Hosted orgs: agental's servers (and test-group keys only when explicitly opted in via allowTestKey or AGENTAL_ALLOW_TEST_KEY=1).
+ * - Own-key orgs: the organization's own root-signed v2 key (with TOFU, authoritative pointer, and Rekor v2 verification),
+ *   plus agental's key only for variable/tailscale-oauth when a valid org-root-signed dualSealOptIn is present.
+ */
+export async function sealForAccount(
+  http: Http,
+  roots: readonly string[],
+  name: string,
+  value: string,
+  hosts: string[],
+  purpose: SealedPurpose,
+  allowTestKey?: boolean,
+  trust?: SealingTrustOptions,
+): Promise<SealedEnvelope[]> {
+  const response = (await http.json<SealingKeysResponse>({ method: "GET", path: "/v1/secrets/key", replay: true })).body;
+  const mergedTrust: SealingTrustOptions = {
+    ...(trust?.apiUrl === undefined && http.apiUrl ? { apiUrl: http.apiUrl } : {}),
+    ...trust,
+    ...(allowTestKey !== undefined ? { allowTestKey } : {}),
+  };
+  const envProc = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process;
+  const maybeOrgMode = Boolean(
+    mergedTrust.orgRoot ||
+      envProc?.env?.["AGENTAL_ORG_ROOT"]?.trim() ||
+      mergedTrust.pointer ||
+      mergedTrust.authoritativeDomain ||
+      envProc?.env?.["AGENTAL_AUTHORITATIVE_DOMAIN"]?.trim() ||
+      mergedTrust.tofu ||
+      response.policy === "own_only" ||
+      response.policy === "dual" ||
+      response.orgRootPublicKey,
+  );
+  if (!maybeOrgMode && !(response.keys ?? []).some((key) => key.owner === "agental")) {
     throw new AgentalError("The API publishes no key of agental's servers yet, so nothing can be sealed.");
   }
   // The organization a value is sealed for is the API's word (docs/sealed-secrets.md, "Use without reading").
-  const org = String((await http.json<{ activeOrganizationId?: unknown }>({ method: "GET", path: "/v1/me", replay: true })).body.activeOrganizationId ?? "");
+  const org = await resolveCallerOrg(http);
   if (!org) {
     throw new AgentalError("The API did not say which organization this key acts in, so nothing could be sealed for it.");
   }
-  for (const key of mine) {
-    await verifySealingKey(key, roots);
-  }
-  return await Promise.all(mine.map((key) => seal(key, { value, hosts, org, name, purpose }, roots)));
+  const resolved: ResolvedSealingTargets = await resolveSealingTargets(response, org, purpose, roots, mergedTrust);
+  return await Promise.all(
+    resolved.targets.map((key) => {
+      const keyRoots = key.owner === "agental" || key.owner === "test" ? roots : [resolved.orgRoot!];
+      return seal(key, { value, hosts, org, name, purpose }, keyRoots);
+    }),
+  );
 }

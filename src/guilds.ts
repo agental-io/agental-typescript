@@ -1,4 +1,5 @@
 import { AgentalError, GuildDeliveryError } from "./errors.js";
+import { hidingShownOnce } from "./shown-once.js";
 import type { Http } from "./http.js";
 import type {
   CreatedGuild,
@@ -102,7 +103,11 @@ export class Guilds {
    * ```
    */
   async createFrom(pattern: GuildPattern, options: Omit<NewReadyMadeGuild, "from">): Promise<CreatedGuild> {
-    return (await this.http.json<CreatedGuild>({ method: "POST", path: "/v1/guilds", body: { ...options, from: pattern } })).body;
+    const { body } = await this.http.json<CreatedGuild>({ method: "POST", path: "/v1/guilds", body: { ...options, from: pattern } });
+    for (const trigger of body.triggers ?? []) {
+      hidingShownOnce(trigger, "secret");
+    }
+    return body;
   }
 
   /** Checks a ready-made guild as createFrom would make it, and makes nothing: with every problem, as agent_off for a template with no agent on. */
@@ -478,7 +483,7 @@ class GuildTriggers {
    * most; events, the events it takes, or every one. Answers it with its secret, which is shown this once: keep it.
    */
   async create(name: string, trigger: CreateGuildTrigger): Promise<GuildTriggerWithSecret> {
-    return (await this.http.json<GuildTriggerWithSecret>({ method: "POST", path: this.path(name), body: trigger })).body;
+    return hidingShownOnce((await this.http.json<GuildTriggerWithSecret>({ method: "POST", path: this.path(name), body: trigger })).body, "secret");
   }
 
   /** Changes where an address posts, how often it may be called and which events it takes. Its address and its secret stay. */
@@ -488,7 +493,7 @@ class GuildTriggers {
 
   /** Gives an address a new secret, at once: the old one no longer calls it. Its address stays. Answers the new secret, shown this once. */
   async rotate(name: string, trigger: string): Promise<GuildTriggerWithSecret> {
-    return (await this.http.json<GuildTriggerWithSecret>({ method: "POST", path: `${this.path(name)}/${encodeURIComponent(trigger)}/rotate` })).body;
+    return hidingShownOnce((await this.http.json<GuildTriggerWithSecret>({ method: "POST", path: `${this.path(name)}/${encodeURIComponent(trigger)}/rotate` })).body, "secret");
   }
 
   /** Deletes an address: calling it posts nothing more. */

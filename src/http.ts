@@ -1,4 +1,5 @@
 import { AgentalError, ApiError, ConnectionError, GuildFileTransferError, ProxyError } from "./errors.js";
+import type { SealingTrustOptions } from "./org-sealing.js";
 import type { WebSocketConstructor } from "./terminal.js";
 import type { ImageUsers } from "./types.js";
 import { VERSION } from "./version.js";
@@ -17,6 +18,8 @@ export interface AgentalOptions {
   baseUrl?: string;
   /** Trusted HTTPS origin for Guild file transfers. Defaults to https://s3.agental.io. */
   bucketGatewayOrigin?: string;
+  /** Organization-owned sealing key pinning, Rekor v2 checks, authoritative pointer, and TOFU options. */
+  sealing?: SealingTrustOptions;
   /** What requests are sent with. Left out, it is the runtime's own fetch. */
   fetch?: typeof fetch;
   /** How many times a request that is safe to send again is sent again. Default 3. */
@@ -154,6 +157,7 @@ export class Http {
   readonly #apiKey: string;
   private readonly baseUrl: string;
   private readonly bucketGatewayOrigin: string;
+  readonly sealing: SealingTrustOptions | undefined;
   private readonly fetch: typeof fetch;
   readonly maxRetries: number;
   readonly retryDelayMs: number;
@@ -178,6 +182,7 @@ export class Http {
     this.#apiKey = apiKey;
     this.baseUrl = (baseUrl ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
     this.bucketGatewayOrigin = options.bucketGatewayOrigin ?? "https://s3.agental.io";
+    this.sealing = options.sealing;
     if (!options.fetch) {
       refuseNodeThatStallsRequests(runtime()?.versions);
     }
@@ -192,6 +197,11 @@ export class Http {
    * What JSON.stringify and console.log show of the client, and of every object holding it:
    * the API's address alone. The fetch given may close over the key too, so it is left out.
    */
+  /** Base API URL this client sends requests to. */
+  get apiUrl(): string {
+    return this.baseUrl;
+  }
+
   toJSON(): { baseUrl: string } {
     return { baseUrl: this.baseUrl };
   }
