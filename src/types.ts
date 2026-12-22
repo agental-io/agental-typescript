@@ -310,7 +310,7 @@ export type Connection = Schemas["Connection"];
 export type ConnectionApp = Schemas["ConnectionApp"];
 /** A session of a connected environment that has run here: its sandbox, whether it runs or sleeps, and why its last turn was not served. */
 export type ClaudeSession = Schemas["ClaudeSession"];
-/** A repository's runs-on pool: how many sandboxes of each size it keeps, the template they are made on, and the ones it has. */
+/** A repository's runs-on pool: how many jobs of each size it runs at once, the template their sandboxes are made on, and the ones it has. */
 export type RunsOnRepository = Schemas["RunsOnRepository"];
 /** Each repository's runs-on pool, and the size a pool keeps where none was set. */
 export type RunsOnRepositories = Schemas["RunsOnRepositories"];

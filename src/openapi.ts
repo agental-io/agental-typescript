@@ -2380,10 +2380,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** @description Sets how a repository's CI runners are made: the most sandboxes of each size its pool keeps, the template they start from, and the size a plain agental job gets. Send only what changes. */
+        /** @description Sets how a repository's CI runners are made: the most jobs of each size its pool runs at once, the template they start from, and the size a plain agental job gets. Send only what changes. */
         put: operations["setRunsOnRepository"];
         post?: never;
-        /** @description Puts a repository's CI runners back to the default settings. The sandboxes in its pool are kept. */
+        /** @description Puts a repository's CI runners back to the default settings. Jobs started from then on use them. */
         delete: operations["resetRunsOnRepository"];
         options?: never;
         head?: never;
@@ -2397,7 +2397,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Lists what we noticed in how the organization uses agental that costs it time or money, each with the change that puts it right: a CI pool too small, a webhook failing or turned off, credits running low, a subscription's sign-in gone stale, a connection signed out, failing to renew, ending or refused, a guild role at its monthly cap. Worked out on each call. Billing items are only for those who may read the billing: owners and admins; connections only for those who may read them, as GET /v1/connections lets them: a person, or a key with secret.read that reaches the whole account. */
+        /** @description Lists what we noticed in how the organization uses agental that costs it time or money, each with the change that puts it right: a CI pool too small, a webhook failing or turned off, credits running low, a subscription's sign-in gone stale, a connection signed out, failing to renew, ending or refused, a guild role at its monthly cap, stored data due to be deleted, a sandbox failed, a job failing or paused by itself. Worked out on each call. Billing items are only for those who may read the billing: owners and admins. The rest of these are only for a person, or a key that reaches the whole account: connections for a key with secret.read, sandboxes for one with sandbox.read, jobs for one with job.read. */
         get: operations["listInsights"];
         put?: never;
         post?: never;
@@ -4351,7 +4351,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Takes the server out of placement. Nothing on it is stopped. Where it has a bucket of your own set, each stopped sandbox on it is archived to that bucket, to come back on another of your servers at its next start; one with snapshots on the server, or stopped with its memory, stays, and stays says why. A running one goes once it is stopped. */
+        /** @description Takes the server out of placement. Nothing on it is stopped. With your own bucket configured, stopped sandboxes are archived there. Agents that support disk snapshots include them in the archive. Check stays for unconfirmed snapshot support and other blockers, including kept memory. A running sandbox can leave once it is stopped. */
         post: operations["drainServer"];
         delete?: never;
         options?: never;
@@ -7742,7 +7742,7 @@ export interface components {
             /** @description How many days readings are kept. */
             keptDays: number;
             points: components["schemas"]["MetricsReading"][];
-            /** @description False when a server did not respond. A sandbox that moved has readings on each server it ran on, and those from the server that did not respond are missing. */
+            /** @description False when a server the sandbox ran on did not respond. A sandbox that moved has readings on each server it ran on, and those from the server that did not respond are missing. */
             complete: boolean;
         };
         MetricsReading: {
@@ -7778,7 +7778,7 @@ export interface components {
                 size: string;
                 reading: components["schemas"]["MetricsReading"] | null;
             }[];
-            /** @description False when a server did not respond, so a sandbox on it has a null reading even though it was running. */
+            /** @description False when a server one of them ran on did not respond, so a sandbox on it has a null reading even though it was running. */
             complete: boolean;
         };
         RunningOverTime: {
@@ -8121,7 +8121,7 @@ export interface components {
             target: components["schemas"]["JobTarget"];
             /**
              * @description What to run, through sh -c, with the sandbox's variables and files as any command has them.
-             * @example python report.py
+             * @example python3 report.py
              */
             command: string;
             /**
@@ -8267,7 +8267,7 @@ export interface components {
             target?: components["schemas"]["JobTarget"];
             /**
              * @description What to run, through sh -c, with the sandbox's variables and files as any command has them.
-             * @example python report.py
+             * @example python3 report.py
              */
             command?: string;
             /**
@@ -8452,7 +8452,7 @@ export interface components {
             target: components["schemas"]["JobTarget"];
             /**
              * @description What to run, through sh -c, with the sandbox's variables and files as any command has them.
-             * @example python report.py
+             * @example python3 report.py
              */
             command: string;
             /**
@@ -8859,7 +8859,7 @@ export interface components {
         RunsOnRepository: {
             /** @description owner/name, in lower case. */
             repository: string;
-            /** @description The most sandboxes of each size its pool keeps. Null: the deployment's, defaultPoolMax. */
+            /** @description The most jobs of each size it runs at once, each on a sandbox of its own. Null: the deployment's, defaultPoolMax. */
             poolMax: number | null;
             /** @description The template its pool sandboxes are made on, where the repository is private and runs no workflows from fork pull requests. Null: the organization's empty runs-on template, which every other pool and a fork's own sandbox get. */
             templateId: string | null;
@@ -8877,9 +8877,9 @@ export interface components {
                 sandboxId: string;
                 name: string;
                 size: string;
-                /** @description Whether a job holds it now. */
+                /** @description Whether a job holds it now. One that no job holds and that is not held is stopped, and keeps the disk later runs of a job start on a copy of. */
                 busy: boolean;
-                /** @description Kept as a failed job left it until this time, for you to step into, and given to no job. Null for a sandbox in its pool. */
+                /** @description Kept as a failed job left it until this time, for you to step into, and then deleted. Null for any other. */
                 heldUntil: string | null;
             }[];
             /** @description Its jobs that were refused a runner so far, the oldest first. Each is tried again every minute. */
@@ -8977,15 +8977,15 @@ export interface components {
             /** @description Stable while the same thing goes on: its kind and what it is about. */
             id: string;
             /**
-             * @description ci_pool_full: a repository's jobs waited an hour or more this week because all its runners were busy. webhook_failing: every delivery to a webhook has failed since `since`; it is turned off after 3 days of that. webhook_off: a webhook was turned off after 3 days of failures. credits_low: what is left, top-ups counted, is under 20% of what the plan gives each month, and auto-reload is off. subscription_stale: an AI subscription's sign-in is still kept, but its vendor keeps refusing it in sandboxes (401), so it must be signed in again. connection_signed_out: a connection is signed out (the service ended it, or its token expired), until it is signed in again. connection_renewal_failing: a connection's renewals failed 3 times or more in a row for a reason on the service's side. connection_ending: a connection's token, which nothing can renew, ends within 7 days. connection_service_refused: within the day, the service answered 401 or 403 to a sandbox's requests with the connection 5 times within 5 minutes. connection_request_refused: within the day, a sandbox using the connection was refused its service's sign-in or token address. guild_role_cap_reached: a guild role's holders reached its monthly cap, so requests to it wait until the next billing month or a higher cap. An end user's connections are one item for each variable, saying how many and never whose. New kinds are added as features are; treat one you do not know by its title and detail.
+             * @description ci_pool_full: a repository's jobs waited an hour or more this week because all its runners were busy. webhook_failing: every delivery to a webhook has failed since `since`; it is turned off after 3 days of that. webhook_off: a webhook was turned off after 3 days of failures. credits_low: what is left, top-ups counted, is under 20% of what the plan gives each month, and auto-reload is off. subscription_stale: an AI subscription's sign-in is still kept, but its vendor keeps refusing it in sandboxes (401), so it must be signed in again. connection_signed_out: a connection is signed out (the service ended it, or its token expired), until it is signed in again. connection_renewal_failing: a connection's renewals failed 3 times or more in a row for a reason on the service's side. connection_ending: a connection's token, which nothing can renew, ends within 7 days. connection_service_refused: within the day, the service answered 401 or 403 to a sandbox's requests with the connection 5 times within 5 minutes. connection_request_refused: within the day, a sandbox using the connection was refused its service's sign-in or token address. guild_role_cap_reached: a guild role's holders reached its monthly cap, so requests to it wait until the next billing month or a higher cap. deletion_scheduled: the account cannot pay for what it holds, and what agental stores for it will be deleted on the day the title says. sandbox_failed: sandboxes in error, one item however many. job_failing: a job's command failed for good, after its retries, and no run has worked since; one that only could not start is not listed. job_paused: a job paused itself, for the reason in the detail; those paused for want of credit are one item. An end user's connections are one item for each variable, saying how many and never whose. New kinds are added as features are; treat one you do not know by its title and detail.
              * @enum {string}
              */
-            kind: "ci_pool_full" | "webhook_failing" | "webhook_off" | "credits_low" | "subscription_stale" | "connection_signed_out" | "connection_renewal_failing" | "connection_ending" | "connection_service_refused" | "connection_request_refused" | "guild_role_cap_reached";
+            kind: "ci_pool_full" | "webhook_failing" | "webhook_off" | "credits_low" | "subscription_stale" | "connection_signed_out" | "connection_renewal_failing" | "connection_ending" | "connection_service_refused" | "connection_request_refused" | "guild_role_cap_reached" | "deletion_scheduled" | "sandbox_failed" | "job_failing" | "job_paused";
             /** @enum {string} */
-            area: "ci_runners" | "webhooks" | "billing" | "subscriptions" | "connections" | "guilds";
+            area: "ci_runners" | "webhooks" | "billing" | "subscriptions" | "connections" | "guilds" | "sandboxes" | "jobs";
             subject: {
                 /** @enum {string} */
-                type: "repository" | "webhook" | "organization" | "subscription" | "connection" | "guild_role";
+                type: "repository" | "webhook" | "organization" | "subscription" | "connection" | "guild_role" | "sandbox" | "job";
                 id: string;
                 name: string;
             };
@@ -15279,7 +15279,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description host_error: the server could not run the command. */
+            /** @description host_error: the server could not confirm how the command ended. It may have run. If the agent still does not answer, stop and start the sandbox. This ends running processes. */
             500: {
                 headers: {
                     [name: string]: unknown;
@@ -24720,7 +24720,7 @@ export interface operations {
         requestBody?: {
             content: {
                 "application/json": {
-                    /** @description 1 to 100 sandboxes of each size. Null: the deployment's. Left out: as it was. */
+                    /** @description 1 to 100 jobs of each size at once. Null: the deployment's. Left out: as it was. */
                     poolMax?: number | null;
                     /** @description One of the organization's templates, by its id or its name; the answer names it by its id. Null: the empty runs-on template. Left out: as it was. */
                     templateId?: string | null;
@@ -24733,7 +24733,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Set. A pool keeps the sandboxes it has: a smaller pool makes no more, and a new template is for sandboxes made from now on. A size, or a template of another size where none is set, sends the plain agental jobs queued from now on to the pool of that size. */
+            /** @description Set. Jobs already running go on: a smaller pool starts no more until it has room, and a new template is for jobs started from now on, the first of each on a new disk. A size, or a template of another size where none is set, sends the plain agental jobs queued from now on to the pool of that size. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -24801,7 +24801,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The repository's pool is back to the deployment's settings. Its sandboxes are kept. */
+            /** @description The repository's pool is back to the deployment's settings. */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -24846,7 +24846,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description What needs attention now, the most pressing first: billing, then subscriptions, then connections, then guilds, then webhooks, then CI runners. Empty when nothing does. */
+            /** @description What needs attention now, the most pressing first: billing, then sandboxes, then jobs, then subscriptions, then connections, then guilds, then webhooks, then CI runners. Empty when nothing does. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -30488,6 +30488,15 @@ export interface operations {
                             role: "user" | "operator";
                         };
                     };
+                };
+            };
+            /** @description weak_password: choose at least 15 characters and avoid common passwords. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description invite_required: sign-up is invite-only and the inviteCode was missing or wrong. password_signup_closed: new accounts are not given a password here, see passwordSignUp in GET /v1/policy. */

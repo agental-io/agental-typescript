@@ -1457,7 +1457,7 @@ export class Agental {
   }
 
   /**
-   * Sets a repository's pool, given as owner/name: poolMax, 1 to 100 sandboxes of each size;
+   * Sets a repository's pool, given as owner/name: poolMax, 1 to 100 jobs of each size at once;
    * templateId, one of your templates; and size, what a plain runs-on: agental job gets. Each is
    * null for the default and left out to keep what was set. The template is used only where GitHub
    * says the repository is private and runs no workflows from fork pull requests.
@@ -1520,9 +1520,10 @@ export class Agental {
   }
 
   /**
-   * What needs your attention now, the most pressing first, each with where it is put right: a CI pool too small, a
-   * webhook failing or turned off, credits running low. Worked out on each call; an empty list when nothing does. Billing
-   * items come only to an owner or admin. New kinds are added as features are: read an unknown one by its title and detail.
+   * What needs your attention now, the most pressing first, each with where it is put right: stored data
+   * due to be deleted, a sandbox failed, a job failing or paused by itself, a webhook failing or turned off, credits
+   * running low, a CI pool too small. Worked out on each call; an empty list when nothing does. Billing items come only
+   * to an owner or admin. New kinds are added as features are: read an unknown one by its title and detail.
    */
   async listInsights(): Promise<Insight[]> {
     return (await this.http.json<{ insights: Insight[] }>({ method: "GET", path: "/v1/insights", replay: true })).body.insights;

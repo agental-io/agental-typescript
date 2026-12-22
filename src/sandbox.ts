@@ -1862,7 +1862,7 @@ export class Sandbox {
    * What it read between two moments: its CPU, memory, disk and network, oldest first.
    * Without since, the last hour. stepSeconds is the seconds between two points, 60 at the
    * least. There is no point for a moment it was stopped at. complete is false when a
-   * server did not answer, and readings may then be missing. Only where policy() says metrics.
+   * server it ran on did not answer, and readings may then be missing. Only where policy() says metrics.
    */
   async metrics(window: { since?: string | Date; until?: string | Date; stepSeconds?: number } = {}): Promise<SandboxMetrics> {
     const query = { since: iso(window.since), until: iso(window.until), stepSeconds: window.stepSeconds?.toString() };

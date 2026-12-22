@@ -79,7 +79,7 @@ For work that must outlast ten minutes, start it in the background inside the ma
 A job runs a command in a sandbox every so often, as a cron expression says, once at a time, or only when asked. Jobs belong to the account; each names the sandbox it runs in, by id or name, or a template to make a fresh sandbox from for each run.
 
 ```ts
-const tick = await agental.jobs.create({ name: "scrape", target: { sandbox: sandbox.id }, command: "python scrape.py", every: "1h" });
+const tick = await agental.jobs.create({ name: "scrape", target: { sandbox: sandbox.id }, command: "python3 scrape.py", every: "1h" });
 await agental.jobs.create({ target: { sandbox: "box" }, command: "./digest.sh", cron: "0 7 * * 1-5", timeZone: "Europe/Sofia" });
 
 const run = await agental.jobs.run("scrape", { wait: 60 }); // run now, and wait up to 60 s for its end and output
@@ -109,7 +109,7 @@ for (const run of await agental.jobs.runs("tests")) {
 await agental.jobs.create({
   name: "report",
   target: { sandbox: "box" },
-  command: 'python report.py --day "$REPORT_DAY"',
+  command: 'python3 report.py --day "$REPORT_DAY"',
   inputs: { REPORT_DAY: "yesterday", API_TOKEN: { default: "s3cret", secret: true } },
 });
 const report = await agental.jobs.run("report", { inputs: { REPORT_DAY: "2026-11-15" }, wait: 120 });
@@ -486,7 +486,7 @@ const running = await agental.runningOverTime();
 console.log(running.points.at(-1)?.running);
 ```
 
-A sandbox has no point for a moment it was stopped at, and its `reading` is then null. A figure its server did not have is null too. `complete` is false when a server did not answer, and readings may then be missing. `(await agental.policy()).metrics` says whether sandboxes are read where you are: where they are not, both `metrics` calls throw an `ApiError` with the code `metrics_unavailable`. `runningOverTime` answers either way.
+A sandbox has no point for a moment it was stopped at, and its `reading` is then null. A figure its server did not have is null too. `complete` is false when a server the sandbox ran on did not answer, and readings may then be missing. `(await agental.policy()).metrics` says whether sandboxes are read where you are: where they are not, both `metrics` calls throw an `ApiError` with the code `metrics_unavailable`. `runningOverTime` answers either way.
 
 ## What it costs
 
