@@ -19,6 +19,8 @@ import type {
   EmailMessageSummary,
   ExecResult,
   HostRoute,
+  ImageSecurity,
+  SoftwareUpdates,
   SiteAccess,
   SiteAnalytics,
   KeptTerminal,
@@ -1184,6 +1186,16 @@ export class Sandbox {
     return this.info.id;
   }
 
+  /** The software active on this sandbox, the eligible update and any pending change. */
+  async softwareUpdates(): Promise<SoftwareUpdates> {
+    return (await this.http.json<SoftwareUpdates>({ method: "GET", path: `${this.path}/software-updates`, replay: true })).body;
+  }
+
+  /** The scan of the managed image this sandbox came from. Changes inside the sandbox are outside its scope. */
+  async imageSecurity(): Promise<ImageSecurity> {
+    return (await this.http.json<ImageSecurity>({ method: "GET", path: `${this.path}/image-security`, replay: true })).body;
+  }
+
   /** How it reaches each coding agent's vendor: its template's choice, or one it set itself (from). */
   async agents(): Promise<AgentChoice[]> {
     return await agentsOf(this.http, this.path);
@@ -1239,9 +1251,10 @@ export class Sandbox {
    * Changes its name, or how many seconds it runs after each start before its time limit
    * acts (it is deleted, unless onTimeout says stop or pause),
    * null for the deployment's default. A ttlSeconds set while it runs puts its stop back to
-   * its last start and the new ttlSeconds, in place of one setAutoStop() moved. tags are put
-   * in place of its own, and metadata is merged into its own, null taking a key away: its
-   * template's stay, and are changed on the template.
+   * its last start and the new ttlSeconds, in place of one setAutoStop() moved; one that would
+   * delete it within a minute is refused (auto_stop_too_soon). tags are put in place of its
+   * own, and metadata is merged into its own, null taking a key away: its template's stay, and
+   * are changed on the template.
    */
   async update(changes: SandboxChanges): Promise<this> {
     this.info = (await this.http.json<SandboxInfo>({ method: "PATCH", path: this.path, body: changes, replay: true })).body;

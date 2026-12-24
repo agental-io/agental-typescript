@@ -213,7 +213,7 @@ A sandbox runs until it is stopped, unless it has a time limit: then it is delet
 
 ```ts
 const sandbox = await agental.sandboxes.create({ ttlSeconds: 7200 }); // two hours after each start
-await sandbox.update({ ttlSeconds: 14_400 }); // four hours, from now on
+await sandbox.update({ ttlSeconds: 14_400 }); // four hours after each start, this one with them
 
 // The run under way: when it stops, how long that is from now, and what decided it.
 const { autoStopAt, secondsLeft, setBy } = await sandbox.autoStop(); // setBy "ttl": its last start and ttlSeconds
@@ -377,6 +377,18 @@ const created = await agental.buckets.createKey({ name: "export reader", access:
 Set the S3 client's endpoint to `https://s3.agental.io` and use path-style requests with SigV4 and your bucket's region, for example `eu`. Use `access: "write"` for read and write. Pass `bucketIds: null` to select the organization's ready buckets in the gateway's region at creation. A bucket created later needs a new key. The bucket name is the one you see in `buckets.list()`.
 
 `buckets.listKeys()` lists key metadata. `buckets.rotateKey(key.id)` invalidates the old credential pair and returns a replacement. `buckets.revokeKey(key.id)` ends access. Save the secret at creation or rotation, when the API returns it.
+
+## Managed image security
+
+Use `agental.images.security()` for the default image or `sandbox.imageSecurity()` for the image used to create a sandbox. Both require `sandbox.read`. The report covers the original image and excludes files you install later.
+
+Check `status` before using `report`. A `current` scan can describe an older build. Compare `image` with `currentImage` to check the build. The policy and `blockedReason` apply to new sandboxes that use the default image. An owner or administrator can change the policy in the console.
+
+## Managed software updates
+
+Read the organization's update policy with `agental.images.updates()`. Use `sandbox.softwareUpdates()` to compare the active software version (`current`) with the eligible version (`target`). Both calls require `sandbox.read`. They do not restart a sandbox. Check `(await agental.policy()).softwareUpdates` for availability.
+
+Automatic updates apply on a cold boot. Scheduled updates use the organization's maintenance window. Pinned sandboxes keep their version until approved, subject to security retirement. Resuming saved memory keeps its original software. An owner or administrator can manage updates in the console.
 
 ## Your own images
 

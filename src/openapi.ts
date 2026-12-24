@@ -1398,7 +1398,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Returns the caller: the person or account behind the session or API key, the organizations they belong to with their role in each, and whether the account is closed. */
+        /** @description Returns the caller: the person or account behind the session or API key, the organizations they belong to with their role in each, and whether the account is closed. For other organizations an API key receives only id, name, personal and role. */
         get: operations["getMe"];
         put?: never;
         post?: never;
@@ -1416,7 +1416,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Lists the organizations you are in, your own first, with your role in each. */
+        /** @description Lists the organizations you are in, your own first, with your role in each. For other organizations an API key receives only id, name, personal and role. */
         get: operations["listOrganizations"];
         put?: never;
         /** @description Makes a team, with you as its owner, when kind is team. Without kind it makes nothing and returns your own organization. */
@@ -1436,7 +1436,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Chooses the organization you act in from now on: the one whose sandboxes, keys and billing your signed-in calls reach. */
+        /** @description Chooses the organization you act in from now on: the one whose sandboxes, keys and billing your signed-in calls reach. By a person signed in only: an API key acts in the organization it was made in, for good, and is answered 403 session_required. */
         post: operations["setActiveOrganization"];
         delete?: never;
         options?: never;
@@ -2501,7 +2501,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Closes the account of the person signed in. The plan ends, API keys and every other session end, mail is turned off on every sandbox, and running sandboxes are stopped with their disks kept. The account can be reopened until eraseAt, 30 days later, when it is erased. Closing an account that is already closed changes nothing. Only a person signed in can close an account, not an API key. */
+        /** @description Closes the account of the person signed in. The plan ends, API keys and every other session end, mail is turned off on every sandbox, and running sandboxes are stopped with their disks kept. The account can be reopened until eraseAt, 30 days later, when it is erased, unless a suspension makes that later. Closing an account that is already closed changes nothing. Only a person signed in can close an account, not an API key. */
         post: operations["closeAccount"];
         delete?: never;
         options?: never;
@@ -3118,7 +3118,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Brings running sandboxes on the template up to date with it now: all of them, or the ones named. It is the only call that changes a running sandbox because of its template; a change to a template reaches the others when they next start. Their next command gets the template's variables as they are now, with each sandbox's own on top. Its files are written to their disks now, where that can be done, and before their next command in any case. Each is held to the template's outbound rule, with its own addresses on top, from when this answers: its server is told first, one sandbox at a time, and one whose server does not take it is named in failed and left as it was. A running sandbox is not given buckets: while the template names any, it is named in failed. Where the template names none, a sandbox that had buckets no longer reaches them once it is in applied. Nothing is restarted. Every open connection the rule now forbids, from the sandbox or through its proxy, is cut by the time this answers: the program in the sandbox sees it reset, and the far end hears nothing more. Connections the rule still allows carry on untouched, as do SSH sessions into the sandbox, its public addresses and the desktop. */
+        /** @description Brings running sandboxes on the template up to date with it now: all of them, or the ones named. It is the only call that changes a running sandbox because of its template; a change to a template reaches the others when they next start. Their next command gets the template's variables as they are now, with each sandbox's own on top. Its files are written to their disks now, where that can be done, and before their next command in any case. Each is held to the template's outbound rule, with its own addresses on top, from when this answers: its server is told first, one sandbox at a time, and one whose server does not take it is named in failed and left as it was. A running sandbox is not given buckets: while the template names any, it is named in failed. Where the template names none, a sandbox that had buckets no longer reaches them once it is in applied. Nothing is restarted. Every open connection the rule now forbids, from the sandbox or through its proxy, is cut by the time this answers: the program in the sandbox sees it reset, and the far end hears nothing more. Connections the rule still allows carry on untouched, as do SSH sessions into the sandbox, its public addresses and the desktop. A sandbox that is being moved to another server or stopped takes the template once that has ended, and this answers after. */
         post: operations["applyTemplate"];
         delete?: never;
         options?: never;
@@ -3135,7 +3135,7 @@ export interface paths {
         };
         /** @description Which template the sandbox is on, whether it is up to date with it, and the names of what it has from it. */
         get: operations["getSandboxTemplate"];
-        /** @description Puts the sandbox on another template of its account. It has that template's variables and files from its next command, running or not, without a restart, and is up to date with it. It is held to the template's outbound rule, with its own addresses on top, at once: a running one from when this answers, and a stopped one from its next start. A running one that had buckets no longer reaches them when this answers, where the template names none, and is refused while it names any. Its size and what it started from stay as they are, and so do its secrets and addresses of its own. */
+        /** @description Puts the sandbox on another template of its account. It has that template's variables and files from its next command, running or not, without a restart, and is up to date with it. It is held to the template's outbound rule, with its own addresses on top, at once: a running one from when this answers, and a stopped one from its next start. While another operation of the sandbox is under way, such as a move to another server, a start or a stop, this answers once that has ended. A running one that had buckets no longer reaches them when this answers, where the template names none, and is refused while it names any. Its size and what it started from stay as they are, and so do its secrets and addresses of its own. */
         put: operations["setSandboxTemplate"];
         post?: never;
         delete?: never;
@@ -3153,7 +3153,7 @@ export interface paths {
         };
         /** @description What the sandbox may reach outside itself: the rule it is held to, as network on the sandbox says it, and what it comes from: its template's rule as the sandbox has it, and its own addresses on top. It changes nothing, and is answered whatever state the sandbox is in. */
         get: operations["getNetwork"];
-        /** @description Sets the addresses the sandbox may reach on top of its template's outbound rule, in place of the ones it had. They add to what the template lets out and never take from it: on an open template they change nothing until the template is blocked or an allowlist. The sandbox is held to its template's rule with these on top from when this answers, without a restart, running or stopped. Taking an address away cuts the open connections to it by the time this answers, those through the sandbox's proxy included: the program sees its connection reset. Connections the rule still allows carry on untouched. The rule itself is its template's, and is changed with PUT /v1/templates/{id}/network: sending outbound here is refused with rule_on_template. What is sent to the sandbox, commands, files, its public addresses and SSH, is not affected. Only where GET /v1/policy says networkPolicy. */
+        /** @description Sets the addresses the sandbox may reach on top of its template's outbound rule, in place of the ones it had. They add to what the template lets out and never take from it: on an open template they change nothing until the template is blocked or an allowlist. The sandbox is held to its template's rule with these on top from when this answers, without a restart, running or stopped. While another operation of the sandbox is under way, such as a move to another server, a start or a stop, this answers once that has ended. Taking an address away cuts the open connections to it by the time this answers, those through the sandbox's proxy included: the program sees its connection reset. Connections the rule still allows carry on untouched. The rule itself is its template's, and is changed with PUT /v1/templates/{id}/network: sending outbound here is refused with rule_on_template. What is sent to the sandbox, commands, files, its public addresses and SSH, is not affected. Only where GET /v1/policy says networkPolicy. */
         put: operations["setNetwork"];
         post?: never;
         delete?: never;
@@ -3317,7 +3317,7 @@ export interface paths {
         /** @description With sealed, replaces the secret's value and its hosts. Without, narrows its hosts: each has to be one it goes to now, or under one of its wildcards, since only someone who has the value may send it somewhere new. Sandboxes using it take the change when their table is next sent. */
         put: operations["updateSecret"];
         post?: never;
-        /** @description Deletes a secret, and takes it off every template and sandbox that used it, which the answer names. */
+        /** @description Deletes a secret, and takes it off every template and sandbox that used it, which the answer names. One a connection or a subscription keeps signs that out. */
         delete: operations["deleteSecret"];
         options?: never;
         head?: never;
@@ -3610,7 +3610,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Starts a purchase and returns the payment page to send the browser to: save a card for the free plan (nothing is charged), subscribe to a plan, or buy a top-up of credits that do not expire. Send exactly one of plan, card or topUp. Changing plans can charge the saved card immediately. Open any returned url to complete payment, including a bank check. */
+        /** @description Starts a purchase and returns the payment page to send the browser to: save a card for the free plan (nothing is charged), subscribe to a plan, or buy a top-up of credits that do not expire. Send exactly one of plan, card or topUp. Changing plans can charge the saved card immediately. Open any returned url to complete payment, including a bank check. The page asks for the buyer's country first where it is not known, and for a UK VAT number in the United Kingdom: nothing is sold there without one. */
         post: operations["createBillingCheckout"];
         delete?: never;
         options?: never;
@@ -3698,6 +3698,23 @@ export interface paths {
         put?: never;
         /** @description Confirms a billing copy address by the token in the link sent to it. Says nothing of the account. */
         post: operations["confirmBillingEmailCopy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/billing/checkout/continue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Goes on with a purchase from the page that asks for the buyer's country, by the token in that page's address, and returns the payment page, or Billing for a change of plan. Charges nothing. In the United Kingdom it takes a VAT number that HMRC confirms: agental sells there to no one else. */
+        post: operations["continueBillingCheckout"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4229,7 +4246,7 @@ export interface paths {
         };
         /** @description Whether new sandboxes go to agental's servers when the organization's own are busy, and how busy that is. */
         get: operations["getOffload"];
-        /** @description Turns offload on or off. On, a new sandbox that names no region is made on agental's servers, in the default hosted region, when none of the organization's own servers has room under overPercent; it is then a hosted sandbox, billed as one. A create that names `own` is never offloaded. Off, such a create is refused with capacity_exceeded when the servers are full. */
+        /** @description Turns offload on or off. On, a new sandbox that names no region is made on agental's servers, in the default hosted region, when none of the organization's own servers has room under overPercent, or when its size or its image can run only on agental's servers, even while the organization's own have room; it is then a hosted sandbox, billed as one. A create that names `own` is never offloaded. Off, such a create is refused: with capacity_exceeded when the servers are full, and with size_not_here or image_not_built_here when its size or its image cannot run on them. */
         put: operations["setOffload"];
         post?: never;
         delete?: never;
@@ -4245,7 +4262,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description The sandboxes offload made on agental's servers because the organization's own were busy, newest first, with when, their size and the line in force. Each is a hosted sandbox from then on, billed from credits as one. A create that named a hosted region is not among them: it was not offloaded. */
+        /** @description The sandboxes offload made on agental's servers because the organization's own were busy, newest first, with when, their size and the line in force. Each is a hosted sandbox from then on, billed from credits as one. A create that named a hosted region is not among them, nor is one whose size or image can run only on agental's servers: neither was sent because yours were busy. */
         get: operations["listOffloadSent"];
         put?: never;
         post?: never;
@@ -4739,7 +4756,7 @@ export interface paths {
         };
         /** @description Where the sandbox's web traffic leaves: from its server, or through a residential address in a country. GET /v1/egress says whether the account's residential traffic is refused now. */
         get: operations["getSandboxEgress"];
-        /** @description Sets where the sandbox's web traffic leaves, running or stopped, without a restart: new connections take it within seconds of the answer, and connections already open are not moved. residential: its TCP to ports 80 and 443 leaves through a residential address in country, at $3 a GB both directions, from the account's credits, and its UDP to port 443 is refused so HTTP/3 falls back to TCP; box: from its server again. Takes the action network.write. */
+        /** @description Sets where the sandbox's web traffic leaves, running or stopped, without a restart: new connections take it within seconds of the answer, and connections already open are not moved. residential: its TCP to ports 80 and 443 leaves through a residential address in country, at $3 a GB both directions, from the account's credits, and its UDP to port 443 is refused so HTTP/3 falls back to TCP; box: from its server again. While another operation of the sandbox is under way, such as a move to another server, a start or a stop, this answers once that has ended. Takes the action network.write. */
         put: operations["setSandboxEgress"];
         post?: never;
         delete?: never;
@@ -4809,7 +4826,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Starts the subscription that pays for the organization's Enterprise contract, and returns the payment page to send the browser to. It takes a card, a billing address and a VAT number. Started in the pilot, the card is first charged on the contract's first day, and nothing before; started on that day or after, the first month's minimum is charged at the next midnight (UTC), so that its months are whole days. Asked for twice in a day, it gives the one page. */
+        /** @description Starts the subscription that pays for the organization's Enterprise contract, and returns the payment page to send the browser to. It takes a card, a billing address and a VAT number, and asks for the buyer's country first where it is not known: in the United Kingdom, nothing is sold without a UK VAT number. Started in the pilot, the card is first charged on the contract's first day, and nothing before; started on that day or after, the first month's minimum is charged at the next midnight (UTC), so that its months are whole days. Asked for twice in a day, it gives the one page. */
         post: operations["startEnterpriseSubscription"];
         delete?: never;
         options?: never;
@@ -5002,6 +5019,109 @@ export interface paths {
         put?: never;
         /** @description Cancels a build while it is building: its sandbox is deleted, and it ends failed, cancelled, within a minute. A build that has ended is refused, and nothing that is built is ever deleted by this call: remove an ended build with DELETE /v1/images/{name}/builds/{number}. Answers the build as it is then: one that ended ready as it was cancelled is answered ready. */
         post: operations["cancelImageBuild"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/image-security": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Read the default image's security report and the organization's policy. Requires sandbox.read. A disabled or missing report does not mean that no vulnerabilities exist. */
+        get: operations["getImageSecurity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/image-security/policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description An owner or admin signed in to the site sets the rule for future creates from the managed default. Review requires confirming the exact current image. A threshold blocks findings at or above that severity and findings of unknown severity. Review or a threshold requires a fresh scan. This never updates a disk or changes a restart, fork, snapshot restore or custom image. */
+        put: operations["setImageSecurityPolicy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sandboxes/{id}/image-security": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Read the scan of the managed image this sandbox was made from. Customer changes and custom images are not scanned. Requires sandbox.read and access to this sandbox. */
+        get: operations["getSandboxImageSecurity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/software-updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Read the organization's managed software update policy and current release. Requires sandbox.read. */
+        get: operations["getSoftwareUpdates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/software-updates/policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description A signed-in owner or admin can select automatic cold-boot updates, a weekly maintenance window, or a pinned version per sandbox. */
+        put: operations["setSoftwareUpdatePolicy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sandboxes/{id}/software-updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Check the managed software installed on a sandbox, pending updates and rollback status. Requires sandbox.read and access to the sandbox. */
+        get: operations["getSandboxSoftwareUpdates"];
+        put?: never;
+        /** @description An owner or admin signed in may queue a specific managed release for a disk start, request a restart with notice, or cancel a waiting request. Restart ends running processes. */
+        post: operations["requestSoftwareUpdate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7412,7 +7532,7 @@ export interface components {
         ClosedAccount: {
             /** @description When the account was closed. */
             closedAt: string;
-            /** @description When it will be erased, unless it is reopened before then: 30 days after it was closed. */
+            /** @description When it will be erased, unless it is reopened before then: 30 days after it was closed. While the account is suspended it is not erased: that waits until 7 days after the suspension is lifted, if that is later, and until 180 days after the account was closed at the latest. */
             eraseAt: string;
         } | null;
         Usage: {
@@ -10196,6 +10316,10 @@ export interface components {
             metrics: boolean;
             /** @description Whether an account can have its sandboxes' metrics and lifecycle events sent to a collector of its own, over OTLP/HTTP: GET, PUT and DELETE /v1/telemetry, and POST /v1/telemetry/test. Metrics are sent only where metrics is true as well. False, those calls answer 501 telemetry_unavailable. */
             telemetry: boolean;
+            /** @description Whether managed software updates are available. */
+            softwareUpdates: boolean;
+            /** @description Whether managed image scans and organization policy are enabled. */
+            imageSecurity: boolean;
             /** @description Whether a new account can be made with a password. False where a code can be emailed: a new account then signs up by code, GitHub or Google. */
             passwordSignUp: boolean;
             /**
@@ -10473,7 +10597,7 @@ export interface components {
             testMode: boolean;
             /** @description Whether a plan is needed to run a sandbox. False: plans are shown and sold, and nothing is held to them. */
             enforced: boolean;
-            /** @description True while this account must save a card, or buy a plan, before it uses agental: plans are enforced here, and it is on the free plan with no card saved. The console shows that choice before anything else while it is. */
+            /** @description True while this account must save a card, or buy a plan, before it uses agental: plans are enforced here, and it is on the free plan with no card saved and no Enterprise contract in force. The console shows that choice before anything else while it is. */
             needsPlan: boolean;
             /**
              * @description The subscription to a plan bought by the month, as the payment provider names it. none or canceled: the account is on the free plan.
@@ -11244,7 +11368,7 @@ export interface components {
             extraCoreDays: number;
         };
         Offload: {
-            /** @description Whether a new sandbox that names no region is made on agental's servers when none of your own has room under overPercent. */
+            /** @description Whether a new sandbox that names no region is made on agental's servers when none of your own has room under overPercent, or when its size or its image can run only there. */
             enabled: boolean;
             /**
              * @description How used a server of yours may be, in memory, CPU or disk, and still take a new sandbox while offload is on.
@@ -12025,6 +12149,8 @@ export interface components {
                 /** @description Physical cores on the servers it has joined now, as they are billed. */
                 joined: number;
             };
+            /** @description The servers of its own it has now, those still waiting to join and those whose cores are not known included. Above 0 with contract null, they are left from a contract that ended. */
+            servers: number;
             /** @description This month so far: the subscription's own month, as its invoice counts it (BILL-CORE-1), where one runs, else the calendar month. */
             month: {
                 /**
@@ -12370,6 +12496,113 @@ export interface components {
              * @enum {string}
              */
             state: "building" | "ready" | "failed" | "removed";
+        };
+        ImageSecurity: {
+            enabled: boolean;
+            canManage: boolean;
+            /** @description The original managed image, if known. This is not a scan of a customer's disk. */
+            image: string | null;
+            /** @description The default image for new sandboxes. */
+            currentImage: string | null;
+            /**
+             * @description Current means the scan and its vulnerability database are fresh. Compare image and currentImage to check the build.
+             * @enum {string}
+             */
+            status: "disabled" | "unavailable" | "custom" | "stale" | "current";
+            report: components["schemas"]["ImageSecurityReport"];
+            policy: components["schemas"]["ImageSecurityPolicy"];
+            /**
+             * @description Why the policy blocks new default sandboxes, independent of any sandbox being viewed.
+             * @enum {string|null}
+             */
+            blockedReason: "review_required" | "scan_required" | "severity_blocked" | null;
+        };
+        ImageSecurityReport: {
+            /** @enum {number} */
+            schemaVersion: 1;
+            image: string;
+            manifestSha256: string;
+            softwareSha256: string;
+            sbomSha256: string;
+            /** Format: date-time */
+            scannedAt: string;
+            /** Format: date-time */
+            dbUpdatedAt: string;
+            packages: number;
+            findings: {
+                id: string;
+                package: string;
+                version: string;
+                fixedIn: string | null;
+                onSoftwareDrive?: boolean;
+                /** @enum {string} */
+                severity: "critical" | "high" | "medium" | "low" | "unknown";
+            }[];
+        } | null;
+        ImageSecurityPolicy: {
+            /** @enum {string} */
+            mode: "latest" | "review";
+            /** @enum {string} */
+            blockAt: "none" | "critical" | "high";
+            /** @description For review, the exact current image you saw. For latest, null. */
+            reviewedImage: string | null;
+        };
+        ImageSecurityPolicyChange: {
+            /** @enum {string} */
+            mode: "latest" | "review";
+            /** @enum {string} */
+            blockAt: "none" | "critical" | "high";
+            /** @description For review, the exact current image you saw. For latest, null. */
+            reviewedImage: string | null;
+            /** @description The activeOrganizationId shown by GET /v1/me when this view was opened. */
+            expectedOrgId: string;
+        };
+        SoftwareUpdates: {
+            enabled: boolean;
+            canManage: boolean;
+            policy: components["schemas"]["SoftwareUpdatePolicy"];
+            current: string | null;
+            target: string | null;
+            /** @enum {string} */
+            status: "disabled" | "unsupported" | "current" | "available" | "scheduled" | "pending" | "paused" | "retired" | "blocked" | "rolled_back" | "failed" | "unknown";
+            reason: string | null;
+            /** Format: date-time */
+            scheduledAt: string | null;
+            pending: string | null;
+            /** Format: date-time */
+            retiredAt: string | null;
+            changes: {
+                package: string;
+                from: string;
+                to: string | null;
+            }[];
+            fixed: number | null;
+            canRestart: boolean;
+            canQueue: boolean;
+        };
+        SoftwareUpdatePolicy: {
+            /** @enum {string} */
+            mode: "automatic" | "scheduled" | "pinned";
+            window: {
+                /** @enum {string} */
+                day: "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday";
+                hour: number;
+                hours: number;
+                timeZone: string;
+            } | null;
+        };
+        SoftwareUpdatePolicyChange: {
+            /** @enum {string} */
+            mode: "automatic" | "scheduled" | "pinned";
+            window: {
+                /** @enum {string} */
+                day: "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday";
+                hour: number;
+                hours: number;
+                timeZone: string;
+            } | null;
+            /** @description The activeOrganizationId shown by GET /v1/me when this view was opened. */
+            expectedOrgId: string;
         };
         Bucket: {
             /** @example bkt_0123456789abcdef */
@@ -14656,7 +14889,7 @@ export interface operations {
                 "application/json": {
                     /** @description Its new name: lowercase letters, digits and hyphens, 1 to 63 characters, not starting or ending with a hyphen. Unique among your sandboxes. */
                     name?: string;
-                    /** @description Seconds the sandbox runs after each start before its time limit acts (it is deleted unless onTimeout says stop or pause), from 60 to maxTtlSeconds of GET /v1/policy. Null sets the deployment's default, which the response gives as the number. Omitted leaves the current value. Changed while it runs, its stop becomes its last start plus this, replacing a stop moved with PUT /v1/sandboxes/{id}/auto-stop. */
+                    /** @description Seconds the sandbox runs after each start before its time limit acts (it is deleted unless onTimeout says stop or pause), from 60 to maxTtlSeconds of GET /v1/policy. Null sets the deployment's default, which the response gives as the number. Omitted leaves the current value. Changed while it runs, its stop becomes its last start plus this, replacing a stop moved with PUT /v1/sandboxes/{id}/auto-stop. Refused with auto_stop_too_soon where that would delete it within 60 seconds. */
                     ttlSeconds?: number | null;
                     /**
                      * @description What its time limit does when it runs out: delete, stop and keep its disk, or pause, keeping its memory too (409 memory_needs_top_up before the account's first top-up). Omitted leaves it as it is.
@@ -14710,7 +14943,7 @@ export interface operations {
                     "application/json": components["schemas"]["Sandbox"];
                 };
             };
-            /** @description invalid_request: the body is not valid. ttl_too_long: ttlSeconds is over maxTtlSeconds of GET /v1/policy. invalid_tag: a tag is not one. too_many_tags: more than 30 tags of its own. invalid_metadata: a metadata key or value is not one. too_many_metadata_keys: more than 50 keys of its own. Nothing was changed. */
+            /** @description invalid_request: the body is not valid. ttl_too_long: ttlSeconds is over maxTtlSeconds of GET /v1/policy. auto_stop_too_soon: it has run so long since its last start that this ttlSeconds would delete it within 60 seconds. invalid_tag: a tag is not one. too_many_tags: more than 30 tags of its own. invalid_metadata: a metadata key or value is not one. too_many_metadata_keys: more than 50 keys of its own. Nothing was changed. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -18111,7 +18344,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description under_way: its state is deleting, and its server has not removed it yet: it can no longer be used, and the delete finishes by itself. sandbox_archived: its sandbox is archived; start it first. */
+            /** @description under_way: a delete in progress finishes automatically. If a restore or a new sandbox is using the snapshot, retry the delete when that operation ends. sandbox_archived: start the archived sandbox first. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -20309,22 +20542,22 @@ export interface operations {
                             /** @enum {string|null} */
                             role: "owner" | "admin" | "member" | null;
                             /** @description Whether its plan lets it have members besides its owners: Pro, up to 10 people with owners and open invites counted, or Business or an Enterprise contract, any number; or limits of one of those given by hand. On Free, only its owners may use it. A person's own organization takes members on those plans too, with its person its only owner. */
-                            membersAllowed: boolean;
+                            membersAllowed?: boolean;
                             /** @description Whether it requires two-factor sign-in of everyone in it: see GET /v1/organizations/{id}/sign-in-rules. */
-                            requireTwoFactor: boolean;
+                            requireTwoFactor?: boolean;
                             /** @description When that requirement starts to hold, while the seven days' notice given with it runs. Null once it holds, and when nothing is required. */
-                            twoFactorStartsAt: string | null;
+                            twoFactorStartsAt?: string | null;
                             /** @description Whether it requires everyone in it to sign in through its single sign-on: see GET /v1/organizations/{id}/sign-in-rules. */
-                            requireSso: boolean;
+                            requireSso?: boolean;
                             /** @description When that requirement starts to hold, while the seven days' notice given with it runs. Null once it holds, and when it is not required. */
-                            ssoStartsAt: string | null;
+                            ssoStartsAt?: string | null;
                             /**
                              * @description The plan it is on, free included, where the caller may read its bill: their own, or a team they own or are an admin of. Null for a member, or where plans are not kept.
                              * @example business
                              */
-                            plan: string | null;
+                            plan?: string | null;
                             /** @description Whether the caller may read its audit log: an owner or admin, on Business or an Enterprise contract. */
-                            auditLog: boolean;
+                            auditLog?: boolean;
                         }[];
                         closed: components["schemas"]["ClosedAccount"];
                     };
@@ -20393,7 +20626,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description account_not_closed: close it first with POST /v1/me/close. Nothing was erased. */
+            /** @description account_not_closed: close it first with POST /v1/me/close. Nothing was erased, unless the message says the account was opened again while it was being erased. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -20425,22 +20658,22 @@ export interface operations {
                             name: string;
                             /** @description Whether it is the caller's own organization. Someone else's own, which the caller was invited into, is false, as a team's is. */
                             personal: boolean;
-                            createdAt: string;
+                            createdAt?: string;
                             /**
                              * @description The caller's role in it; null for a caller who sees every organization and is not in it.
                              * @enum {string|null}
                              */
                             role: "owner" | "admin" | "member" | null;
                             /** @description Whether its plan lets it have members besides its owners: Pro, up to 10 people with owners and open invites counted, or Business or an Enterprise contract, any number; or limits of one of those given by hand. On Free, only its owners may use it. A person's own organization takes members on those plans too, with its person its only owner. */
-                            membersAllowed: boolean;
+                            membersAllowed?: boolean;
                             /** @description Whether it requires two-factor sign-in of everyone in it: see GET /v1/organizations/{id}/sign-in-rules. */
-                            requireTwoFactor: boolean;
+                            requireTwoFactor?: boolean;
                             /** @description When that requirement starts to hold, while the seven days' notice given with it runs. Null once it holds, and when nothing is required. */
-                            twoFactorStartsAt: string | null;
+                            twoFactorStartsAt?: string | null;
                             /** @description Whether it requires everyone in it to sign in through its single sign-on: see GET /v1/organizations/{id}/sign-in-rules. */
-                            requireSso: boolean;
+                            requireSso?: boolean;
                             /** @description When that requirement starts to hold, while the seven days' notice given with it runs. Null once it holds, and when it is not required. */
-                            ssoStartsAt: string | null;
+                            ssoStartsAt?: string | null;
                         }[];
                     };
                 };
@@ -25195,7 +25428,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description account_not_closed: the account is open. */
+            /** @description account_not_closed: the account is open. account_erased: it has just been erased, and cannot be opened again. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -27774,7 +28007,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description secret_exists: the account has a secret of that name. too_many_secrets: it keeps 100 at most. unknown_key: no envelope is sealed to a key GET /v1/secrets/key publishes now. hosts_widened: a host is not among those it goes to now, and sending it somewhere new needs its value. name_taken: the template or sandbox has a variable of its own of that name, or uses another secret under it. agent_choice: a coding agent's sign-in or key, used under a name other than its own, or a secret used under one of theirs. */
+            /** @description secret_exists: the account has a secret of that name. too_many_secrets: it keeps 100 at most. unknown_key: no envelope is sealed to a key GET /v1/secrets/key publishes now. hosts_widened: a host is not among those it goes to now, and sending it somewhere new needs its value. name_taken: the template or sandbox has a variable of its own of that name, or uses another secret under it. agent_choice: a coding agent's sign-in or key, used under a name other than its own, or a secret used under one of theirs. secret_is_connection, secret_is_subscription: a new value for a secret a connection or a subscription keeps: sign in to it again instead. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -28517,7 +28750,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description too_many_addresses: the template's rule and the sandbox's own addresses come to more than 100. bucket_unavailable: the template names buckets, and the sandbox runs. sandbox_moving: a running sandbox with buckets is being moved between servers. invalid_state: the sandbox is being made, and its rule would change, or it is being made or started, and its buckets would change; try again once it runs. sandbox_archived: it is being archived, and its buckets would change; try again in a few minutes. template_changed: the template's rule changed three times while the sandbox's server was being told it; send it again. Nothing was changed. */
+            /** @description too_many_addresses: the template's rule and the sandbox's own addresses come to more than 100. bucket_unavailable: the template names buckets, and the sandbox runs. sandbox_moving: a running sandbox is being moved between servers, and its move is being settled; try again in a few minutes. invalid_state: the sandbox is being made, and its rule would change, or it is being made or started, and its buckets would change; try again once it runs. sandbox_archived: it is being archived, and its buckets would change; try again in a few minutes. template_changed: the template's rule changed three times while the sandbox's server was being told it; send it again. Nothing was changed. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -28639,7 +28872,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description too_many_addresses: the list is of 100 or fewer, and with its template's addresses, as the sandbox has them or as the template is now, they come to more than 100. sandbox_archived: the sandbox is archived, and its machine is not on a server. Start it, and send it again. invalid_state: the sandbox is neither running nor stopped. Nothing was changed. */
+            /** @description too_many_addresses: the list is of 100 or fewer, and with its template's addresses, as the sandbox has them or as the template is now, they come to more than 100. sandbox_archived: the sandbox is archived, and its machine is not on a server. Start it, and send it again. invalid_state: the sandbox is neither running nor stopped. sandbox_moving: the sandbox is being moved between servers, and its move is being settled; try again in a few minutes. Nothing was changed. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -29222,7 +29455,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description secret_exists: the account has a secret of that name. too_many_secrets: it keeps 100 at most. unknown_key: no envelope is sealed to a key GET /v1/secrets/key publishes now. hosts_widened: a host is not among those it goes to now, and sending it somewhere new needs its value. name_taken: the template or sandbox has a variable of its own of that name, or uses another secret under it. agent_choice: a coding agent's sign-in or key, used under a name other than its own, or a secret used under one of theirs. */
+            /** @description secret_exists: the account has a secret of that name. too_many_secrets: it keeps 100 at most. unknown_key: no envelope is sealed to a key GET /v1/secrets/key publishes now. hosts_widened: a host is not among those it goes to now, and sending it somewhere new needs its value. name_taken: the template or sandbox has a variable of its own of that name, or uses another secret under it. agent_choice: a coding agent's sign-in or key, used under a name other than its own, or a secret used under one of theirs. secret_is_connection, secret_is_subscription: a new value for a secret a connection or a subscription keeps: sign in to it again instead. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -29533,7 +29766,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description secret_exists: the account has a secret of that name. too_many_secrets: it keeps 100 at most. unknown_key: no envelope is sealed to a key GET /v1/secrets/key publishes now. hosts_widened: a host is not among those it goes to now, and sending it somewhere new needs its value. name_taken: the template or sandbox has a variable of its own of that name, or uses another secret under it. agent_choice: a coding agent's sign-in or key, used under a name other than its own, or a secret used under one of theirs. */
+            /** @description secret_exists: the account has a secret of that name. too_many_secrets: it keeps 100 at most. unknown_key: no envelope is sealed to a key GET /v1/secrets/key publishes now. hosts_widened: a host is not among those it goes to now, and sending it somewhere new needs its value. name_taken: the template or sandbox has a variable of its own of that name, or uses another secret under it. agent_choice: a coding agent's sign-in or key, used under a name other than its own, or a secret used under one of theirs. secret_is_connection, secret_is_subscription: a new value for a secret a connection or a subscription keeps: sign in to it again instead. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -29650,7 +29883,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description secret_exists: the account has a secret of that name. too_many_secrets: it keeps 100 at most. unknown_key: no envelope is sealed to a key GET /v1/secrets/key publishes now. hosts_widened: a host is not among those it goes to now, and sending it somewhere new needs its value. name_taken: the template or sandbox has a variable of its own of that name, or uses another secret under it. agent_choice: a coding agent's sign-in or key, used under a name other than its own, or a secret used under one of theirs. */
+            /** @description secret_exists: the account has a secret of that name. too_many_secrets: it keeps 100 at most. unknown_key: no envelope is sealed to a key GET /v1/secrets/key publishes now. hosts_widened: a host is not among those it goes to now, and sending it somewhere new needs its value. name_taken: the template or sandbox has a variable of its own of that name, or uses another secret under it. agent_choice: a coding agent's sign-in or key, used under a name other than its own, or a secret used under one of theirs. secret_is_connection, secret_is_subscription: a new value for a secret a connection or a subscription keeps: sign in to it again instead. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -30941,7 +31174,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description billing_not_configured: nothing is sold on this deployment. no_card: the plan or account needs a default card available for auto-reload. */
+            /** @description billing_not_configured: nothing is sold on this deployment. no_card: the plan or account needs a default card available for auto-reload. uk_vat_number: the account is billed in the United Kingdom, where agental sells only to businesses with a valid UK VAT number, and has none. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -31231,6 +31464,80 @@ export interface operations {
             };
             /** @description confirmation_link_invalid: the link is wrong, expired or replaced by a newer one. */
             410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    continueBillingCheckout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    token: string;
+                    /**
+                     * @description The country the buyer is billed in, by its two-letter ISO 3166-1 code.
+                     * @example DE
+                     */
+                    country: string;
+                    /**
+                     * @description The buyer's UK VAT number, where the country is GB. Left out for any other: Stripe's page takes theirs.
+                     * @example GB123456789
+                     */
+                    vatNumber?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Where to send the browser next. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        url: string;
+                    };
+                };
+            };
+            /** @description invalid_request: the token or the country is missing or wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description uk_vat_number: the country is the United Kingdom and no VAT number was given, or HMRC does not know it. uk_billing_address: another country was given, and the account's billing address is in the United Kingdom. Nothing was charged. Or any refusal of POST /v1/billing/checkout. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description checkout_link_invalid: the page is over a day old, or a newer purchase took its place. Start the purchase again. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description vat_number_unconfirmed: HMRC has not confirmed the number yet. Try again in a few minutes. billing_unavailable: the payment provider did not respond. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -31690,7 +31997,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description billing_required: the account is on the free plan with no card saved, where plans are required. The page offers to save one, or a plan, first: see POST /v1/cli-sign-ins/{id}/checkout. */
+            /** @description billing_required: the account is on the free plan with no card saved, where plans are required, and the organization has no servers of its own. The page offers to save one, or a plan, first: see POST /v1/cli-sign-ins/{id}/checkout. */
             402: {
                 headers: {
                     [name: string]: unknown;
@@ -35727,6 +36034,15 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description names_with_residential: residential was asked for, and its outbound list has names. sandbox_moving: it is being moved between servers, and its move is being settled; try again in a few minutes. Nothing was changed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description residential_egress_unavailable: residential was asked for where GET /v1/policy says residentialEgress is false. Nothing was changed. */
             501: {
                 headers: {
@@ -36871,6 +37187,317 @@ export interface operations {
                 };
             };
             /** @description build_ended: the build has ended, and there is nothing to cancel. image_not_built_here: the image has no builds on your own servers. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getImageSecurity: {
+        parameters: {
+            query?: {
+                /** @description The activeOrganizationId shown by GET /v1/me when this view was opened. */
+                expectedOrgId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The managed software scan and the active organization's rules for creating new default sandboxes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImageSecurity"];
+                };
+            };
+            /** @description organization_changed: the active organization changed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setImageSecurityPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImageSecurityPolicyChange"];
+            };
+        };
+        responses: {
+            /** @description The managed software scan and the active organization's rules for creating new default sandboxes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImageSecurity"];
+                };
+            };
+            /** @description Invalid policy. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description An organization owner or admin must sign in. API keys cannot change this policy. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The active organization changed, image security is disabled, the default changed or the scan is unavailable for review. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getSandboxImageSecurity: {
+        parameters: {
+            query?: {
+                /** @description The activeOrganizationId shown by GET /v1/me when this view was opened. */
+                expectedOrgId?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The managed software scan and the active organization's rules for creating new default sandboxes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImageSecurity"];
+                };
+            };
+            /** @description Sandbox not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description organization_changed: the active organization changed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getSoftwareUpdates: {
+        parameters: {
+            query?: {
+                /** @description The activeOrganizationId shown by GET /v1/me when this view was opened. */
+                expectedOrgId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The active managed drive, approved replacement, and organization policy. The original disk and Ubuntu packages are separate. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SoftwareUpdates"];
+                };
+            };
+            /** @description organization_changed: the active organization changed. Refresh the page before continuing. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setSoftwareUpdatePolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SoftwareUpdatePolicyChange"];
+            };
+        };
+        responses: {
+            /** @description The active managed drive, approved replacement, and organization policy. The original disk and Ubuntu packages are separate. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SoftwareUpdates"];
+                };
+            };
+            /** @description Invalid policy or time zone. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description An owner or administrator must sign in. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description organization_changed: the active organization changed. Refresh the page before continuing. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getSandboxSoftwareUpdates: {
+        parameters: {
+            query?: {
+                /** @description The activeOrganizationId shown by GET /v1/me when this view was opened. */
+                expectedOrgId?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The active managed drive, approved replacement, and organization policy. The original disk and Ubuntu packages are separate. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SoftwareUpdates"];
+                };
+            };
+            /** @description Sandbox not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description organization_changed: the active organization changed. Refresh the page before continuing. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    requestSoftwareUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The activeOrganizationId shown by GET /v1/me when this view was opened. */
+                    expectedOrgId: string;
+                    /** @enum {string} */
+                    action: "next_start" | "restart" | "cancel";
+                    target: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description The active managed drive, approved replacement, and organization policy. The original disk and Ubuntu packages are separate. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SoftwareUpdates"];
+                };
+            };
+            /** @description An owner or administrator must sign in. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Sandbox not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The requested change is no longer available. Refresh and retry. */
             409: {
                 headers: {
                     [name: string]: unknown;

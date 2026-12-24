@@ -941,7 +941,8 @@ class Servers {
 /**
  * Whether a new sandbox that names no region is made on agental's servers when none of the
  * organization's own has room under overPercent: how used, in memory, CPU or disk, a server of
- * its own may be and still take one. For an owner or an admin of an Enterprise organization.
+ * its own may be and still take one. One whose size or image can run only on agental's servers is
+ * made there too, even while the organization's own have room. For an owner or an admin of an Enterprise organization.
  */
 class OffloadSetting {
   constructor(private readonly http: Http) {}
@@ -1140,7 +1141,8 @@ export class Agental {
 
   /** What applies to every account here: how many sandboxes, how long one runs, whether ports get public addresses. */
   async policy(): Promise<Policy> {
-    return (await this.http.json<Policy>({ method: "GET", path: "/v1/policy", replay: true })).body;
+    const { body } = await this.http.json<Policy>({ method: "GET", path: "/v1/policy", replay: true });
+    return { ...body, imageSecurity: body.imageSecurity ?? false, softwareUpdates: body.softwareUpdates ?? false };
   }
 
   /**

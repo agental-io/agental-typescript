@@ -23,6 +23,8 @@ import {
   type EgressAccount,
   type EmailMessageSummary,
   type HiddenVariable,
+  type ImageSecurity,
+  type SoftwareUpdates,
   type Job,
   type JobRun,
   type MetricsAtMoment,
@@ -135,6 +137,57 @@ function scripted(...answers: Array<Response | Error>): { agental: Agental; sent
   });
   return { agental, sent };
 }
+
+test("software updates read the policy and the active version of one sandbox without starting it", async () => {
+  const policy: SoftwareUpdates = {
+    enabled: true, canManage: false, current: null, target: "base-2026.12.22", status: "current",
+    policy: { mode: "scheduled", window: { day: "monday", hour: 3, hours: 2, timeZone: "Europe/Sofia" } },
+    pending: null, reason: null, scheduledAt: null, retiredAt: null, changes: [], fixed: null, canRestart: false, canQueue: false,
+  };
+  const paused: SoftwareUpdates = {
+    ...policy, current: "base-2026.12.19", status: "paused", pending: "base-2026.12.22",
+    changes: [{ package: "demo", from: "1.0", to: "1.1" }], fixed: 1,
+  };
+  const { agental, sent } = scripted(json(200, policy), json(200, sandbox()), json(200, paused));
+  assert.deepEqual(await agental.images.updates(), policy);
+  assert.deepEqual(await (await agental.sandboxes.get("lab")).softwareUpdates(), paused);
+  assert.deepEqual(sent.map((one) => `${one.method} ${one.path}`), [
+    "GET /v1/software-updates", "GET /v1/sandboxes/lab", "GET /v1/sandboxes/sbx_0123456789abcdef/software-updates",
+  ]);
+});
+
+test("software updates are off when the server omits the policy field", async () => {
+  const { agental } = scripted(json(200, {}), json(200, { softwareUpdates: true }));
+  assert.equal((await agental.policy()).softwareUpdates, false);
+  assert.equal((await agental.policy()).softwareUpdates, true);
+});
+
+test("image security distinguishes the default image from the one a sandbox uses", async () => {
+  const current: ImageSecurity = {
+    enabled: true, canManage: false, image: "base-2026.12.20", currentImage: "base-2026.12.20", status: "unavailable", report: null,
+    policy: { mode: "review", blockAt: "critical", reviewedImage: "base-2026.12.19" }, blockedReason: "scan_required",
+  };
+  const older: ImageSecurity = {
+    ...current, image: "base-2026.12.19", status: "stale",
+    report: {
+      schemaVersion: 1, image: "base-2026.12.19", softwareSha256: "1".repeat(64), manifestSha256: "2".repeat(64), sbomSha256: "3".repeat(64),
+      scannedAt: "2026-12-19T13:00:00Z", dbUpdatedAt: "2026-12-19T12:00:00Z", packages: 12,
+      findings: [{ id: "GHSA-test", package: "demo", version: "1.0", fixedIn: "1.1", severity: "high" }],
+    },
+  };
+  const { agental, sent } = scripted(json(200, current), json(200, sandbox()), json(200, older));
+  assert.deepEqual(await agental.images.security(), current);
+  assert.deepEqual(await (await agental.sandboxes.get("lab")).imageSecurity(), older);
+  assert.deepEqual(sent.map((one) => `${one.method} ${one.path}`), [
+    "GET /v1/image-security", "GET /v1/sandboxes/lab", "GET /v1/sandboxes/sbx_0123456789abcdef/image-security",
+  ]);
+});
+
+test("image security is off for servers that predate the policy field", async () => {
+  const { agental } = scripted(json(200, {}), json(200, { imageSecurity: true }));
+  assert.equal((await agental.policy()).imageSecurity, false);
+  assert.equal((await agental.policy()).imageSecurity, true);
+});
 
 test("a sandbox and a template are taken by their name as by their id, and the API reads either (#3076, #3111)", async () => {
   const { agental, sent } = scripted(json(200, sandbox({ name: "v1" })), json(200, template({ name: "rl-image" })), json(201, sandbox()));

@@ -480,6 +480,15 @@ export type UpdateWindow = Schemas["UpdateWindow"];
 
 /** One of your organization's images, built from a Dockerfile: its current build in each home, and the one under way. */
 export type Image = Schemas["Image"];
+/** Security status of a managed image, with the policy that applies to new sandboxes. */
+export type ImageSecurity = Schemas["ImageSecurity"];
+export type ImageSecurityPolicy = Schemas["ImageSecurityPolicy"];
+export type ImageSecurityReport = NonNullable<ImageSecurity["report"]>;
+export type ImageSecurityFinding = ImageSecurityReport["findings"][number];
+/** Managed software updates for the organization or an individual sandbox. */
+export type SoftwareUpdates = Schemas["SoftwareUpdates"];
+export type SoftwareUpdatePolicy = SoftwareUpdates["policy"];
+export type SoftwareUpdateChange = SoftwareUpdates["changes"][number];
 /** An image as images.get() reads it: with every build's number and state, newest first, and what holds it. */
 export type ImageDetail = Schemas["ImageDetail"];
 /** What holds an image or a build: while anything does, it is not deleted. On ApiError image_in_use, as usedBy. */

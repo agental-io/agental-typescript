@@ -2,7 +2,7 @@ import { parseDockerfile } from "./dockerfile.js";
 import { AgentalError, ApiError } from "./errors.js";
 import { sleep, type Http } from "./http.js";
 import { copyHash, listContext, nodeModules, packContext, type PackedContext } from "./image-context.js";
-import type { Image, ImageBuildInfo, ImageBuildLog, ImageDetail } from "./types.js";
+import type { Image, ImageBuildInfo, ImageBuildLog, ImageDetail, ImageSecurity, SoftwareUpdates } from "./types.js";
 
 /** How long dropping a given-up build's context may take before it is left to expire. */
 const DROP_TIMEOUT_MS = 10_000;
@@ -170,6 +170,16 @@ export class ImageBuild {
  */
 export class Images {
   constructor(private readonly http: Http) {}
+
+  /** The managed default image, its scan and your organization's policy for new sandboxes. */
+  async security(): Promise<ImageSecurity> {
+    return (await this.http.json<ImageSecurity>({ method: "GET", path: "/v1/image-security", replay: true })).body;
+  }
+
+  /** The organization's managed software update policy and current default for new sandboxes. */
+  async updates(): Promise<SoftwareUpdates> {
+    return (await this.http.json<SoftwareUpdates>({ method: "GET", path: "/v1/software-updates", replay: true })).body;
+  }
 
   /** Every image, by name, each with its current build in each home and the number of one under way. */
   async list(): Promise<Image[]> {
