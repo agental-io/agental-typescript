@@ -9960,6 +9960,8 @@ export interface components {
             upToDate: boolean;
             /** @description When it last took them. */
             takenAt: string;
+            /** @description Whether it gets none of its template's variables, files or secrets, for good: true for a sandbox made by a connected app that was allowed only the sandboxes it makes, and for one copied or made from a snapshot of such a sandbox. Its own variables, files and secrets still reach it. */
+            withoutSecrets: boolean;
             /** @description The names of the variables it has from the template: its own come on top of these. */
             variables: string[];
             /** @description Of those, the ones kept out of the sandbox, as it has them. */
@@ -27442,7 +27444,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description template_start_unavailable: to an API key held to some sandboxes, the start's snapshot, which it does not reach and keeps when snapshotId is left out, does not fit this size, or is in another region than the one sent. spot_needs_top_up: spot was sent before the account's first top-up. spot_not_on_own_servers: spot with the region own. memory_needs_top_up: onTimeout pause was sent before the account's first top-up. spot_keeps_no_memory: onTimeout pause was sent for a spot template. */
+            /** @description snapshot_without_secrets: the snapshot is of a sandbox that gets none of its template's secrets (withoutSecrets of GET /v1/sandboxes/{id}/template). template_start_unavailable: to an API key held to some sandboxes, the start's snapshot, which it does not reach and keeps when snapshotId is left out, does not fit this size, or is in another region than the one sent. spot_needs_top_up: spot was sent before the account's first top-up. spot_not_on_own_servers: spot with the region own. memory_needs_top_up: onTimeout pause was sent before the account's first top-up. spot_keeps_no_memory: onTimeout pause was sent for a spot template. */
             409: {
                 headers: {
                     [name: string]: unknown;
