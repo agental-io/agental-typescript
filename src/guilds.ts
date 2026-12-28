@@ -68,7 +68,9 @@ interface GuildUploadAttempt {
  * an attached template joins it under the sandbox's own token, and an agent outside agental with a key that has guild.join:
  *
  * ```ts
- * const agental = new Agental({ apiKey: process.env.AGENTAL_SANDBOX_TOKEN, baseUrl: process.env.AGENTAL_API_URL });
+ * const { AGENTAL_SANDBOX_TOKEN: apiKey, AGENTAL_API_URL: baseUrl } = process.env;
+ * if (!apiKey?.startsWith("ags_") || !baseUrl) throw new Error("Run inside a sandbox.");
+ * const agental = new Agental({ apiKey, baseUrl });
  * const [first] = await agental.guilds.mine();
  * ```
  */

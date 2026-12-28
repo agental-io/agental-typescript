@@ -2,7 +2,23 @@ import type { components, operations } from "./openapi.js";
 
 type Schemas = components["schemas"];
 
-/** A sandbox as the API reports it. */
+/** All processes share the grants. deleteSelf lets any of them irreversibly delete the sandbox and its disk. */
+export type CapabilityGrants = Schemas["CapabilityGrants"];
+/** true allows deletion without a recovery copy. The nested form requires a verified disk-only snapshot. */
+export type DeleteSelfGrant = NonNullable<CapabilityGrants["deleteSelf"]>;
+export type CreateCapabilities = Schemas["CreateCapabilities"];
+export type CapabilityPolicy = Schemas["CapabilityPolicy"];
+export type SandboxCapabilities = Schemas["SandboxCapabilities"];
+export type CapabilityEmailSent = Schemas["CapabilityEmailSent"];
+export type CapabilityStopped = Schemas["CapabilityStopped"];
+export type CapabilitySnapshot = Schemas["CapabilitySnapshot"];
+export type CapabilityFork = Schemas["CapabilityFork"];
+export type CapabilityChildren = Schemas["CapabilityChildren"];
+export type CapabilityResult = Schemas["CapabilityResult"];
+export type CapabilityDeleted = Schemas["CapabilityDeleted"];
+export type PublishedEndpoint = Schemas["PublishedEndpoint"];
+
+/** A sandbox as the API reports it. Temporary children and their disks are deleted at capabilityExpiresAt, even while stopped. */
 export type SandboxInfo = Schemas["Sandbox"];
 /** What a filter finds, counted and costed: GET /v1/sandbox-summary. Money is in millionths of a US dollar; spent is since midnight UTC. */
 export type SandboxSummary = Schemas["SandboxSummary"];
@@ -25,6 +41,7 @@ export type SandboxStatus = SandboxInfo["status"];
  * When a running sandbox's time limit is to run out, how many seconds that is from now, and what
  * decided it: ttl for its last start and ttlSeconds, account for a move by one of its
  * account's keys or the console, sandbox for a move by the sandbox itself.
+ * A temporary child has a separate fixed deletion time, capabilityExpiresAt, even while stopped.
  */
 export type SandboxAutoStop = Schemas["SandboxAutoStop"];
 /**
@@ -193,10 +210,18 @@ export type Snapshot = Schemas["Snapshot"];
 export type SnapshotKept = Snapshot["kept"];
 /** A port of a sandbox, and the address it is reached at. */
 export type HostRoute = Schemas["HostRoute"];
-/** Who may open a site: anyone with its url, or only your organization's people and keys with site.open. */
-export type SiteAccess = "anyone" | "organization";
-export type SiteAnalytics = Schemas["SiteAnalytics"];
-export type OrganizationSiteAnalytics = Schemas["OrganizationSiteAnalytics"];
+/** A port with an https address of its own (Network → Endpoints in the console). */
+export type Endpoint = HostRoute;
+/** Who may open an endpoint: anyone with its url, or only your organization's people and keys with endpoint.open. */
+export type EndpointAccess = "anyone" | "organization";
+export type EndpointAnalytics = Schemas["SiteAnalytics"];
+export type OrganizationEndpointAnalytics = Schemas["OrganizationSiteAnalytics"];
+/** @deprecated The old name of EndpointAccess. */
+export type SiteAccess = EndpointAccess;
+/** @deprecated The old name of EndpointAnalytics. */
+export type SiteAnalytics = EndpointAnalytics;
+/** @deprecated The old name of OrganizationEndpointAnalytics. */
+export type OrganizationSiteAnalytics = OrganizationEndpointAnalytics;
 /** Whether a sandbox has a desktop turned on, the size of its screen, and where it is watched. */
 export type DesktopState = Schemas["DesktopState"];
 /** A picture of a sandbox's screen in base64, with its media type, its size and the part of the screen it shows. */
@@ -400,7 +425,7 @@ export type ApiKey = Schemas["ApiKey"];
 /** A key just made, with its secret in secret. The secret is given this once, and only its hash is kept. */
 export type CreatedApiKey = Schemas["CreatedApiKey"];
 /**
- * Something a key may do, such as sandbox.read, exec or email.send, or "*" for everything, now and later. guild.as-person
+ * Something a key may do, such as sandbox.read, exec or email.send, or "*" for ordinary actions. Only a signed-in owner can issue sandbox.delegate. guild.as-person
  * is held only by an app a person allowed to post in their guilds as them: createApiKey is refused it (400 action_not_grantable).
  */
 export type ApiKeyAction = ApiKey["actions"][number];

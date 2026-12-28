@@ -1,3 +1,4 @@
+export { SandboxSelf } from "./capabilities.js";
 export { Agental, type SandboxFilter, type BulkActionType, type BulkActionOptions, type SandboxPage, type SandboxSort, type JobRunOptions, type JobRunInputs, type JobPut } from "./client.js";
 export { AgentalError, AgentSilentError, ApiError, ConnectionError, GuildDeliveryError, GuildFileTransferError, ProxyError, TimeoutError } from "./errors.js";
 export type { BurstRefusalCode } from "./errors.js";
@@ -111,6 +112,19 @@ export type { BurstOptions, CommandLine, CommandOutputEvent, CommandSignal, Comm
 export type {
   AccountEmail,
   ApiKey,
+  CapabilityGrants,
+  DeleteSelfGrant,
+  CreateCapabilities,
+  CapabilityPolicy,
+  SandboxCapabilities,
+  CapabilityEmailSent,
+  CapabilityStopped,
+  CapabilitySnapshot,
+  CapabilityFork,
+  CapabilityChildren,
+  CapabilityResult,
+  CapabilityDeleted,
+  PublishedEndpoint,
   ApiKeyAction,
   ApiKeyPreset,
   ApiKeyUsage,
@@ -200,6 +214,10 @@ export type {
   FolderEntry,
   HiddenVariable,
   HostRoute,
+  Endpoint,
+  EndpointAccess,
+  EndpointAnalytics,
+  OrganizationEndpointAnalytics,
   SiteAccess,
   Image,
   ImageBuildInfo,

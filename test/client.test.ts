@@ -9,6 +9,7 @@ import { inspect } from "node:util";
 import {
   AccountSecrets,
   Agental,
+  SandboxSelf,
   AgentalError,
   AgentSilentError,
   ApiError,
@@ -718,7 +719,35 @@ test("a snapshot says where it is kept, and since when its copy is whole", async
   assert.deepEqual(listed.filter((each) => each.kept === "storage").map((each) => each.id), ["snap_3"]);
 });
 
-test("a sandbox's sites are its public routes not taken away, added from a port and removed by their id", async () => {
+test("the site methods still work, each as the endpoint method it was renamed to", async () => {
+  const endpoint = { id: "rte_1", port: 3000, public: true, hidden: false };
+  const listed = { routes: [endpoint] };
+  const setting = { enabled: true, noticeRequired: false, keptDays: 7 };
+  const { agental, sent } = scripted(...[sandbox(), listed, endpoint, listed, endpoint, listed, endpoint, listed, endpoint, listed, endpoint, setting, setting].map((body) => json(200, body)));
+  const box = await agental.sandboxes.get("sbx_0123456789abcdef");
+  assert.deepEqual((await box.sites()).map((each) => each.id), ["rte_1"]);
+  await box.addSite(3000);
+  await box.setSiteAccess("rte_1", "organization");
+  await box.siteAnalytics("rte_1", { range: "24h" });
+  await box.setSiteAnalytics("rte_1", false);
+  await box.removeSite("rte_1");
+  assert.equal((await agental.organizationSiteAnalytics()).keptDays, 7);
+  await agental.setOrganizationSiteAnalytics(true, { informed: true });
+  assert.deepEqual(
+    sent.slice(2).map((each) => `${each.method} ${each.path.split("?")[0]}`).filter((each) => !each.startsWith("GET /v1/sandboxes/")),
+    [
+      "POST /v1/sandboxes/sbx_0123456789abcdef/host",
+      "PUT /v1/endpoints/rte_1/access",
+      "GET /v1/endpoints/rte_1/analytics",
+      "PUT /v1/endpoints/rte_1/analytics",
+      "POST /v1/endpoints/rte_1/hide",
+      "GET /v1/endpoint-analytics",
+      "PUT /v1/endpoint-analytics",
+    ],
+  );
+});
+
+test("a sandbox's endpoints are its public routes not taken away, added from a port and removed by their id", async () => {
   const route = (id: string, port: number, changes: Record<string, unknown> = {}) => ({ id, sandboxId: "sbx_0123456789abcdef", port, title: `port-${port}`, public: true, hidden: false, url: `https://${id}.agental.site`, ...changes });
   const { agental, sent } = scripted(
     json(200, sandbox()),
@@ -730,23 +759,23 @@ test("a sandbox's sites are its public routes not taken away, added from a port 
     json(200, { routes: [route("rte_2", 4000, { public: false, url: null })] }),
   );
   const box = await agental.sandboxes.get("sbx_0123456789abcdef");
-  assert.deepEqual((await box.sites()).map((site) => site.id), ["rte_1"]);
+  assert.deepEqual((await box.endpoints()).map((endpoint) => endpoint.id), ["rte_1"]);
   assert.deepEqual([sent[1]?.method, sent[1]?.path], ["GET", "/v1/sandboxes/sbx_0123456789abcdef/host"]);
 
-  assert.equal((await box.addSite(8080)).url, "https://rte_4.agental.site");
+  assert.equal((await box.addEndpoint(8080)).url, "https://rte_4.agental.site");
   assert.deepEqual([sent[2]?.path, sent[2]?.body], ["/v1/sandboxes/sbx_0123456789abcdef/host", { port: 8080, title: "port-8080", public: true }]);
-  await box.addSite(9000, { title: "Preview" });
+  await box.addEndpoint(9000, { title: "Preview" });
   assert.deepEqual(sent[3]?.body, { port: 9000, title: "Preview", public: true });
 
-  assert.equal((await box.removeSite("rte_1")).hidden, true);
-  assert.deepEqual([sent[5]?.method, sent[5]?.path], ["POST", "/v1/host-routes/rte_1/hide"]);
+  assert.equal((await box.removeEndpoint("rte_1")).hidden, true);
+  assert.deepEqual([sent[5]?.method, sent[5]?.path], ["POST", "/v1/endpoints/rte_1/hide"]);
 
-  // An id that is not one of its sites, as a port reached only through the API, is refused and nothing is hidden.
-  await assert.rejects(box.removeSite("rte_2"), (error: unknown) => error instanceof ApiError && error.code === "not_found");
+  // An id that is not one of its endpoints, as a port reached only through the API, is refused and nothing is hidden.
+  await assert.rejects(box.removeEndpoint("rte_2"), (error: unknown) => error instanceof ApiError && error.code === "not_found");
   assert.equal(sent.length, 7);
 });
 
-test("a site is made private when added or later, only for a site of this sandbox, by its access", async () => {
+test("an endpoint is made private when added or later, only for an endpoint of this sandbox, by its access", async () => {
   const route = (id: string, port: number, changes: Record<string, unknown> = {}) => ({ id, sandboxId: "sbx_0123456789abcdef", port, title: `port-${port}`, public: true, hidden: false, url: `https://${id}.agental.site`, ...changes });
   const routes = { routes: [route("rte_1", 3000), route("rte_2", 4000, { public: false, url: null })] };
   const { agental, sent } = scripted(
@@ -757,16 +786,16 @@ test("a site is made private when added or later, only for a site of this sandbo
     json(200, routes),
   );
   const box = await agental.sandboxes.get("sbx_0123456789abcdef");
-  assert.equal((await box.addSite(5173, { access: "organization" })).access, "organization");
+  assert.equal((await box.addEndpoint(5173, { access: "organization" })).access, "organization");
   assert.deepEqual(sent[1]?.body, { port: 5173, title: "port-5173", public: true, access: "organization" });
-  assert.equal((await box.setSiteAccess("rte_1", "organization")).access, "organization");
-  assert.deepEqual([sent[3]?.method, sent[3]?.path, sent[3]?.body], ["PUT", "/v1/host-routes/rte_1/access", { access: "organization" }]);
+  assert.equal((await box.setEndpointAccess("rte_1", "organization")).access, "organization");
+  assert.deepEqual([sent[3]?.method, sent[3]?.path, sent[3]?.body], ["PUT", "/v1/endpoints/rte_1/access", { access: "organization" }]);
   const count = sent.length + 1;
-  await assert.rejects(box.setSiteAccess("rte_2", "anyone"), (error: unknown) => error instanceof ApiError && error.code === "not_found");
+  await assert.rejects(box.setEndpointAccess("rte_2", "anyone"), (error: unknown) => error instanceof ApiError && error.code === "not_found");
   assert.equal(sent.length, count, "nothing is changed for a port that is no site of this sandbox");
 });
 
-test("a site's analytics are read and switched only for a site of this sandbox, and informed is sent only when given", async () => {
+test("an endpoint's analytics are read and switched only for an endpoint of this sandbox, and informed is sent only when given", async () => {
   const route = (id: string, port: number, changes: Record<string, unknown> = {}) => ({ id, sandboxId: "sbx_0123456789abcdef", port, title: `port-${port}`, public: true, hidden: false, url: `https://${id}.agental.site`, ...changes });
   const routes = { routes: [route("rte_1", 3000), route("rte_2", 4000, { public: false, url: null })] };
   const report = { siteId: "rte_1", enabled: true, organizationEnabled: true, range: "24h", visits: 5, requests: 2 };
@@ -791,30 +820,30 @@ test("a site's analytics are read and switched only for a site of this sandbox, 
     json(200, report),
   );
   const box = await agental.sandboxes.get("sbx_0123456789abcdef");
-  const read = await box.siteAnalytics("rte_1", { range: "24h" });
+  const read = await box.endpointAnalytics("rte_1", { range: "24h" });
   assert.equal(read.visits, 5);
   assert.equal(read.visitorsFrom, "2026-11-23T00:00:00.000Z");
   assert.equal(read.traffic?.series[0]?.uncertain, true);
   assert.deepEqual(read.traffic, traffic);
   assert.deepEqual([read.requests, read.traffic?.series[0]?.requests, read.traffic?.byStatus["101"]], [2, 3, 1]);
-  assert.deepEqual([sent[2]?.method, sent[2]?.path], ["GET", "/v1/host-routes/rte_1/analytics?range=24h"]);
-  const disabled = await box.setSiteAnalytics("rte_1", false);
+  assert.deepEqual([sent[2]?.method, sent[2]?.path], ["GET", "/v1/endpoints/rte_1/analytics?range=24h"]);
+  const disabled = await box.setEndpointAnalytics("rte_1", false);
   assert.equal(disabled.enabled, false);
   assert.equal(disabled.traffic, undefined);
-  assert.deepEqual([sent[4]?.method, sent[4]?.path, sent[4]?.body], ["PUT", "/v1/host-routes/rte_1/analytics", { enabled: false }]);
+  assert.deepEqual([sent[4]?.method, sent[4]?.path, sent[4]?.body], ["PUT", "/v1/endpoints/rte_1/analytics", { enabled: false }]);
 
   const count = sent.length + 2;
-  await assert.rejects(box.siteAnalytics("rte_2"), (error: unknown) => error instanceof ApiError && error.code === "not_found");
-  await assert.rejects(box.setSiteAnalytics("rte_2", true), (error: unknown) => error instanceof ApiError && error.code === "not_found");
+  await assert.rejects(box.endpointAnalytics("rte_2"), (error: unknown) => error instanceof ApiError && error.code === "not_found");
+  await assert.rejects(box.setEndpointAnalytics("rte_2", true), (error: unknown) => error instanceof ApiError && error.code === "not_found");
   assert.equal(sent.length, count);
 
-  assert.equal((await agental.organizationSiteAnalytics()).keptDays, 7);
-  assert.deepEqual([sent[7]?.method, sent[7]?.path], ["GET", "/v1/site-analytics"]);
-  await agental.setOrganizationSiteAnalytics(true);
+  assert.equal((await agental.organizationEndpointAnalytics()).keptDays, 7);
+  assert.deepEqual([sent[7]?.method, sent[7]?.path], ["GET", "/v1/endpoint-analytics"]);
+  await agental.setOrganizationEndpointAnalytics(true);
   assert.deepEqual(sent[8]?.body, { enabled: true });
-  await agental.setOrganizationSiteAnalytics(true, { informed: true });
+  await agental.setOrganizationEndpointAnalytics(true, { informed: true });
   assert.deepEqual(sent[9]?.body, { enabled: true, informed: true });
-  const legacy = await box.siteAnalytics("rte_1", { range: "24h" });
+  const legacy = await box.endpointAnalytics("rte_1", { range: "24h" });
   assert.deepEqual([legacy.enabled, legacy.traffic, legacy.requests], [true, undefined, 2]);
   assert.equal(legacy.visitorsFrom, undefined);
 });
@@ -822,6 +851,24 @@ test("a site's analytics are read and switched only for a site of this sandbox, 
 function stopOf(changes: Partial<SandboxAutoStop> = {}): SandboxAutoStop {
   return { sandboxId: "sbx_0123456789abcdef", status: "running", autoStopAt: "2026-10-13T02:00:00.000Z", secondsLeft: 7200, ttlSeconds: 7200, setBy: "ttl", onTimeout: "delete", ...changes };
 }
+
+test("a temporary child has a fixed deletion time even while stopped", async () => {
+  const expiry = "2026-10-13T02:00:00.000Z";
+  const { agental } = scripted(
+    json(200, sandbox({ status: "stopped", capabilityExpiresAt: expiry })),
+    json(200, stopOf({ status: "stopped", autoStopAt: null, secondsLeft: null, setBy: null, capabilityExpiresAt: expiry })),
+    json(200, sandbox()), json(200, stopOf()),
+  );
+  const child = await agental.sandboxes.get("child");
+  assert.equal(child.info.capabilityExpiresAt, expiry);
+  const held = await child.autoStop();
+  assert.equal(held.autoStopAt, null);
+  assert.equal(held.capabilityExpiresAt, expiry);
+  assert.equal(child.info.capabilityExpiresAt, expiry);
+  const other = await agental.sandboxes.get("other");
+  assert.equal(other.info.capabilityExpiresAt, undefined);
+  assert.equal((await other.autoStop()).capabilityExpiresAt, undefined);
+});
 
 test("a sandbox is made with a time limit, and the stop of its run is read and moved, to a time or by seconds from now", async () => {
   const moved = stopOf({ autoStopAt: "2026-10-13T01:00:00.000Z", secondsLeft: 3600, setBy: "account" });
@@ -1998,13 +2045,22 @@ async function withEnvironment(changes: Record<string, string | undefined>, run:
   }
 }
 
-test("a client with no key says where one comes from", async () => {
+// A controller outside Agental can use an environment key or its own saved sign-in.
+// The test runner itself can be in a VM. Set this context only for controller tests.
+const outsideSandbox = { AGENTAL_SANDBOX_ID: undefined, AGENTAL_SANDBOX_TOKEN: undefined };
+
+test("an external CI controller uses the job key and says where one comes from when missing", async () => {
   const nowhere = mkdtempSync(path.join(os.tmpdir(), "agental-sdk-"));
   try {
-    await withEnvironment({ AGENTAL_API_KEY: undefined, AGENTAL_API_URL: undefined, XDG_CONFIG_HOME: nowhere }, () => {
+    await withEnvironment({ ...outsideSandbox, GITHUB_ACTIONS: "true", AGENTAL_API_KEY: undefined, AGENTAL_API_URL: "https://api.test", XDG_CONFIG_HOME: nowhere }, async () => {
       assert.throws(() => new Agental(), /AGENTAL_API_KEY.*npx agental@latest/);
       process.env["AGENTAL_API_KEY"] = "key_from_env";
-      assert.doesNotThrow(() => new Agental());
+      const controller = new Agental({ fetch: async (url, init) => {
+        assert.equal(String(url), "https://api.test/v1/sandboxes?limit=200");
+        assert.equal(new Headers(init?.headers).get("authorization"), "Bearer key_from_env");
+        return json(200, { sandboxes: [] });
+      } });
+      assert.deepEqual(await controller.sandboxes.list(), []);
     });
   } finally {
     rmSync(nowhere, { recursive: true, force: true });
@@ -2021,7 +2077,7 @@ test("with no key given, a client uses the one the agental command signed in wit
     return new Response(JSON.stringify({ sandboxes: [] }), { status: 200, headers: { "content-type": "application/json" } });
   }) as typeof globalThis.fetch;
   try {
-    await withEnvironment({ AGENTAL_API_KEY: undefined, AGENTAL_API_URL: undefined, XDG_CONFIG_HOME: config }, async () => {
+    await withEnvironment({ ...outsideSandbox, AGENTAL_API_KEY: undefined, AGENTAL_API_URL: undefined, XDG_CONFIG_HOME: config }, async () => {
       await new Agental({ fetch }).sandboxes.list();
       assert.deepEqual(asked.at(-1), { url: "http://127.0.0.1:8742/v1/sandboxes?limit=200", authorization: "Bearer ag_signed_in_here" });
 
@@ -2036,6 +2092,50 @@ test("with no key given, a client uses the one the agental command signed in wit
   } finally {
     rmSync(config, { recursive: true, force: true });
   }
+});
+
+test("a CI job with either guest marker cannot use an implicit key or a saved sign-in", async () => {
+  const config = mkdtempSync(path.join(os.tmpdir(), "agental-sdk-"));
+  mkdirSync(path.join(config, "agental"));
+  writeFileSync(path.join(config, "agental", "credentials.json"), JSON.stringify({ apiUrl: "https://api.test", apiKey: "ag_saved" }));
+  const id = "sbx_job";
+  const token = `ags_${id}.1.synthetic`;
+  try {
+    for (const [sandboxId, runToken] of [[id, undefined], [undefined, token], [id, token]]) {
+      await withEnvironment({
+        GITHUB_ACTIONS: "true", XDG_CONFIG_HOME: config, AGENTAL_API_URL: "https://api.test",
+        AGENTAL_SANDBOX_ID: sandboxId, AGENTAL_SANDBOX_TOKEN: runToken, AGENTAL_API_KEY: "ag_job",
+      }, () => {
+        assert.throws(() => new Agental(), /SandboxSelf/);
+        delete process.env.AGENTAL_API_KEY;
+        assert.throws(() => new Agental(), /SandboxSelf/);
+        if (!sandboxId || !runToken) assert.throws(() => new SandboxSelf(), /AGENTAL_SANDBOX_TOKEN/);
+      });
+    }
+  } finally {
+    rmSync(config, { recursive: true, force: true });
+  }
+});
+
+test("a guest Guild client uses the run token and does not switch identities on refusal", async () => {
+  const token = "ags_sbx_job.1.synthetic";
+  await withEnvironment({
+    GITHUB_ACTIONS: "true", AGENTAL_API_URL: "https://api.test", AGENTAL_SANDBOX_ID: "sbx_job",
+    AGENTAL_SANDBOX_TOKEN: token, AGENTAL_API_KEY: "ag_job", AGENTAL_GUILD_TOKEN: "agg_outside.synthetic",
+  }, async () => {
+    const sent: Request[] = [];
+    const agent = new Agental({
+      apiKey: process.env.AGENTAL_SANDBOX_TOKEN, baseUrl: process.env.AGENTAL_API_URL,
+      fetch: async (url, init) => {
+        sent.push(new Request(url, init));
+        return sent.length === 1 ? json(200, { guilds: [] }) : refusal(401, "unauthorized");
+      },
+    });
+    assert.deepEqual(await agent.guilds.mine(), []);
+    await assert.rejects(agent.guilds.mine(), ApiError);
+    assert.equal(sent.length, 2);
+    assert.ok(sent.every((r) => r.url === "https://api.test/v1/guilds/mine" && r.headers.get("authorization") === `Bearer ${token}`));
+  });
 });
 
 test("a guild is made, attached, joined, listed, left and handed over by calls of their own", async () => {
@@ -2545,14 +2645,14 @@ test("a stuck sandbox is recovered by one call, never sent twice, with the burst
 
 test("who the key belongs to, and the account's port addresses, listed and hidden", async () => {
   const me = { id: "usr_1", name: "Ian", email: "ian@example.com", role: "owner", activeOrganizationId: "org_1", closed: null };
-  const route = { id: "hr_1", sandboxId: "sbx_0123456789abcdef", port: 3000, title: "port-3000", public: true, hidden: false, proxyPath: "/v1/host-routes/hr_1/proxy", registered: true, listening: true, proxy: "https://x.agental.site", url: "https://x.agental.site" };
+  const route = { id: "hr_1", sandboxId: "sbx_0123456789abcdef", port: 3000, title: "port-3000", public: true, hidden: false, proxyPath: "/v1/endpoints/hr_1/proxy", registered: true, listening: true, proxy: "https://x.agental.site", url: "https://x.agental.site" };
   const { agental, sent } = scripted(json(200, me), json(200, { routes: [route] }), json(200, { ...route, hidden: true }));
   assert.equal((await agental.me()).email, "ian@example.com");
   assert.deepEqual([sent[0]?.method, sent[0]?.path], ["GET", "/v1/me"]);
   assert.deepEqual(await agental.hostRoutes(), [route]);
-  assert.deepEqual([sent[1]?.method, sent[1]?.path], ["GET", "/v1/host-routes"]);
+  assert.deepEqual([sent[1]?.method, sent[1]?.path], ["GET", "/v1/endpoints"]);
   assert.equal((await agental.hideHostRoute("hr_1")).hidden, true);
-  assert.deepEqual([sent[2]?.method, sent[2]?.path], ["POST", "/v1/host-routes/hr_1/hide"]);
+  assert.deepEqual([sent[2]?.method, sent[2]?.path], ["POST", "/v1/endpoints/hr_1/hide"]);
 });
 
 test("data retention is read, and set to a period or until the sandbox is deleted", async () => {
@@ -2640,13 +2740,14 @@ test("a job is previewed by a filter, made from the preview with a key that make
   const counts = { pending: 0, acting: 0, accepted: 0, done: 2, skipped: 0, failed: 0, uncertain: 0 };
   const job = { id: "sjb_1", action: "stop", options: {}, state: "running", total: 2, counts, createdAt: "2026-11-07T00:00:00.000Z", endedAt: null, problems: [] };
   const { agental, sent } = scripted(
-    json(201, { id: "sjp_1", action: "stop", options: {}, count: 2, sample: [], microsPerHour: { now: 108000, after: 5400 }, expiresAt: "2026-11-07T00:15:00.000Z" }),
+    json(201, { id: "sjp_1", action: "stop", options: {}, count: 2, capabilityForkCount: 1, sample: [], microsPerHour: { now: 108000, after: 5400 }, expiresAt: "2026-11-07T00:15:00.000Z" }),
     json(202, job),
     json(200, job),
     json(200, { ...job, state: "done", endedAt: "2026-11-07T00:01:00.000Z" }),
   );
   const preview = await agental.bulkActions.preview("stop", { filter: { status: "running", tag: "ci" } }, { keepMemory: true });
   assert.deepEqual(sent[0]?.body, { action: "stop", options: { keepMemory: true }, select: { filter: { status: "running", tag: "ci" } } });
+  assert.equal(preview.capabilityForkCount, 1);
   const made = await agental.bulkActions.create({ previewId: preview.id }, { idempotencyKey: "nightly-stop-1" });
   assert.equal(sent[1]?.headers.get("idempotency-key"), "nightly-stop-1");
   assert.deepEqual(sent[1]?.body, { previewId: "sjp_1" });
@@ -4222,4 +4323,248 @@ test("the audit log is read a page at a time, every entry by entries(), and expo
   assert.equal(sent[2]?.path, "/v1/audit-log?since=2026-12-01T00%3A00%3A00Z&cursor=aud_1&limit=500");
   assert.equal(await agental.auditLog.export("csv"), "id,createdAt\n");
   assert.equal(sent[3]?.path, "/v1/audit-log/export?format=csv");
+});
+
+test("capability presets require explicit adoption, omission sends no grants, and revocation uses the current revision", async () => {
+  const support = () => json(200, { sandboxCapabilities: true });
+  const grants = {
+    extendDeadline: { maxExtraSeconds: 30 }, publishEndpoint: { access: "organization" as const },
+    emailOwner: { maxMessages: 2 }, stopSelf: true as const, deleteSelf: { requireRecoverySnapshot: true as const }, snapshots: { maxCount: 2, maxStorageGb: 40 },
+    forks: { maxConcurrent: 2, maxSpendMicros: 500000 },
+  };
+  const preset = { size: "small", capabilities: grants, capabilityRevision: 7 };
+  const policy = { mode: "managed", revision: 1, capabilities: grants };
+  const { agental, sent } = scripted(
+    json(200, template()), support(), json(200, preset), json(200, preset),
+    json(201, sandbox()), support(), json(201, sandbox()), support(), json(201, sandbox()),
+    json(200, policy), json(200, policy), json(200, { ...policy, revision: 2, capabilities: {} }),
+    json(200, { mode: "managed", publishEndpoint: { allowed: false, access: null, reason: "not_granted" } }), refusal(409, "stale_revision"),
+  );
+  const t = await agental.templates.get("tpl_0000000000000002");
+  assert.equal((await t.setStart({ size: "small", capabilities: grants })).capabilityRevision, 7);
+  await t.setStart({ size: "small" });
+  assert.deepEqual(sent[2]?.body, { size: "small", capabilities: grants });
+  assert.deepEqual(sent[3]?.body, { size: "small" });
+  await agental.sandboxes.create({ template: t, name: "old" });
+  await agental.sandboxes.create({ template: t, name: "none", capabilities: {} });
+  const box = await agental.sandboxes.create({ template: t, name: "preset", capabilities: { useTemplateRevision: 7 } });
+  assert.deepEqual(sent[4]?.body, { name: "old", templateId: t.id });
+  assert.deepEqual(sent[6]?.body, { name: "none", templateId: t.id, capabilities: {} });
+  assert.deepEqual(sent[8]?.body, { name: "preset", templateId: t.id, capabilities: { useTemplateRevision: 7 } });
+  await box.setCapabilityPolicy(0, grants);
+  const saved = await box.capabilityPolicy();
+  assert.deepEqual((await box.revokeCapabilities(saved.revision)).capabilities, {});
+  const revoked = await box.capabilities();
+  assert.equal(revoked.mode, "managed");
+  assert.deepEqual(revoked.publishEndpoint, { allowed: false, access: null, reason: "not_granted" });
+  await assert.rejects(box.revokeCapabilities(1), ApiError);
+  assert.deepEqual(sent[9]?.body, { revision: 0, capabilities: grants });
+  assert.deepEqual(sent[11]?.body, { revision: 1, capabilities: {} });
+  assert.equal(sent[11]?.path, `/v1/sandboxes/${box.id}/capability-policy`);
+  assert.equal(sent[12]?.path, `/v1/sandboxes/${box.id}/capabilities`);
+});
+
+test("old and disabled APIs receive no capability writes, and keys cannot issue delegation", async () => {
+  const { agental, sent } = scripted(json(200, {}), json(200, template()), json(200, { sandboxCapabilities: false }));
+  await assert.rejects(agental.sandboxes.create({ capabilities: {} }), /unavailable/);
+  const t = await agental.templates.get("tpl_0000000000000002");
+  await assert.rejects(t.setStart({ size: "small", capabilities: {} }), /unavailable/);
+  await assert.rejects(agental.apiKeys.create({ name: "nested", actions: ["*", "sandbox.delegate"] }), /signed-in/);
+  assert.deepEqual(sent.map((s) => s.method), ["GET", "GET", "GET"]);
+});
+
+test("SandboxSelf uses only its run token and refuses an unrecognized deadline policy", async () => {
+  const env = { ...process.env };
+  const token = "ags_sbx_test.1.synthetic";
+  const expectedAutoStopAt = "2026-12-01T10:01:00Z";
+  const discovery = { mode: "managed", autoStopAt: expectedAutoStopAt, publishEndpoint: { allowed: true, access: "organization", reason: null } };
+  const responses = [
+    json(200, discovery), json(200, { sandboxCapabilities: true }), json(200, discovery),
+    refusal(503, "internal_error"), json(200, { autoStopAt: "2026-12-01T10:01:30Z" }),
+    json(201, { url: "https://preview.test", port: 3000, access: "organization" }),
+    json(200, { sandboxCapabilities: true }), json(200, { mode: "unknown" }),
+    json(200, {}), refusal(403, "denied"), json(200, { autoStopAt: expectedAutoStopAt }),
+  ];
+  try {
+    Object.assign(process.env, { AGENTAL_SANDBOX_ID: "sbx_test", AGENTAL_API_URL: "https://api.test/", AGENTAL_API_KEY: "ag_account", AGENTAL_SANDBOX_TOKEN: "" });
+    assert.throws(() => new SandboxSelf(), /AGENTAL_SANDBOX_TOKEN/);
+    assert.throws(() => new Agental(), /SandboxSelf/);
+    assert.doesNotThrow(() => new Agental({ apiKey: "ag_explicit_external_integration" }));
+    process.env.AGENTAL_SANDBOX_TOKEN = "ag_account";
+    assert.throws(() => new SandboxSelf(), /AGENTAL_SANDBOX_TOKEN/);
+    process.env.AGENTAL_SANDBOX_TOKEN = token;
+    const sent: Request[] = [];
+    const vm = new SandboxSelf({ maxRetries: 1, retryDelayMs: 0, fetch: async (url, init) => {
+      sent.push(new Request(url, init));
+      return responses.shift()!;
+    } });
+    assert.ok(!JSON.stringify(vm).includes(token) && !inspect(vm).includes(token));
+    const here = await vm.capabilities();
+    assert.equal(here.autoStopAt, expectedAutoStopAt);
+    assert.equal(here.publishEndpoint.access, "organization");
+    const input = { expectedAutoStopAt, inSeconds: 90, idempotencyKey: "deadline-1" };
+    assert.equal((await vm.extendDeadline(input)).autoStopAt, "2026-12-01T10:01:30Z");
+    const publication = { port: 3000, idempotencyKey: "preview-1" };
+    const override = { ...publication, access: "anyone" };
+    await assert.rejects(vm.publishEndpoint(override), /Only the owner/);
+    assert.equal((await vm.publishEndpoint(publication)).access, "organization");
+    await assert.rejects(vm.extendDeadline(input), /managed policy/);
+    await assert.rejects(vm.extendDeadline(input), /unavailable/);
+    await assert.rejects(vm.publishEndpoint(publication), ApiError);
+    assert.equal((await vm.autoStop()).autoStopAt, expectedAutoStopAt);
+    assert.equal(sent.at(-1)?.url, "https://api.test/v1/sandboxes/sbx_test/auto-stop");
+    assert.ok(sent.every((r) => r.headers.get("authorization") === `Bearer ${token}` && r.redirect !== "follow"));
+    assert.deepEqual(sent.filter((r) => r.method !== "GET").map((r) => r.headers.get("idempotency-key")), ["deadline-1", "deadline-1", "preview-1", "preview-1"]);
+    for (const r of sent.slice(3, 5)) {
+      assert.equal(r.url, "https://api.test/v1/sandboxes/sbx_test/auto-stop");
+      assert.deepEqual(await r.json(), { expectedAutoStopAt, inSeconds: 90 });
+    }
+    assert.equal(sent[5]?.url, "https://api.test/v1/sandboxes/sbx_test/capabilities/publish-endpoint");
+    assert.deepEqual(await sent[5]?.json(), { port: 3000 });
+  } finally {
+    process.env = env;
+  }
+});
+
+test("TECH-CREATE-1: a managed create can be replayed after enrollment closes with the same key and omitted name", async () => {
+  const disabled = () => json(200, { sandboxCapabilities: false });
+  const { agental, sent } = scripted(
+    json(200, { sandboxCapabilities: true }), json(201, sandbox()),
+    disabled(), json(200, sandbox()), disabled(), refusal(503, "capabilities_disabled"),
+    disabled(), json(200, {}),
+  );
+  const input = { capabilities: { useTemplateRevision: 7 }, template: "build", idempotencyKey: "create-01" };
+  const made = await agental.sandboxes.create(input);
+  assert.equal((await agental.sandboxes.create(input)).id, made.id);
+  await assert.rejects(agental.sandboxes.create({ ...input, idempotencyKey: "create-02" }),
+    (error: unknown) => error instanceof ApiError && error.code === "capabilities_disabled");
+  await assert.rejects(agental.sandboxes.create({ capabilities: {} }), /unavailable/);
+  await assert.rejects(agental.sandboxes.create(input), /unavailable/);
+  const creates = sent.filter((request) => request.method === "POST");
+  assert.deepEqual(creates.map((request) => request.headers.get("Idempotency-Key")), ["create-01", "create-01", "create-02"]);
+  for (const request of creates) assert.deepEqual(request.body, { templateId: "build", capabilities: { useTemplateRevision: 7 } });
+});
+
+test("SandboxSelf addresses only its own grant routes, with stable retries and result keys", async () => {
+  const env = { ...process.env };
+  const token = "ags_sbx_parent.2.synthetic";
+  const childId = "sbx_child";
+  const key = "task-1+a&b";
+  const result = { exitCode: null, stdout: "partial", stderr: "", truncated: true };
+  const discovery = {
+    emailOwner: { allowed: true, reason: null, maxMessages: 2, usedMessages: 1 },
+    stopSelf: { granted: true, allowed: true, reason: null },
+    snapshots: { allowed: true, reason: null, maxCount: 2, usedCount: 1, maxStorageGb: 40, usedStorageGb: 10 },
+    forks: { allowed: true, reason: null, maxConcurrent: 2, maxSpendMicros: 500000, active: 0, reservedMicros: 0 },
+  };
+  const responses = [
+    json(200, discovery), json(200, { sent: true }), json(200, { snapshotId: "snap_one" }),
+    refusal(503, "internal_error"), json(200, { childId }), json(200, { children: [{ childId, status: "running" }] }),
+    json(200, result), json(200, result), refusal(403, "denied"), json(200, { deleted: true }), json(200, { stopped: true }),
+  ];
+  try {
+    Object.assign(process.env, { AGENTAL_SANDBOX_ID: "sbx_parent", AGENTAL_API_URL: "https://api.test/", AGENTAL_API_KEY: "ag_account", AGENTAL_SANDBOX_TOKEN: token });
+    const sent: Request[] = [];
+    const vm = new SandboxSelf({ maxRetries: 1, retryDelayMs: 0, fetch: async (url, init) => {
+      sent.push(new Request(url, init));
+      return responses.shift()!;
+    } });
+    const grants = await vm.capabilities();
+    assert.equal(grants.forks.maxSpendMicros, 500000);
+    assert.equal(grants.emailOwner.usedMessages, 1);
+    assert.equal(grants.snapshots.usedStorageGb, 10);
+    assert.equal(grants.stopSelf.granted, true);
+    const mail = { subject: "Done", text: "Ready", idempotencyKey: "notify-1" };
+    const custom = { ...mail, to: "other@example.test" };
+    await assert.rejects(vm.emailOwner(custom), /creator/);
+    await assert.rejects(vm.forkResult({ childId: "..", key }), /childId/);
+    await assert.rejects(vm.stop({ idempotencyKey: "" }), /idempotencyKey/);
+    assert.equal(sent.length, 1);
+    assert.equal((await vm.emailOwner(mail)).sent, true);
+    assert.equal((await vm.snapshot({ name: "checkpoint", idempotencyKey: "snapshot-1" })).snapshotId, "snap_one");
+    assert.equal((await vm.fork({ name: "test", ttlSeconds: 600, idempotencyKey: "create-1" })).childId, childId);
+    assert.equal((await vm.forks()).children[0]?.childId, childId);
+    const command = ["printf", "%s", "--help"];
+    assert.deepEqual(await vm.forkExec({ childId, command, timeoutMs: 1000, idempotencyKey: key }), result);
+    assert.deepEqual(await vm.forkResult({ childId, key }), result);
+    await assert.rejects(vm.forkResult({ childId: "sbx_other", key }), ApiError);
+    assert.equal((await vm.forkDelete({ childId, idempotencyKey: "delete-1" })).deleted, true);
+    assert.equal((await vm.stop({ idempotencyKey: "stop-001" })).stopped, true);
+    const base = "https://api.test/v1/sandboxes/sbx_parent/capabilities";
+    assert.ok(sent.every((r) => r.headers.get("authorization") === `Bearer ${token}` && r.redirect !== "follow"));
+    assert.deepEqual(sent.filter((r) => r.method === "GET").map((r) => r.url), [
+      base, `${base}/forks`, `${base}/forks/sbx_child/result?key=task-1%2Ba%26b`, `${base}/forks/sbx_other/result?key=task-1%2Ba%26b`,
+    ]);
+    assert.deepEqual(await Promise.all(sent.filter((r) => r.method === "POST").map(async (r) =>
+      [r.url, r.headers.get("idempotency-key"), await r.json()])), [
+      [`${base}/email-owner`, "notify-1", { subject: "Done", text: "Ready" }],
+      [`${base}/snapshots`, "snapshot-1", { name: "checkpoint" }],
+      [`${base}/forks`, "create-1", { name: "test", ttlSeconds: 600 }],
+      [`${base}/forks`, "create-1", { name: "test", ttlSeconds: 600 }],
+      [`${base}/forks/sbx_child/exec`, key, { command, timeoutMs: 1000 }],
+      [`${base}/forks/sbx_child/delete`, "delete-1", {}], [`${base}/stop`, "stop-001", {}],
+    ]);
+  } finally {
+    process.env = env;
+  }
+});
+
+test("SEC-TOKEN-1: deleting this VM requires an exact ID, its own grant and the same key on retry", async () => {
+  const env = { ...process.env };
+  const token = "ags_sbx_parent.2.synthetic";
+  const id = "sbx_parent";
+  const stopSelf = { granted: true, allowed: true, reason: null };
+  const deleteSelf = { granted: false, allowed: false, reason: "not_granted", requireRecoverySnapshot: false };
+  const responses = [
+    json(200, { stopSelf, deleteSelf }), refusal(403, "not_granted"),
+    json(200, { deleteSelf: { granted: true, allowed: false, reason: "in_use_by_jobs", requireRecoverySnapshot: true } }), refusal(409, "in_use_by_jobs"),
+    refusal(503, "internal_error"), json(200, { deleted: true }),
+  ];
+  try {
+    Object.assign(process.env, { AGENTAL_SANDBOX_ID: id, AGENTAL_API_URL: "https://api.test/", AGENTAL_API_KEY: "ag_account", AGENTAL_SANDBOX_TOKEN: token });
+    const sent: Request[] = [];
+    const vm = new SandboxSelf({ maxRetries: 1, retryDelayMs: 0, fetch: async (url, init) => {
+      sent.push(new Request(url, init));
+      return responses.shift()!;
+    } });
+    const input = { confirmId: id, idempotencyKey: "delete-001" };
+    for (const confirmId of ["", "parent", "sbx_other", id + " "]) {
+      await assert.rejects(vm.deleteSelf({ ...input, confirmId }), /exact ID/);
+    }
+    await assert.rejects(vm.deleteSelf({ ...input, idempotencyKey: "" }), /idempotencyKey/);
+    const pause = { ...input, pauseJobs: true };
+    await assert.rejects(vm.deleteSelf(pause), /cannot pause jobs/);
+    const waive = { ...input, requireRecoverySnapshot: false };
+    await assert.rejects(vm.deleteSelf(waive), /override recovery/);
+    assert.equal(sent.length, 0);
+    const discovery = await vm.capabilities();
+    assert.equal(discovery.stopSelf.allowed, true);
+    assert.deepEqual(discovery.deleteSelf, deleteSelf);
+    await assert.rejects(vm.deleteSelf({ ...input, idempotencyKey: "no-grant" }), (error: unknown) => error instanceof ApiError && error.code === "not_granted");
+    const blocked = (await vm.capabilities()).deleteSelf;
+    assert.equal(blocked.reason, "in_use_by_jobs");
+    assert.equal(blocked.requireRecoverySnapshot, true);
+    await assert.rejects(vm.deleteSelf({ ...input, idempotencyKey: "job-blocked" }), (error: unknown) => error instanceof ApiError && error.code === "in_use_by_jobs");
+    assert.equal((await vm.deleteSelf(input)).deleted, true);
+    assert.ok(sent.every((r) => r.headers.get("authorization") === `Bearer ${token}` && r.redirect !== "follow"));
+    const writes = sent.filter((r) => r.method !== "GET");
+    assert.deepEqual(writes.map((r) => r.headers.get("idempotency-key")), ["no-grant", "job-blocked", "delete-001", "delete-001"]);
+    for (const r of writes) {
+      assert.equal(r.method, "POST");
+      assert.equal(r.url, `https://api.test/v1/sandboxes/${id}/capabilities/delete`);
+      assert.deepEqual(await r.json(), { confirmId: id });
+    }
+  } finally {
+    process.env = env;
+  }
+});
+
+test("owner creates preserve the exact deletion safeguard without granting general snapshots", async () => {
+  const support = () => json(200, { sandboxCapabilities: true });
+  const { agental, sent } = scripted(support(), json(201, sandbox()), support(), json(201, sandbox()));
+  const guarded = { deleteSelf: { requireRecoverySnapshot: true as const } };
+  await agental.sandboxes.create({ name: "guarded", capabilities: guarded });
+  await agental.sandboxes.create({ name: "plain", capabilities: { deleteSelf: true } });
+  assert.deepEqual(sent[1]?.body, { name: "guarded", capabilities: guarded });
+  assert.deepEqual(sent[3]?.body, { name: "plain", capabilities: { deleteSelf: true } });
 });

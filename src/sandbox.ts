@@ -5,6 +5,10 @@ import { Secrets, type Template } from "./template.js";
 import { KEPT_TERMINAL_ID, Terminal, terminalKeep, terminalPkce, terminalSize, type TerminalOptions, type TerminalTicket } from "./terminal.js";
 import type {
   BrowserState,
+  CapabilityGrants,
+  CapabilityPolicy,
+  CreateCapabilities,
+  SandboxCapabilities,
   SshKey,
   SshState,
   Command,
@@ -21,8 +25,9 @@ import type {
   HostRoute,
   ImageSecurity,
   SoftwareUpdates,
-  SiteAccess,
-  SiteAnalytics,
+  Endpoint,
+  EndpointAccess,
+  EndpointAnalytics,
   KeptTerminal,
   Operation,
   SandboxAutoStop,
@@ -95,6 +100,8 @@ export interface BurstOptions {
 }
 
 export interface CreateOptions extends BurstOptions {
+  /** Omission and {} grant no actions. useTemplateRevision selects an exact saved preset. */
+  capabilities?: CreateCapabilities;
   /** Lowercase letters, digits and hyphens, up to 63 characters. Left out, one is made up. */
   name?: string;
   /**
@@ -1286,14 +1293,41 @@ export class Sandbox {
     return this;
   }
 
+  /** The effective grants for this run, including current limits and refusal reasons. */
+  async capabilities(): Promise<SandboxCapabilities> {
+    return (await this.http.json<SandboxCapabilities>({ method: "GET", path: `${this.path}/capabilities`, replay: true })).body;
+  }
+
+  /** The configured grants and revision. Requires owner or explicit delegation authority. */
+  async capabilityPolicy(): Promise<CapabilityPolicy> {
+    return (await this.http.json<CapabilityPolicy>({ method: "GET", path: `${this.path}/capability-policy`, replay: true })).body;
+  }
+
+  /** Replace the grants for every process and future run. Re-read after an uncertain result. */
+  async setCapabilityPolicy(revision: number, capabilities: CapabilityGrants): Promise<CapabilityPolicy> {
+    return (await this.http.json<CapabilityPolicy>({
+      method: "PUT", path: `${this.path}/capability-policy`, body: { revision, capabilities },
+    })).body;
+  }
+
+  /** Block future use. Existing deadlines and published endpoints stay in effect. */
+  async revokeCapabilities(revision: number): Promise<CapabilityPolicy> {
+    return this.setCapabilityPolicy(revision, {});
+  }
+
   /**
    * When its time limit is to run out, how many seconds that is from now, and what decided it: its
    * last start and ttlSeconds, or a move of that time. autoStopAt is null when it is not
    * running, or has no time limit. info.autoStopAt follows, without another read.
+   * For a temporary child, capabilityExpiresAt is the fixed time the child and its disk
+   * are deleted, even while stopped.
    */
   async autoStop(): Promise<SandboxAutoStop> {
     const stop = (await this.http.json<SandboxAutoStop>({ method: "GET", path: `${this.path}/auto-stop`, replay: true })).body;
-    this.info = { ...this.info, autoStopAt: stop.autoStopAt, ttlSeconds: stop.ttlSeconds };
+    this.info = {
+      ...this.info, autoStopAt: stop.autoStopAt, ttlSeconds: stop.ttlSeconds,
+      ...(stop.capabilityExpiresAt === undefined ? {} : { capabilityExpiresAt: stop.capabilityExpiresAt }),
+    };
     return stop;
   }
 
@@ -1741,6 +1775,7 @@ export class Sandbox {
    * Copies it into a new sandbox, running, with the same disk. From then on the two share
    * nothing. Nothing that was running here is started in the copy.
    *
+   * An explicit policy requires a disk-only fork. The copy starts without grants.
    * With `memory: true` the copy goes on from where this one was instead: every process
    * running on, with what it held in memory, under the copy's own address, machine id and SSH
    * host key. Its processes still hold this sandbox's environment, its token among them, until
@@ -1797,10 +1832,10 @@ export class Sandbox {
 
   /**
    * Gives a port an address. With public, the default, it has a url while the sandbox is running: anyone can open it,
-   * or with access "organization" only your organization's people, signed in to agental, and keys with site.open sent
+   * or with access "organization" only your organization's people, signed in to agental, and keys with endpoint.open sent
    * in X-Agental-Key. What listens must listen on 0.0.0.0.
    */
-  async expose(port: number, options: { title?: string; public?: boolean; access?: SiteAccess } = {}): Promise<HostRoute> {
+  async expose(port: number, options: { title?: string; public?: boolean; access?: EndpointAccess } = {}): Promise<HostRoute> {
     const body = { port, title: options.title ?? `port-${port}`, public: options.public ?? true, ...(options.access ? { access: options.access } : {}) };
     return (await this.http.json<HostRoute>({ method: "POST", path: `${this.path}/host`, body })).body;
   }
@@ -1809,60 +1844,90 @@ export class Sandbox {
     return (await this.http.json<{ routes: HostRoute[] }>({ method: "GET", path: `${this.path}/host`, replay: true })).body.routes;
   }
 
-  /** Sites (Network → Endpoints in the console), oldest first. Excludes removed and API-only routes. */
-  async sites(): Promise<HostRoute[]> {
+  /** Its endpoints (Network → Endpoints in the console), oldest first. Excludes removed and API-only routes. */
+  async endpoints(): Promise<Endpoint[]> {
     return (await this.routes()).filter((route) => route.public && !route.hidden);
   }
 
   /**
    * Gives a port a url while the sandbox runs: anyone can open it, or with access "organization" only your
-   * organization's people, signed in, and keys with site.open. Serve plain HTTP or WebSocket upgrades on 0.0.0.0.
+   * organization's people, signed in, and keys with endpoint.open. Serve plain HTTP or WebSocket upgrades on 0.0.0.0.
    */
-  async addSite(port: number, options: { title?: string; access?: SiteAccess } = {}): Promise<HostRoute> {
+  async addEndpoint(port: number, options: { title?: string; access?: EndpointAccess } = {}): Promise<Endpoint> {
     return await this.expose(port, { title: options.title || `port-${port}`, public: true, ...(options.access ? { access: options.access } : {}) });
   }
 
   /**
-   * Sets who may open a site, for every address of its port: anyone with the link, or only your organization's people
-   * and keys with site.open. Made private, what was open through it is cut; made public, its sign-ins end. Only one of
-   * this sandbox's sites: any other id is refused as not_found before anything changes.
+   * Sets who may open an endpoint, for every address of its port: anyone with the link, or only your organization's people
+   * and keys with endpoint.open. Made private, what was open through it is cut; made public, its sign-ins end. Only one of
+   * this sandbox's endpoints: any other id is refused as not_found before anything changes.
    */
-  async setSiteAccess(siteId: string, access: SiteAccess): Promise<HostRoute> {
-    await this.requireSite(siteId);
-    return (await this.http.json<HostRoute>({ method: "PUT", path: `/v1/host-routes/${encodeURIComponent(siteId)}/access`, body: { access }, replay: true })).body;
+  async setEndpointAccess(endpointId: string, access: EndpointAccess): Promise<Endpoint> {
+    await this.requireEndpoint(endpointId);
+    return (await this.http.json<Endpoint>({ method: "PUT", path: `/v1/endpoints/${encodeURIComponent(endpointId)}/access`, body: { access }, replay: true })).body;
   }
 
   /**
-   * Takes a site away for good: its url stops working now, and adding the port again gives a new one. Only one of this
-   * sandbox's sites: any other id, of another sandbox or of a port reached only through the API, is refused as
+   * Takes an endpoint away for good: its url stops working now, and adding the port again gives a new one. Only one of this
+   * sandbox's endpoints: any other id, of another sandbox or of a port reached only through the API, is refused as
    * not_found before anything is taken away.
    */
-  async removeSite(siteId: string): Promise<HostRoute> {
-    await this.requireSite(siteId);
-    return (await this.http.json<HostRoute>({ method: "POST", path: `/v1/host-routes/${encodeURIComponent(siteId)}/hide`, replay: true })).body;
+  async removeEndpoint(endpointId: string): Promise<Endpoint> {
+    await this.requireEndpoint(endpointId);
+    return (await this.http.json<Endpoint>({ method: "POST", path: `/v1/endpoints/${encodeURIComponent(endpointId)}/hide`, replay: true })).body;
   }
 
   /**
-   * Traffic and visitor figures for one site (Network → Endpoints in the console).
+   * Traffic and visitor figures for one endpoint (Network → Endpoints in the console).
    * Use traffic.requests for all responses in the covered period. If traffic is absent, totals are unavailable.
    * The original requests and errors apply visitor filters and cover only today UTC for 24h.
-   * A visit is one address and browser on one site on one UTC day. Other sandboxes' sites return not_found.
+   * A visit is one address and browser on one endpoint on one UTC day. Other sandboxes' endpoints return not_found.
    */
-  async siteAnalytics(siteId: string, options: { range?: "24h" | "7d" } = {}): Promise<SiteAnalytics> {
-    await this.requireSite(siteId);
-    return (await this.http.json<SiteAnalytics>({ method: "GET", path: `/v1/host-routes/${encodeURIComponent(siteId)}/analytics`, query: { range: options.range }, replay: true })).body;
+  async endpointAnalytics(endpointId: string, options: { range?: "24h" | "7d" } = {}): Promise<EndpointAnalytics> {
+    await this.requireEndpoint(endpointId);
+    return (await this.http.json<EndpointAnalytics>({ method: "GET", path: `/v1/endpoints/${encodeURIComponent(endpointId)}/analytics`, query: { range: options.range }, replay: true })).body;
   }
 
-  /** Turns a site's analytics on or off. Off deletes its figures at once. Only one of this sandbox's sites, as siteAnalytics. */
-  async setSiteAnalytics(siteId: string, enabled: boolean): Promise<SiteAnalytics> {
-    await this.requireSite(siteId);
-    return (await this.http.json<SiteAnalytics>({ method: "PUT", path: `/v1/host-routes/${encodeURIComponent(siteId)}/analytics`, body: { enabled }, replay: true })).body;
+  /** Turns an endpoint's analytics on or off. Off deletes its figures at once. Only one of this sandbox's endpoints, as endpointAnalytics. */
+  async setEndpointAnalytics(endpointId: string, enabled: boolean): Promise<EndpointAnalytics> {
+    await this.requireEndpoint(endpointId);
+    return (await this.http.json<EndpointAnalytics>({ method: "PUT", path: `/v1/endpoints/${encodeURIComponent(endpointId)}/analytics`, body: { enabled }, replay: true })).body;
   }
 
-  private async requireSite(siteId: string): Promise<void> {
-    if (!(await this.sites()).some((site) => site.id === siteId)) {
-      throw new ApiError(404, "not_found", `${siteId} is not a site of this sandbox.`);
+  private async requireEndpoint(endpointId: string): Promise<void> {
+    if (!(await this.endpoints()).some((endpoint) => endpoint.id === endpointId)) {
+      throw new ApiError(404, "not_found", `${endpointId} is not an endpoint of this sandbox.`);
     }
+  }
+
+  /** @deprecated The old name of endpoints(). */
+  async sites(): Promise<HostRoute[]> {
+    return await this.endpoints();
+  }
+
+  /** @deprecated The old name of addEndpoint(). */
+  async addSite(port: number, options: { title?: string; access?: EndpointAccess } = {}): Promise<HostRoute> {
+    return await this.addEndpoint(port, options);
+  }
+
+  /** @deprecated The old name of setEndpointAccess(). */
+  async setSiteAccess(siteId: string, access: EndpointAccess): Promise<HostRoute> {
+    return await this.setEndpointAccess(siteId, access);
+  }
+
+  /** @deprecated The old name of removeEndpoint(). */
+  async removeSite(siteId: string): Promise<HostRoute> {
+    return await this.removeEndpoint(siteId);
+  }
+
+  /** @deprecated The old name of endpointAnalytics(). */
+  async siteAnalytics(siteId: string, options: { range?: "24h" | "7d" } = {}): Promise<EndpointAnalytics> {
+    return await this.endpointAnalytics(siteId, options);
+  }
+
+  /** @deprecated The old name of setEndpointAnalytics(). */
+  async setSiteAnalytics(siteId: string, enabled: boolean): Promise<EndpointAnalytics> {
+    return await this.setEndpointAnalytics(siteId, enabled);
   }
 
   /** How long it has run and what that comes to at the list price, and the mail it has had. Without since, its whole life. */

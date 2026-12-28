@@ -10,8 +10,7 @@ export interface AgentalOptions {
   /**
    * Your API key. Left out, it is read from the environment variable AGENTAL_API_KEY, or else
    * from the sign-in the agental command keeps on this computer (`npx agental@latest`). In an agental
-   * sandbox, pass its own token, process.env.AGENTAL_SANDBOX_TOKEN, to move its stop and join the
-   * guilds its template is attached to.
+   * sandbox, use SandboxSelf for capabilities. For guild access, pass the sandbox's own token explicitly.
    */
   apiKey?: string;
   /** Where the API answers. Left out, it is AGENTAL_API_URL, or the API the agental command signed in to, or https://agental.io. */
@@ -71,7 +70,7 @@ interface NodeProcess {
 
 const runtime = (): NodeProcess | undefined => (globalThis as { process?: NodeProcess }).process;
 
-function environment(name: string): string | undefined {
+export function environment(name: string): string | undefined {
   const value = runtime()?.env?.[name];
   return value?.trim() || undefined;
 }
@@ -164,6 +163,9 @@ export class Http {
   private readonly webSocket: WebSocketConstructor | undefined;
 
   constructor(options: AgentalOptions = {}) {
+    if (!options.apiKey && (environment("AGENTAL_SANDBOX_ID") || environment("AGENTAL_SANDBOX_TOKEN"))) {
+      throw new AgentalError("Use SandboxSelf inside a sandbox. Account credentials are never selected automatically here.");
+    }
     let apiKey = options.apiKey ?? environment("AGENTAL_API_KEY");
     let baseUrl = options.baseUrl ?? environment("AGENTAL_API_URL");
     if (!apiKey) {

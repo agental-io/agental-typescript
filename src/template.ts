@@ -1,7 +1,9 @@
+import { requireCapabilities } from "./capabilities.js";
 import { AgentalError } from "./errors.js";
 import type { AccountSecret } from "./secrets.js";
 import { tagSegment, type Http } from "./http.js";
 import type {
+  CapabilityGrants,
   HiddenVariable,
   NetworkRule,
   PlainVariable,
@@ -270,7 +272,9 @@ export class Template {
    * its current build, "my-app@7" pins build 7. Not with a snapshotId; left out it stays as it
    * was, unless a snapshotId is sent, which takes its place; null is our own image.
    */
-  async setStart(start: { size: Size; snapshotId?: string | null; image?: string | null; ttlSeconds?: number | null; onTimeout?: "delete" | "stop" | "pause"; region?: string | null; spot?: SpotOptions | null }): Promise<TemplateStart> {
+  async setStart(start: { size: Size; capabilities?: CapabilityGrants; snapshotId?: string | null; image?: string | null; ttlSeconds?: number | null; onTimeout?: "delete" | "stop" | "pause"; region?: string | null; spot?: SpotOptions | null }): Promise<TemplateStart> {
+    // Omission preserves a saved preset. An empty object explicitly saves no grants.
+    if (start.capabilities !== undefined) await requireCapabilities(this.http);
     const set = (await this.http.json<TemplateStart>({ method: "PUT", path: `${this.path}/start`, body: start, replay: true })).body;
     this.info = { ...this.info, start: set };
     return set;

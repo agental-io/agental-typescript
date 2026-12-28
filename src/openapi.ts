@@ -83,7 +83,7 @@ export interface paths {
         /** @description Lists your sandboxes that have not been deleted, oldest first unless sort says otherwise, filtered by the query parameters. Times are a day, read as UTC, or a time with its zone, in ISO 8601. Every filter is matched against the sandbox as the response shows it: its status, its autoStopAt, its outbound rule, and its tags and metadata, with its template's counted as its own and its own value for a key winning over its template's. With metadata[key]=value, only those whose metadata has that value for that key, and with notMetadata[key]=value only those that do not; a value of * matches any value of the key, or for notMetadata a key that is not set. Without limit, every match comes in one response. With limit, one page, and nextCursor for the next; a page sorted by anything but created can miss or repeat a sandbox that changes while the pages are read. */
         get: operations["listSandboxes"];
         put?: never;
-        /** @description Creates a sandbox and returns it running, with 201. The Idempotency-Key header is required: send the same request with the same key again and you get the same sandbox, with 200, never a second one. It is made from templateId, or your default template, which gives its size, what it starts from and how long it runs unless the body says otherwise. A 202 means it is not running yet, and carries the sandbox and its operation: read either until the sandbox runs or fails, or send the same request with the same key again until it returns 200, 201 or an error. Where no server has room, the create is accepted and waits for room on agental's side, unless waitForRoom is false. */
+        /** @description Creates a sandbox and returns it running, with 201. The Idempotency-Key header is required: send the same request with the same key again and you get the same sandbox, with 200, never a second one. It is made from templateId, or your default template, which gives its size, what it starts from and how long it runs unless the body says otherwise. A 202 means it is not running yet, and carries the sandbox and its operation: read either until the sandbox runs or fails, or send the same request with the same key again until it returns 200, 201 or an error. Where no server has room, the create is accepted and waits for room on agental's side, unless waitForRoom is false. A template capability preset takes effect only when requested. Omission gives no sandbox writes, including on copies. */
         post: operations["createSandbox"];
         delete?: never;
         options?: never;
@@ -222,7 +222,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Starts a stopped sandbox and returns it running, with 200. It boots from its disk, so processes from before the stop are gone; a paused one resumes, as POST /v1/sandboxes/{id}/resume does. A running sandbox is returned as it is. An archived sandbox returns 202 while its disk is brought back: read it until its status is running. So does one whose server is too full to start it: its disk moves to a server in its region with room, and it starts there, for one start's burst fee. A paused sandbox needs a server that can resume its saved memory. A sandbox with snapshots can move only with verified copies. If it cannot move or no server has room, the start returns 202 and can wait up to two and a half minutes for room. If that wait expires, it stays stopped or paused with its files intact. The start costs nothing and error says why. */
+        /** @description Starts a stopped sandbox and returns it running, with 200. It boots from its disk, so processes from before the stop are gone; a paused one resumes, as POST /v1/sandboxes/{id}/resume does. A running sandbox is returned as it is. An archived sandbox returns 202 while its disk is brought back: read it until its status is running. So does one whose server is too full to start it: its disk moves to a server in its region with room, and it starts there, for one start's burst fee. A paused sandbox needs a server that can resume its saved memory. A sandbox with snapshots can move only with verified copies. If it cannot move or no server has room, the start returns 202 and can wait up to two and a half minutes for room. If that wait expires, it stays stopped or paused with its files intact. The start costs nothing and error says why. Only a direct start by an organization owner after a confirmed full stop renews capability limits. An owner key also needs sandbox.delegate and authority for the grants. A self-stop or a time limit with onTimeout set to stop qualifies. Job starts, resumes, recovery, moves and archive restores retain usage. */
         post: operations["startSandbox"];
         delete?: never;
         options?: never;
@@ -366,6 +366,195 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sandboxes/{id}/capability-policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Read the saved policy as an owner or explicitly delegated key. Check capabilities separately for current availability. */
+        get: operations["getSandboxCapabilityPolicy"];
+        /** @description Replace grants at the current revision. Every process in the VM can use them. Send empty capabilities to revoke all grants. This leaves existing endpoints and the current deadline intact. Stop without memory before widening. */
+        put: operations["setSandboxCapabilityPolicy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sandboxes/{id}/capabilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Read current grants, refusal reasons and remaining allowances for deadline extensions, publication, owner mail, snapshots, direct disk children, self-stop and separate self-deletion. Port availability is checked at publication. The sandbox's own token may call this. Each write checks authority again. */
+        get: operations["getSandboxCapabilities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sandboxes/{id}/capabilities/publish-endpoint": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description With a publication grant this sandbox's token can publish an eligible service port. Send only the port. The API uses the owner's access setting. An existing address, including a hidden one, prevents publication. The owner manages the resulting address. */
+        post: operations["publishSandboxEndpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sandboxes/{id}/capabilities/email-owner": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Sandbox token only. Send one plain text message to this sandbox creator's verified owner address. No recipient input. A request that may have started is never dispatched twice. */
+        post: operations["emailSandboxOwner"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sandboxes/{id}/capabilities/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Sandbox token only. Stop this sandbox with its disk, ending this token. This does not replenish grants. A request that may have started is never dispatched twice. */
+        post: operations["stopSandboxSelf"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sandboxes/{id}/capabilities/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Sandbox token only. Irreversible. Every process with the separate deleteSelf grant can permanently delete this sandbox and disk by confirming its exact ID. Stop alone never authorizes deletion. Active jobs block it. Saved snapshots remain. If the owner requires a recovery snapshot, the platform stops the VM and verifies a durable copy before deletion. Failure retains the disk. The guest cannot waive protection. A request that may have started is never dispatched twice. */
+        post: operations["deleteSandboxSelf"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sandboxes/{id}/capabilities/snapshots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Sandbox token only. Take a disk snapshot within the count and full disk storage allowances. Storage charges may apply. A request that may have started is never dispatched twice. */
+        post: operations["snapshotSandboxSelf"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sandboxes/{id}/capabilities/forks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Sandbox token only. List direct children for this run. */
+        get: operations["listSandboxChildren"];
+        put?: never;
+        /** @description Sandbox token only. Create a temporary disk child under the concurrency and USD spend limits. Its disk is deleted at expiry. A request that may have started is never dispatched twice. */
+        post: operations["forkSandboxSelf"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sandboxes/{id}/capabilities/forks/{childId}/exec": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Sandbox token only. Run one task only in a direct child created under this grant. Retry with the same key. A request that may have started is never dispatched twice. */
+        post: operations["runSandboxChildTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sandboxes/{id}/capabilities/forks/{childId}/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Sandbox token only. Permanently remove a direct child and its disk. This cannot refund reserved spend. A request that may have started is never dispatched twice. */
+        post: operations["deleteSandboxChild"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sandboxes/{id}/capabilities/forks/{childId}/result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Sandbox token only. Retrieve a completed task by its original Idempotency-Key while the child remains available. */
+        get: operations["getSandboxChildResult"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sandboxes/{id}/tags/{tag}": {
         parameters: {
             query?: never;
@@ -391,9 +580,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Returns when a running sandbox's time limit is to run out (it is then deleted, unless onTimeout says stop or pause), how many seconds that is from now, and what set it. A sandbox that is not running, or has no time limit, has autoStopAt null. */
+        /** @description Returns when a running sandbox's time limit is to run out (it is then deleted, unless onTimeout says stop or pause), how many seconds that is from now, and what set it. A sandbox that is not running, or has no time limit, has autoStopAt null. A temporary fork and its disk are always deleted at capabilityExpiresAt, including while stopped. */
         get: operations["getSandboxAutoStop"];
-        /** @description Changes when a running sandbox's time limit runs out, for the current run only: to a time (at), or a number of seconds from now (inSeconds), later or sooner. A sandbox that had no time limit gets one. When it runs out the sandbox is deleted, with its disk, unless onTimeout says stop or pause, as onTimeout in the answer says. Its next start runs for ttlSeconds again. The last change wins, and a PATCH that changes ttlSeconds resets it to the last start plus ttlSeconds. The new time is at least 60 seconds and at most maxTtlSeconds of GET /v1/policy from now; a sandbox keeps running for as long as something keeps moving it. Every change sends the event sandbox.auto_stop_set, which says who made it. The sandbox's own token (AGENTAL_SANDBOX_TOKEN) may call this. */
+        /** @description Changes when a running sandbox's time limit runs out, for the current run only: to a time (at), or a number of seconds from now (inSeconds), later or sooner. A sandbox that had no time limit gets one. When it runs out the sandbox is deleted, with its disk, unless onTimeout says stop or pause, as onTimeout in the answer says. Its next start runs for ttlSeconds again. The last change wins, and a PATCH that changes ttlSeconds resets it to the last start plus ttlSeconds. The new time is at least 60 seconds and at most maxTtlSeconds of GET /v1/policy from now; a sandbox keeps running for as long as something keeps moving it. Every change sends the event sandbox.auto_stop_set, which says who made it. All sandbox tokens require an explicit extension grant, expectedAutoStopAt and Idempotency-Key. They can extend only within the total allowance for this run. */
         put: operations["setSandboxAutoStop"];
         post?: never;
         /** @description Removes the sandbox's time limit, for the current run and every later start: it runs until something stops or deletes it. Its ttlSeconds is set to null, the deployment's default, and a time moved for the current run is dropped. Works running or stopped. An API key needs sandbox.update; the sandbox's own token cannot call it, so an agent inside can move its stop but only its owner can remove the limit. */
@@ -463,7 +652,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Sets or clears the sandbox's shared mark. It is a mark alone: nothing is published. To serve a port at an https address, use POST /v1/host-routes. */
+        /** @description Sets or clears the sandbox's shared mark. It is a mark alone: nothing is published. To serve a port at an https address, use POST /v1/sandboxes/{id}/host with public true. */
         post: operations["shareSandbox"];
         delete?: never;
         options?: never;
@@ -715,7 +904,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/host-routes": {
+    "/v1/endpoints": {
         parameters: {
             query?: never;
             header?: never;
@@ -723,7 +912,7 @@ export interface paths {
             cookie?: never;
         };
         /** @description Lists the ports registered on all your sandboxes, oldest first, hidden ones included. */
-        get: operations["listHostRoutes"];
+        get: operations["listEndpoints"];
         put?: never;
         post?: never;
         delete?: never;
@@ -732,7 +921,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/host-routes/{id}/hide": {
+    "/v1/endpoints/{id}/hide": {
         parameters: {
             query?: never;
             header?: never;
@@ -742,24 +931,24 @@ export interface paths {
         get?: never;
         put?: never;
         /** @description Hides a registered port: its proxyPath returns 404 and its public address stops working, from now on. It stays listed with hidden true, and no longer counts toward the sandbox's limit of ports. There is no call to show it again: register the port again for a new address. */
-        post: operations["hideHostRoute"];
+        post: operations["hideEndpoint"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/v1/host-routes/{id}/analytics": {
+    "/v1/endpoints/{id}/analytics": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** @description Traffic and visitor figures for one site (Network → Endpoints in the console). Figures are kept for at most 7 days, or less under the organization's data retention, and hold no visitor's address, query or cookie. */
-        get: operations["getSiteAnalytics"];
-        /** @description Turns one site's analytics on or off. Turning them off deletes its figures at once. */
-        put: operations["setSiteAnalytics"];
+        /** @description Traffic and visitor figures for one endpoint (Network → Endpoints in the console). Figures are kept for at most 7 days, or less under the organization's data retention, and hold no visitor's address, query or cookie. */
+        get: operations["getEndpointAnalytics"];
+        /** @description Turns one endpoint's analytics on or off. Turning them off deletes its figures at once. */
+        put: operations["setEndpointAnalytics"];
         post?: never;
         delete?: never;
         options?: never;
@@ -767,7 +956,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/host-routes/{id}/access": {
+    "/v1/endpoints/{id}/access": {
         parameters: {
             query?: never;
             header?: never;
@@ -775,8 +964,8 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** @description Sets who may open a site, for every address of its port: anyone with the address, or organization, which puts agental's sign-in in front of it so only your organization's people and keys with site.open reach it. Made private, whatever was open through it is cut; made public, its sign-ins end. */
-        put: operations["setHostRouteAccess"];
+        /** @description Sets who may open an endpoint, for every address of its port: anyone with the address, or organization, which puts agental's sign-in in front of it so only your organization's people and keys with endpoint.open reach it. Made private, whatever was open through it is cut; made public, its sign-ins end. */
+        put: operations["setEndpointAccess"];
         post?: never;
         delete?: never;
         options?: never;
@@ -784,15 +973,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/site-access/{slug}": {
+    "/v1/endpoint-access/{slug}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** @description A private site the person signed in may open: its title, sandbox and organization. 404 for a site of an organization they are not in, as for one that is not there. For the console's sign-in page: a person signed in only, never an API key. */
-        get: operations["getPrivateSiteAccess"];
+        /** @description A private endpoint the person signed in may open: its title, sandbox and organization. 404 for an endpoint of an organization they are not in, as for one that is not there. For the console's sign-in page: a person signed in only, never an API key. */
+        get: operations["getPrivateEndpointAccess"];
         put?: never;
         post?: never;
         delete?: never;
@@ -801,7 +990,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/site-access/{slug}/codes": {
+    "/v1/endpoint-access/{slug}/codes": {
         parameters: {
             query?: never;
             header?: never;
@@ -810,25 +999,25 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Makes the single-use code that signs this browser in to a private site, and answers the address to send the browser to: the site's callback, which trades the code for its sign-in. The code lasts 60 seconds, works once, and only with the state cookie whose hash is sent. A person signed in, in the site's organization, only: for anyone else 404, as for a site that is not there. */
-        post: operations["createPrivateSiteCode"];
+        /** @description Makes the single-use code that signs this browser in to a private endpoint, and answers the address to send the browser to: the endpoint's callback, which trades the code for its sign-in. The code lasts 60 seconds, works once, and only with the state cookie whose hash is sent. A person signed in, in the endpoint's organization, only: for anyone else 404, as for an endpoint that is not there. */
+        post: operations["createPrivateEndpointCode"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/v1/site-analytics": {
+    "/v1/endpoint-analytics": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** @description Whether the organization's sites are counted. */
-        get: operations["getOrganizationSiteAnalytics"];
+        /** @description Whether the organization's endpoints are counted. */
+        get: operations["getOrganizationEndpointAnalytics"];
         /** @description Turns the organization's endpoint analytics on or off. Off deletes all figures immediately. On Enterprise or with your own server, display the full 409 notice_required message before sending informed: true. It explains storage on agental's servers of visits, page views, automated and other requests, errors, HTTP status codes, accepted WebSocket connections, response time sums and sample counts, coverage start and daily lists including page names. Hourly figures last up to 48 hours and daily figures up to 7 days, subject to shorter retention. Error logs may hold request details for up to 30 days. */
-        put: operations["setOrganizationSiteAnalytics"];
+        put: operations["setOrganizationEndpointAnalytics"];
         post?: never;
         delete?: never;
         options?: never;
@@ -836,15 +1025,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/host-routes/{id}/proxy": {
+    "/v1/endpoints/{id}/proxy": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** @description Sends a request to the registered port in the sandbox and returns the server's response, with your API key. Any method works, and any path after /proxy is passed on, as /v1/host-routes/{id}/proxy/api/health. Your Authorization header and cookies are not passed on, and cookies the server sets are dropped. */
-        get: operations["proxyHostRoute"];
+        /** @description Sends a request to the registered port in the sandbox and returns the server's response, with your API key. Any method works, and any path after /proxy is passed on, as /v1/endpoints/{id}/proxy/api/health. Your Authorization header and cookies are not passed on, and cookies the server sets are dropped. */
+        get: operations["proxyEndpoint"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6292,6 +6481,8 @@ export interface components {
                 /** @description The chance it is stopped in the next minute, 0 to 1, worked out each minute from how close its server is to its limits, how fast it has moved toward them over the last ten minutes, and where it stands in the order room is taken back in. A hint and not a promise: a burst of starts can stop it within seconds. sandbox.reclaim_chance is sent when it crosses warnAt, up or down. Null while it is not running, and until the first minute's pass. */
                 reclaimChance: number | null;
             } | null;
+            /** @description For a temporary disk fork, the fixed time the sandbox and its disk are deleted, even if stopped. */
+            capabilityExpiresAt?: string;
             /** @description When this running sandbox's time limit runs out: the time PUT /v1/sandboxes/{id}/auto-stop set for the run under way, or else its last start plus ttlSeconds. Null when it is not running, or has no time limit: it then runs until it is stopped. */
             autoStopAt: string | null;
             /** @description Stored only. This is not registered in DNS. */
@@ -6492,6 +6683,7 @@ export interface components {
             };
         };
         CreateSandbox: {
+            capabilities?: components["schemas"]["CreateCapabilities"];
             /**
              * @description Lowercase letters, digits, and hyphens. 1–63 characters. Must not start or end with a hyphen. No two of your sandboxes share one. Left out, it is made up as sbx- and 12 hex characters, the same for the same Idempotency-Key, and the answer says it.
              * @example agent-1
@@ -6638,6 +6830,38 @@ export interface components {
              *     ]
              */
             userConnections?: string[];
+        };
+        /** @description Requires sandboxCapabilities in GET /v1/policy and owner authorization. Send explicit grants or useTemplateRevision for the selected template's exact preset. Omission and {} give no writes, including on copies. All processes in this sandbox share these rights. */
+        CreateCapabilities: components["schemas"]["CapabilityGrants"] | {
+            useTemplateRevision: number;
+        };
+        /** @description Grants for every process in the sandbox. Omission or an empty object gives no writes. Fork spend is in USD millionths. Snapshot storage reserves full disk sizes. The extension cap is cumulative per run. Omit publishEndpoint to disable publication. If granted, any process may publish eligible free service ports with the access selected by the owner. */
+        CapabilityGrants: {
+            emailOwner?: {
+                maxMessages: number;
+            };
+            /** @enum {boolean} */
+            stopSelf?: true;
+            /** @description Irreversible. Every program in this VM can permanently delete its own sandbox and disk by confirming its exact ID. Saved snapshots remain. Separate from stopSelf. Set requireRecoverySnapshot to require a verified disk-only recovery snapshot before deletion. Standard storage costs apply until the owner deletes it. */
+            deleteSelf?: true | {
+                /** @enum {boolean} */
+                requireRecoverySnapshot: true;
+            };
+            snapshots?: {
+                maxCount: number;
+                maxStorageGb: number;
+            };
+            forks?: {
+                maxConcurrent: number;
+                maxSpendMicros: number;
+            };
+            extendDeadline?: {
+                maxExtraSeconds: number;
+            };
+            publishEndpoint?: {
+                /** @enum {string} */
+                access: "organization" | "anyone";
+            };
         };
         SpotInput: {
             /**
@@ -6803,6 +7027,8 @@ export interface components {
                 };
             };
             count: number;
+            /** @description Number of temporary disk forks in the entire selection, omitted if zero. They cannot be restarted, paused, snapshotted or given a different time limit. */
+            capabilityForkCount?: number;
             sample: {
                 id: string;
                 name: string;
@@ -6896,7 +7122,7 @@ export interface components {
         };
         ExecRequest: {
             /**
-             * @description The program and its arguments, as an argv array of up to 64 strings. No shell runs it: for pipes, redirects or globs, send ["sh", "-c", "..."]. It runs as root, with the variables of the sandbox's template and its own in its environment, plus AGENTAL_SANDBOX_ID, the sandbox's ID, AGENTAL_API_URL, this API's address, AGENTAL_SANDBOX_TOKEN, a token for the current run that can read the sandbox, read and move its stop, and join the guilds it may join, and nothing else, and how it runs: AGENTAL_REGION, its region; AGENTAL_ON_TIMEOUT, what its time limit does (delete, stop or pause); AGENTAL_SPOT, none, or what taking a spot sandbox's room back does (stop or delete).
+             * @description The program and its arguments, as an argv array of up to 64 strings. No shell runs it: for pipes, redirects or globs, send ["sh", "-c", "..."]. It runs as root, with the variables of the sandbox's template and its own in its environment, plus AGENTAL_SANDBOX_ID, the sandbox's ID, AGENTAL_API_URL, this API's address, AGENTAL_SANDBOX_TOKEN, the identity of this run. Check GET /v1/sandboxes/{id}/capabilities for its current grants, and how it runs: AGENTAL_REGION, its region; AGENTAL_ON_TIMEOUT, what its time limit does (delete, stop or pause); AGENTAL_SPOT, none, or what taking a spot sandbox's room back does (stop or delete).
              * @example [
              *       "echo",
              *       "hello"
@@ -6918,12 +7144,121 @@ export interface components {
             operation: components["schemas"]["Operation"];
             sandbox: components["schemas"]["Sandbox"] & (Record<string, never> | null);
         };
+        CapabilityPolicy: {
+            /** @enum {string} */
+            mode: "managed";
+            revision: number;
+            capabilities: components["schemas"]["CapabilityGrants"];
+        };
+        SandboxCapabilities: {
+            emailOwner: {
+                allowed: boolean;
+                reason: string | null;
+                maxMessages: number | null;
+                usedMessages: number;
+            };
+            stopSelf: {
+                allowed: boolean;
+                reason: string | null;
+                granted: boolean;
+            };
+            deleteSelf: {
+                allowed: boolean;
+                reason: string | null;
+                granted: boolean;
+                requireRecoverySnapshot: boolean;
+            };
+            snapshots: {
+                allowed: boolean;
+                reason: string | null;
+                maxCount: number | null;
+                maxStorageGb: number | null;
+                usedCount: number;
+                usedStorageGb: number;
+            };
+            forks: {
+                allowed: boolean;
+                reason: string | null;
+                maxConcurrent: number | null;
+                maxSpendMicros: number | null;
+                active: number;
+                reservedMicros: number;
+            };
+            /** @enum {string} */
+            mode: "managed";
+            revision: number;
+            serverTime: string;
+            autoStopAt: string | null;
+            /** @enum {string} */
+            onTimeout: "delete" | "stop" | "pause";
+            extendDeadline: {
+                allowed: boolean;
+                reason: string | null;
+                maxExtraSeconds: number | null;
+                remainingMs: number | null;
+                spentMs: number | null;
+                earliestAt: string | null;
+                latestAt: string | null;
+            };
+            publishEndpoint: {
+                /** @enum {string|null} */
+                access: "organization" | "anyone" | null;
+                allowed: boolean;
+                reason: string | null;
+            };
+        };
+        PublishedEndpoint: {
+            url: string;
+            port: number;
+            /** @enum {string} */
+            access: "organization" | "anyone";
+        };
+        CapabilityEmailSent: {
+            /** @enum {boolean} */
+            sent: true;
+        };
+        CapabilityStopped: {
+            /** @enum {boolean} */
+            stopped: true;
+        };
+        CapabilityDeleted: {
+            /** @enum {boolean} */
+            deleted: true;
+        };
+        CapabilitySnapshot: {
+            snapshotId: string;
+        };
+        CapabilityFork: {
+            childId: string;
+        };
+        CapabilityResult: {
+            exitCode: number | null;
+            stdout: string;
+            stderr: string;
+            truncated: boolean;
+            endReason?: string | null;
+            launched?: boolean;
+            stdoutBytes?: number;
+            stderrBytes?: number;
+            outputFrom?: {
+                stdout: number;
+                stderr: number;
+            };
+        };
+        CapabilityChildren: {
+            children: {
+                childId: string;
+                status: string;
+            }[];
+        };
         SandboxAutoStop: {
             sandboxId: string;
             /** @enum {string} */
             status: "creating" | "running" | "stopped" | "error" | "deleted" | "restoring" | "paused";
             /** @description When the sandbox's time limit is to run out. Null when it is not running, or has no time limit. */
             autoStopAt: string | null;
+            /** @description For a temporary disk fork, the fixed time the sandbox and its disk are deleted, even if stopped. */
+            capabilityExpiresAt?: string;
             /** @description Seconds from now until then. Null with autoStopAt. */
             secondsLeft: number | null;
             /** @description Seconds each start runs before its time limit acts (it is deleted unless onTimeout says stop or pause), unless the time is moved. Null is the deployment's default. */
@@ -6940,6 +7275,11 @@ export interface components {
             onTimeout: "delete" | "stop" | "pause";
         };
         SetSandboxAutoStop: {
+            /**
+             * Format: date-time
+             * @description For a managed sandbox token only. Send its current deadline and an Idempotency-Key. Only a later deadline within the remaining grant is allowed.
+             */
+            expectedAutoStopAt?: string;
             /**
              * Format: date-time
              * @description When to stop it, in ISO 8601 with its zone. Send at or inSeconds, not both.
@@ -7032,7 +7372,7 @@ export interface components {
         };
         CommandStart: {
             /**
-             * @description The program and its arguments, as an argv array of up to 64 strings. No shell runs it: for pipes, redirects or globs, send ["sh", "-c", "..."]. It runs as root, with the variables of the sandbox's template and its own in its environment, plus AGENTAL_SANDBOX_ID, the sandbox's ID, AGENTAL_API_URL, this API's address, AGENTAL_SANDBOX_TOKEN, a token for the current run that can read the sandbox, read and move its stop, and join the guilds it may join, and nothing else, and how it runs: AGENTAL_REGION, its region; AGENTAL_ON_TIMEOUT, what its time limit does (delete, stop or pause); AGENTAL_SPOT, none, or what taking a spot sandbox's room back does (stop or delete).
+             * @description The program and its arguments, as an argv array of up to 64 strings. No shell runs it: for pipes, redirects or globs, send ["sh", "-c", "..."]. It runs as root, with the variables of the sandbox's template and its own in its environment, plus AGENTAL_SANDBOX_ID, the sandbox's ID, AGENTAL_API_URL, this API's address, AGENTAL_SANDBOX_TOKEN, the identity of this run. Check GET /v1/sandboxes/{id}/capabilities for its current grants, and how it runs: AGENTAL_REGION, its region; AGENTAL_ON_TIMEOUT, what its time limit does (delete, stop or pause); AGENTAL_SPOT, none, or what taking a spot sandbox's room back does (stop or delete).
              * @example [
              *       "echo",
              *       "hello"
@@ -7160,7 +7500,7 @@ export interface components {
             /** @description True when the port has an address, reported as url; access says who may open it. False keeps it behind proxyPath and your token. */
             public: boolean;
             /**
-             * @description Who may open the address: anyone with it, or only your organization's people, signed in to agental, and keys with site.open. Null for a port with no address.
+             * @description Who may open the address: anyone with it, or only your organization's people, signed in to agental, and keys with endpoint.open. Null for a port with no address.
              * @enum {string|null}
              */
             access: "anyone" | "organization" | null;
@@ -7180,13 +7520,13 @@ export interface components {
         };
         SiteAnalytics: {
             siteId: string;
-            /** @description This site's own switch. */
+            /** @description This endpoint's own switch. */
             enabled: boolean;
-            /** @description The organization's switch, which each site's applies within. */
+            /** @description The organization's switch, which each endpoint's applies within. */
             organizationEnabled: boolean;
             /** @enum {string} */
             range: "24h" | "7d";
-            /** @description Visits: one IP address and browser on this site on one UTC day, so the count is close, not exact. Someone who returns on another day is another visit, and browsers that say they are bots are left out. */
+            /** @description Visits: one IP address and browser on this endpoint on one UTC day, so the count is close, not exact. Someone who returns on another day is another visit, and browsers that say they are bots are left out. */
             visits: number;
             pageViews: number;
             /** @description Traffic through this endpoint. If absent, request totals are unavailable. */
@@ -9208,13 +9548,13 @@ export interface components {
                  */
                 preset: "read-only" | "full-sandbox" | "ci" | "admin" | null;
                 /**
-                 * @description The actions the key may perform, fixed at creation: a preset is expanded into its actions then, so a preset that grows later does not widen the key. * is every action.
+                 * @description The actions the key may perform, fixed at creation. * covers ordinary actions only. Delegation and app-only actions must be listed separately.
                  * @example [
                  *       "sandbox.read",
                  *       "exec"
                  *     ]
                  */
-                actions: ("sandbox.read" | "sandbox.create" | "sandbox.fork" | "sandbox.update" | "sandbox.auto-stop" | "sandbox.stop" | "sandbox.resume" | "sandbox.delete" | "sandbox.delete-own" | "exec" | "job.read" | "job.write" | "job.run" | "file.read" | "file.write" | "agent.prompt" | "ssh" | "desktop" | "host" | "site.open" | "network.write" | "secret.read" | "secret.write" | "connection.read" | "connection.link" | "tailscale.read" | "tailscale.write" | "email.read" | "email.send" | "email.manage" | "snapshot.read" | "snapshot.write" | "template.read" | "template.write" | "bucket.read" | "bucket.write" | "bucket.keys" | "image.read" | "image.build" | "image.cancel" | "image.delete" | "guild.read" | "guild.write" | "guild.join" | "key.manage" | "account.read" | "account.admin" | "audit.read" | "members.read" | "members.admin" | "guild.as-person" | "*")[];
+                actions: ("sandbox.read" | "sandbox.create" | "sandbox.fork" | "sandbox.update" | "sandbox.auto-stop" | "sandbox.stop" | "sandbox.resume" | "sandbox.delete" | "sandbox.delete-own" | "exec" | "job.read" | "job.write" | "job.run" | "file.read" | "file.write" | "agent.prompt" | "ssh" | "desktop" | "host" | "endpoint.open" | "network.write" | "secret.read" | "secret.write" | "connection.read" | "connection.link" | "tailscale.read" | "tailscale.write" | "email.read" | "email.send" | "email.manage" | "snapshot.read" | "snapshot.write" | "template.read" | "template.write" | "bucket.read" | "bucket.write" | "bucket.keys" | "image.read" | "image.build" | "image.cancel" | "image.delete" | "guild.read" | "guild.write" | "guild.join" | "key.manage" | "account.read" | "account.admin" | "audit.read" | "members.read" | "members.admin" | "sandbox.delegate" | "guild.as-person" | "*")[];
                 /** @description The sandboxes the key is limited to, together with templateIds. Empty, with templateIds also empty and madeOnly false, means every sandbox of the account. */
                 sandboxIds: string[];
                 /** @description True for a key that can reach only the sandboxes it created and their snapshots. */
@@ -9685,6 +10025,9 @@ export interface components {
             updatedAt: string;
         };
         TemplateStart: {
+            capabilities?: components["schemas"]["CapabilityGrants"] & unknown;
+            /** @description Send this exact revision as capabilities.useTemplateRevision to request the saved preset. */
+            capabilityRevision?: number;
             /** @description The size a sandbox made from the template is, when the create names none: one of the five, or one of your organization's own. */
             size: string;
             /** @description The snapshot a sandbox made from the template starts as, when the create names none. Null starts a new machine. To an API key held to some sandboxes, a snapshot of a sandbox it does not reach is shown as null. */
@@ -10163,13 +10506,13 @@ export interface components {
              */
             preset: "read-only" | "full-sandbox" | "ci" | "admin" | null;
             /**
-             * @description The actions the key may perform, fixed at creation: a preset is expanded into its actions then, so a preset that grows later does not widen the key. * is every action.
+             * @description The actions the key may perform, fixed at creation. * covers ordinary actions only. Delegation and app-only actions must be listed separately.
              * @example [
              *       "sandbox.read",
              *       "exec"
              *     ]
              */
-            actions: ("sandbox.read" | "sandbox.create" | "sandbox.fork" | "sandbox.update" | "sandbox.auto-stop" | "sandbox.stop" | "sandbox.resume" | "sandbox.delete" | "sandbox.delete-own" | "exec" | "job.read" | "job.write" | "job.run" | "file.read" | "file.write" | "agent.prompt" | "ssh" | "desktop" | "host" | "site.open" | "network.write" | "secret.read" | "secret.write" | "connection.read" | "connection.link" | "tailscale.read" | "tailscale.write" | "email.read" | "email.send" | "email.manage" | "snapshot.read" | "snapshot.write" | "template.read" | "template.write" | "bucket.read" | "bucket.write" | "bucket.keys" | "image.read" | "image.build" | "image.cancel" | "image.delete" | "guild.read" | "guild.write" | "guild.join" | "key.manage" | "account.read" | "account.admin" | "audit.read" | "members.read" | "members.admin" | "guild.as-person" | "*")[];
+            actions: ("sandbox.read" | "sandbox.create" | "sandbox.fork" | "sandbox.update" | "sandbox.auto-stop" | "sandbox.stop" | "sandbox.resume" | "sandbox.delete" | "sandbox.delete-own" | "exec" | "job.read" | "job.write" | "job.run" | "file.read" | "file.write" | "agent.prompt" | "ssh" | "desktop" | "host" | "endpoint.open" | "network.write" | "secret.read" | "secret.write" | "connection.read" | "connection.link" | "tailscale.read" | "tailscale.write" | "email.read" | "email.send" | "email.manage" | "snapshot.read" | "snapshot.write" | "template.read" | "template.write" | "bucket.read" | "bucket.write" | "bucket.keys" | "image.read" | "image.build" | "image.cancel" | "image.delete" | "guild.read" | "guild.write" | "guild.join" | "key.manage" | "account.read" | "account.admin" | "audit.read" | "members.read" | "members.admin" | "sandbox.delegate" | "guild.as-person" | "*")[];
             /** @description The sandboxes the key is limited to, together with templateIds. Empty, with templateIds also empty and madeOnly false, means every sandbox of the account. */
             sandboxIds: string[];
             /** @description True for a key that can reach only the sandboxes it created and their snapshots. */
@@ -10199,19 +10542,19 @@ export interface components {
              */
             name: string;
             /**
-             * @description read-only: sandbox.read, file.read, job.read, snapshot.read, template.read, bucket.read, image.read, guild.read and account.read (which includes members.read); no secrets and no mail. full-sandbox: sandbox.read, sandbox.auto-stop, exec, file.read, file.write, agent.prompt, ssh, desktop, host, snapshot.read, snapshot.write, sandbox.stop, job.read, job.write and job.run. ci: full-sandbox without job.write, plus sandbox.create, sandbox.fork, sandbox.resume, sandbox.delete-own, image.read, image.build and image.cancel. admin: *, every action. Send either preset or actions, not both.
+             * @description read-only: sandbox.read, file.read, job.read, snapshot.read, template.read, bucket.read, image.read, guild.read and account.read (which includes members.read); no secrets and no mail. full-sandbox: sandbox.read, sandbox.auto-stop, exec, file.read, file.write, agent.prompt, ssh, desktop, host, snapshot.read, snapshot.write, sandbox.stop, job.read, job.write and job.run. ci: full-sandbox without job.write, plus sandbox.create, sandbox.fork, sandbox.resume, sandbox.delete-own, image.read, image.build and image.cancel. admin: *, all ordinary actions without sandbox.delegate or app-only actions. Send either preset or actions, not both.
              * @example ci
              * @enum {string}
              */
             preset?: "read-only" | "full-sandbox" | "ci" | "admin";
             /**
-             * @description The actions the key may perform. Send either actions or preset, not both. guild.as-person is given only to an app, on the page where a person allows it, and is refused here with 400 action_not_grantable.
+             * @description Send either actions or preset. Only a signed-in organization owner may explicitly add sandbox.delegate, even with *. It requires sandboxCapabilities and no source address restrictions. Each grant needs its corresponding action: sandbox.auto-stop, host, email.send, sandbox.stop, sandbox.delete for self-deletion (never sandbox.delete-own alone), or snapshot.write. Disk forks require unrestricted reach, sandbox.fork, exec and sandbox.delete-own or sandbox.delete. guild.as-person is given only to an app on the allow page and is refused here with 400 action_not_grantable.
              * @example [
              *       "email.read",
              *       "email.send"
              *     ]
              */
-            actions?: ("sandbox.read" | "sandbox.create" | "sandbox.fork" | "sandbox.update" | "sandbox.auto-stop" | "sandbox.stop" | "sandbox.resume" | "sandbox.delete" | "sandbox.delete-own" | "exec" | "job.read" | "job.write" | "job.run" | "file.read" | "file.write" | "agent.prompt" | "ssh" | "desktop" | "host" | "site.open" | "network.write" | "secret.read" | "secret.write" | "connection.read" | "connection.link" | "tailscale.read" | "tailscale.write" | "email.read" | "email.send" | "email.manage" | "snapshot.read" | "snapshot.write" | "template.read" | "template.write" | "bucket.read" | "bucket.write" | "bucket.keys" | "image.read" | "image.build" | "image.cancel" | "image.delete" | "guild.read" | "guild.write" | "guild.join" | "key.manage" | "account.read" | "account.admin" | "audit.read" | "members.read" | "members.admin" | "guild.as-person" | "*")[];
+            actions?: ("sandbox.read" | "sandbox.create" | "sandbox.fork" | "sandbox.update" | "sandbox.auto-stop" | "sandbox.stop" | "sandbox.resume" | "sandbox.delete" | "sandbox.delete-own" | "exec" | "job.read" | "job.write" | "job.run" | "file.read" | "file.write" | "agent.prompt" | "ssh" | "desktop" | "host" | "endpoint.open" | "network.write" | "secret.read" | "secret.write" | "connection.read" | "connection.link" | "tailscale.read" | "tailscale.write" | "email.read" | "email.send" | "email.manage" | "snapshot.read" | "snapshot.write" | "template.read" | "template.write" | "bucket.read" | "bucket.write" | "bucket.keys" | "image.read" | "image.build" | "image.cancel" | "image.delete" | "guild.read" | "guild.write" | "guild.join" | "key.manage" | "account.read" | "account.admin" | "audit.read" | "members.read" | "members.admin" | "sandbox.delegate" | "guild.as-person" | "*")[];
             /** @description Limits the key to these sandboxes, and the ones it creates. With templateIds, the key reaches only the sandboxes on those templates, so each sandbox here must be on one of them (400 sandbox_off_templates otherwise), and one moved to another template since leaves its reach. Every other sandbox, snapshot and route of the account returns 404 to it. */
             sandboxIds?: string[];
             /**
@@ -10230,7 +10573,7 @@ export interface components {
              */
             expiresAt?: string;
             /**
-             * @description IPv4 and IPv6 addresses and CIDR ranges the key may be used from, at most 100: a single address, or a range such as 203.0.113.0/24 or 2001:db8::/48. An IPv4-mapped IPv6 address, such as ::ffff:203.0.113.7, counts as that IPv4 address. Empty or omitted means any address. A request from any other address is rejected with 403 key_address_forbidden. A sandbox calls the API from its server's shared IPv4 address, which changes when the sandbox moves, so restrict a key used inside a sandbox with sandboxIds instead. On a network with IPv6 the API sees your IPv6 address, so a list of only IPv4 addresses rejects you there.
+             * @description IPv4 and IPv6 addresses and CIDR ranges the key may be used from, at most 100: a single address, or a range such as 203.0.113.0/24 or 2001:db8::/48. An IPv4-mapped IPv6 address, such as ::ffff:203.0.113.7, counts as that IPv4 address. Empty or omitted means any address. A request from any other address is rejected with 403 key_address_forbidden. Use the run identity inside a sandbox. Keep account keys outside it. On a network with IPv6 the API sees your IPv6 address, so a list of only IPv4 addresses rejects you there.
              * @example [
              *       "203.0.113.0/24",
              *       "2001:db8::/48"
@@ -10245,7 +10588,7 @@ export interface components {
         };
         SetApiKeyAllowFrom: {
             /**
-             * @description IPv4 and IPv6 addresses and CIDR ranges the key may be used from, at most 100: a single address, or a range such as 203.0.113.0/24 or 2001:db8::/48. An IPv4-mapped IPv6 address, such as ::ffff:203.0.113.7, counts as that IPv4 address. Empty or omitted means any address. A request from any other address is rejected with 403 key_address_forbidden. A sandbox calls the API from its server's shared IPv4 address, which changes when the sandbox moves, so restrict a key used inside a sandbox with sandboxIds instead. On a network with IPv6 the API sees your IPv6 address, so a list of only IPv4 addresses rejects you there.
+             * @description IPv4 and IPv6 addresses and CIDR ranges the key may be used from, at most 100: a single address, or a range such as 203.0.113.0/24 or 2001:db8::/48. An IPv4-mapped IPv6 address, such as ::ffff:203.0.113.7, counts as that IPv4 address. Empty or omitted means any address. A request from any other address is rejected with 403 key_address_forbidden. Use the run identity inside a sandbox. Keep account keys outside it. On a network with IPv6 the API sees your IPv6 address, so a list of only IPv4 addresses rejects you there.
              * @example [
              *       "203.0.113.0/24",
              *       "2001:db8::/48"
@@ -10306,6 +10649,8 @@ export interface components {
                  */
                 domain: string | null;
             };
+            /** @description Whether owners can opt sandboxes into per-run limits. Existing policies still restrict actions when this is off. Read the sandbox's capabilities for effective access. */
+            sandboxCapabilities: boolean;
             /** @description Whether a sandbox can be held to an outbound rule: a template's rule set to blocked or allowlist with PUT /v1/templates/{id}/network, and a sandbox's own addresses on top of it. False, asking for either answers 501 network_policy_unavailable, and every sandbox is open. */
             networkPolicy: boolean;
             /** @description Whether a variable can be kept out of its sandbox: set with hosts, its commands see a stand-in, and the proxy on the sandbox's server puts the value in on HTTPS requests to those hosts. False, a save with hosts answers 501 hidden_variables_unavailable, and a variable already kept out stays out. */
@@ -11558,7 +11903,7 @@ export interface components {
             mode: "e2e" | "direct";
             /** @description HTTPS endpoint of the server's direct data plane inside the customer's VPC or Tailnet, if configured. */
             directEndpoint: string | null;
-            /** @description Whether direct or E2E-encrypted published-site access is enabled on this server. */
+            /** @description Whether direct or E2E-encrypted endpoint access is enabled on this server. */
             allowDirectSites: boolean;
             /** @description Authentication methods accepted by the server's data plane (org-signed capability tokens and/or customer OIDC JWTs). */
             authMethods: ("org-capability" | "oidc")[];
@@ -14251,7 +14596,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description key_action_forbidden: the API key lacks an action the request needs: ssh for sshKeys, network.write for egress, guild.write for guilds, secret.write for connections and user. key_reach_limited: guilds, connections or user, from a key held to some sandboxes or templates. Nothing was created. */
+            /** @description capability_forbidden: the request exceeds the preset or lacks owner delegation. key_action_forbidden: the API key lacks an action the request needs: ssh for sshKeys, network.write for egress, guild.write for guilds, secret.write for connections and user. key_reach_limited: guilds, connections or user, from a key held to some sandboxes or templates. Nothing was created. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -14269,7 +14614,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description capacity_exceeded: no server in the region has room for it now; try again later. name_taken: one of your sandboxes has that name. account_limit_reached: your account holds as many sandboxes as it may at a time; delete one first. idempotency_conflict: the Idempotency-Key was used before with a different body. box_of_another_organization: the box named, or the one the snapshot is kept on, is a server another account joined. too_many_addresses: the template's rule and network.allow come to more than 100 addresses. spot_capacity_exceeded: a spot sandbox, and no server in the region has spare room for one now; try again later. spot_needs_top_up: spot sandboxes come with the account's first top-up. spot_keeps_no_memory: onTimeout pause on a spot sandbox, which never keeps its memory. under_way: the snapshot it is made from cannot be used for a moment, as it is being moved or discarded; try again in a minute. snapshot_in_storage_only: the snapshot is kept in storage only (its kept is storage), and its copy cannot be restored now: no server in the region restores copies yet, or the copy was found gone. template_start_unavailable: to an API key held to some sandboxes, the template's start is a snapshot it does not reach, and it cannot make a sandbox now; send snapshotId null for a new machine. connection_missing: a connection it names, or one of user's it names in userConnections, is not connected now (GET /v1/connections). */
+            /** @description capability_revision_conflict: the selected template preset is absent or has changed. capacity_exceeded: no server in the region has room for it now; try again later. name_taken: one of your sandboxes has that name. account_limit_reached: your account holds as many sandboxes as it may at a time; delete one first. idempotency_conflict: the Idempotency-Key was used before with a different body. box_of_another_organization: the box named, or the one the snapshot is kept on, is a server another account joined. too_many_addresses: the template's rule and network.allow come to more than 100 addresses. spot_capacity_exceeded: a spot sandbox, and no server in the region has spare room for one now; try again later. spot_needs_top_up: spot sandboxes come with the account's first top-up. spot_keeps_no_memory: onTimeout pause on a spot sandbox, which never keeps its memory. under_way: the snapshot it is made from cannot be used for a moment, as it is being moved or discarded; try again in a minute. snapshot_in_storage_only: the snapshot is kept in storage only (its kept is storage), and its copy cannot be restored now: no server in the region restores copies yet, or the copy was found gone. template_start_unavailable: to an API key held to some sandboxes, the template's start is a snapshot it does not reach, and it cannot make a sandbox now; send snapshotId null for a new machine. connection_missing: a connection it names, or one of user's it names in userConnections, is not connected now (GET /v1/connections). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -14314,7 +14659,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description admission_unavailable: the create could not be written just now, and nothing was made or charged. Send the same request again, with the same Idempotency-Key, after Retry-After (1 second). */
+            /** @description capabilities_disabled: the deployment does not accept capability policies. admission_unavailable: the create could not be written just now, and nothing was made or charged. Send the same request again, with the same Idempotency-Key, after Retry-After (1 second). */
             503: {
                 headers: {
                     /** @description Seconds to wait before sending it again: 1. */
@@ -14972,7 +15317,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description name_taken: another of your sandboxes has that name. subdomain_taken: another sandbox has that subdomain. not_spot: spot was given for a standard sandbox, which is never made spot. spot_keeps_no_memory: onTimeout pause on a spot sandbox. running_limit_reached: made standard while it runs, it would take the account past its plan's running count. Nothing was changed. */
+            /** @description fixed_capability_fork: a temporary fork has a fixed time limit and is deleted when it expires. name_taken: another of your sandboxes has that name. subdomain_taken: another sandbox has that subdomain. not_spot: spot was given for a standard sandbox, which is never made spot. spot_keeps_no_memory: onTimeout pause on a spot sandbox. running_limit_reached: made standard while it runs, it would take the account past its plan's running count. Nothing was changed. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -15612,6 +15957,1273 @@ export interface operations {
             };
         };
     };
+    getSandboxCapabilityPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Sandbox ID or name. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Owner policy. An unset policy has revision zero and no grants. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityPolicy"] & {
+                        canWiden: boolean;
+                    };
+                };
+            };
+            /** @description Invalid grants, deadline or retry key. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or expired credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Caller or grant does not authorize the action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Sandbox not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Policy, run, limit, retry or port conflict. Read current capabilities before trying again. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Too many refused requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Capability enrollment or a required check is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setSandboxCapabilityPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Sandbox ID or name. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    revision: number;
+                    capabilities: components["schemas"]["CapabilityGrants"];
+                };
+            };
+        };
+        responses: {
+            /** @description Owner policy. An unset policy has revision zero and no grants. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityPolicy"];
+                };
+            };
+            /** @description Invalid grants, deadline or retry key. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or expired credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Caller or grant does not authorize the action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Sandbox not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Policy, run, limit, retry or port conflict. Read current capabilities before trying again. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Too many refused requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Capability enrollment or a required check is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getSandboxCapabilities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Sandbox ID or name. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What this run can currently do. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SandboxCapabilities"];
+                };
+            };
+            /** @description Invalid grants, deadline or retry key. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or expired credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Caller or grant does not authorize the action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Sandbox not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Policy, run, limit, retry or port conflict. Read current capabilities before trying again. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Too many refused requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Capability enrollment or a required check is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    publishSandboxEndpoint: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Reuse this key and the same input to retry this publication. */
+                "idempotency-key": string;
+            };
+            path: {
+                /** @description Sandbox ID or name. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Guest application port. Reserved ports are 22, 5900, 5901, 6080, 6081, 9222, 9223. */
+                    port: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The granted HTTPS address. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublishedEndpoint"];
+                };
+            };
+            /** @description Invalid grants, deadline or retry key. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or expired credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Caller or grant does not authorize the action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Sandbox not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Policy, run, limit, retry or port conflict. Read current capabilities before trying again. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Too many refused requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Capability enrollment or a required check is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    emailSandboxOwner: {
+        parameters: {
+            query?: never;
+            header: {
+                "idempotency-key": string;
+            };
+            path: {
+                /** @description Sandbox ID or name. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    subject: string;
+                    text: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Result of this operation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityEmailSent"];
+                };
+            };
+            /** @description Invalid grants, deadline or retry key. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or expired credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The account cannot pay for this action. */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Caller or grant does not authorize the action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Sandbox not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Policy, run, limit, retry or port conflict. Read current capabilities before trying again. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Too many refused requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Capability enrollment or a required check is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    stopSandboxSelf: {
+        parameters: {
+            query?: never;
+            header: {
+                "idempotency-key": string;
+            };
+            path: {
+                /** @description Sandbox ID or name. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description Result of this operation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityStopped"];
+                };
+            };
+            /** @description Invalid grants, deadline or retry key. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or expired credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The account cannot pay for this action. */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Caller or grant does not authorize the action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Sandbox not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Policy, run, limit, retry or port conflict. Read current capabilities before trying again. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Too many refused requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Capability enrollment or a required check is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteSandboxSelf: {
+        parameters: {
+            query?: never;
+            header: {
+                "idempotency-key": string;
+            };
+            path: {
+                /** @description Sandbox ID or name. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    confirmId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Result of this operation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityDeleted"];
+                };
+            };
+            /** @description Invalid grants, deadline or retry key. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or expired credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The account cannot pay for this action. */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Caller or grant does not authorize the action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Sandbox not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Policy, run, limit, retry or port conflict. Read current capabilities before trying again. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Too many refused requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Capability enrollment or a required check is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    snapshotSandboxSelf: {
+        parameters: {
+            query?: never;
+            header: {
+                "idempotency-key": string;
+            };
+            path: {
+                /** @description Sandbox ID or name. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Result of this operation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilitySnapshot"];
+                };
+            };
+            /** @description Invalid grants, deadline or retry key. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or expired credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The account cannot pay for this action. */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Caller or grant does not authorize the action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Sandbox not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Policy, run, limit, retry or port conflict. Read current capabilities before trying again. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Too many refused requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Capability enrollment or a required check is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listSandboxChildren: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Sandbox ID or name. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Direct disk children. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityChildren"];
+                };
+            };
+            /** @description Invalid grants, deadline or retry key. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or expired credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Caller or grant does not authorize the action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Sandbox not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Policy, run, limit, retry or port conflict. Read current capabilities before trying again. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Too many refused requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Capability enrollment or a required check is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    forkSandboxSelf: {
+        parameters: {
+            query?: never;
+            header: {
+                "idempotency-key": string;
+            };
+            path: {
+                /** @description Sandbox ID or name. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    ttlSeconds: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Result of this operation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityFork"];
+                };
+            };
+            /** @description Invalid grants, deadline or retry key. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or expired credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The account cannot pay for this action. */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Caller or grant does not authorize the action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Sandbox not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Policy, run, limit, retry or port conflict. Read current capabilities before trying again. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Too many refused requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Capability enrollment or a required check is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    runSandboxChildTask: {
+        parameters: {
+            query?: never;
+            header: {
+                "idempotency-key": string;
+            };
+            path: {
+                /** @description Sandbox ID or name. */
+                id: string;
+                childId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description The program and its arguments, as an argv array of up to 64 strings. No shell runs it: for pipes, redirects or globs, send ["sh", "-c", "..."]. It runs as root, with the variables of the sandbox's template and its own in its environment, plus AGENTAL_SANDBOX_ID, the sandbox's ID, AGENTAL_API_URL, this API's address, AGENTAL_SANDBOX_TOKEN, the identity of this run. Check GET /v1/sandboxes/{id}/capabilities for its current grants, and how it runs: AGENTAL_REGION, its region; AGENTAL_ON_TIMEOUT, what its time limit does (delete, stop or pause); AGENTAL_SPOT, none, or what taking a spot sandbox's room back does (stop or delete).
+                     * @example [
+                     *       "echo",
+                     *       "hello"
+                     *     ]
+                     */
+                    command: string[];
+                    timeoutMs?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Result of this operation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityResult"];
+                };
+            };
+            /** @description Invalid grants, deadline or retry key. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or expired credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The account cannot pay for this action. */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Caller or grant does not authorize the action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Sandbox not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Policy, run, limit, retry or port conflict. Read current capabilities before trying again. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Too many refused requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Capability enrollment or a required check is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteSandboxChild: {
+        parameters: {
+            query?: never;
+            header: {
+                "idempotency-key": string;
+            };
+            path: {
+                /** @description Sandbox ID or name. */
+                id: string;
+                childId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description Result of this operation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityDeleted"];
+                };
+            };
+            /** @description Invalid grants, deadline or retry key. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or expired credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The account cannot pay for this action. */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Caller or grant does not authorize the action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Sandbox not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Policy, run, limit, retry or port conflict. Read current capabilities before trying again. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Too many refused requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Capability enrollment or a required check is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getSandboxChildResult: {
+        parameters: {
+            query: {
+                key: string;
+            };
+            header?: never;
+            path: {
+                /** @description Sandbox ID or name. */
+                id: string;
+                childId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Task result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityResult"];
+                };
+            };
+            /** @description Invalid grants, deadline or retry key. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or expired credential. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Caller or grant does not authorize the action. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Sandbox not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Policy, run, limit, retry or port conflict. Read current capabilities before trying again. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Too many refused requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Capability enrollment or a required check is unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     addSandboxTag: {
         parameters: {
             query?: never;
@@ -15769,7 +17381,10 @@ export interface operations {
     setSandboxAutoStop: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description 8 to 200 visible ASCII characters. Required for managed sandbox tokens. */
+                "idempotency-key"?: string;
+            };
             path: {
                 /** @description The sandbox: its id or its name. A name two of your sandboxes from before names were unique share answers 409 name_ambiguous. */
                 id: string;
@@ -15809,6 +17424,15 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description The sandbox has no active extension grant. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description Not found. */
             404: {
                 headers: {
@@ -15818,7 +17442,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description invalid_state: the sandbox is not running, or it reached its time limit and is being deleted, stopped or paused now. ttlSeconds says how long its next start runs. no_time_limit: the sandbox's own token asked, and the sandbox has no time limit: only its account gives it one. */
+            /** @description fixed_capability_fork: the deletion time of a temporary fork cannot be moved. invalid_state: the sandbox is not running, or it reached its time limit and is being deleted, stopped or paused now. ttlSeconds says how long its next start runs. no_time_limit: the sandbox's own token asked, and the sandbox has no time limit: only its account gives it one. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -15868,7 +17492,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description invalid_state: it reached its time limit and is being deleted, stopped or paused now. */
+            /** @description fixed_capability_fork: the deletion time of a temporary fork cannot be removed. invalid_state: it reached its time limit and is being deleted, stopped or paused now. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -16101,7 +17725,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description capacity_exceeded: the source's server has no room for the copy now; try again later. box_of_another_organization: the source is on a server its account joined, and the copy would be made in another organization. name_taken: one of your sandboxes has that name. account_limit_reached: your account holds as many sandboxes as it may at a time. idempotency_conflict: the Idempotency-Key was used before with a different body. invalid_state: the source is neither running nor stopped, or memory was sent for a source stopped without its memory kept. sandbox_archived: the source is archived; start it first. too_many_addresses: the template's rule and the source's own addresses come to more than 100. fork_memory_buckets: memory was sent for a source with buckets, which is forked only without its memory for now. */
+            /** @description capability_memory_copy: fork a managed sandbox without memory so its processes do not keep the parent token. capacity_exceeded: the source's server has no room for the copy now; try again later. box_of_another_organization: the source is on a server its account joined, and the copy would be made in another organization. name_taken: one of your sandboxes has that name. account_limit_reached: your account holds as many sandboxes as it may at a time. idempotency_conflict: the Idempotency-Key was used before with a different body. invalid_state: the source is neither running nor stopped, or memory was sent for a source stopped without its memory kept. sandbox_archived: the source is archived; start it first. too_many_addresses: the template's rule and the source's own addresses come to more than 100. fork_memory_buckets: memory was sent for a source with buckets, which is forked only without its memory for now. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -17426,7 +19050,7 @@ export interface operations {
                     /** @description true gives the port a public HTTPS address, url. false keeps it reachable only through proxyPath, with your API key. */
                     public: boolean;
                     /**
-                     * @description With public true, who may open the address: anyone with it (the default), or organization: only your organization's people, signed in to agental, and keys with site.open in X-Agental-Key. Every address of a port is private once one is.
+                     * @description With public true, who may open the address: anyone with it (the default), or organization: only your organization's people, signed in to agental, and keys with endpoint.open in X-Agental-Key. Every address of a port is private once one is.
                      * @enum {string}
                      */
                     access?: "anyone" | "organization";
@@ -17443,7 +19067,7 @@ export interface operations {
                     "application/json": components["schemas"]["HostRoute"];
                 };
             };
-            /** @description port_not_private: the desktop's and the browser's ports cannot be private sites. */
+            /** @description port_not_private: the desktop's and the browser's ports cannot be private endpoints. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -17470,7 +19094,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description route_limit_reached: the sandbox has as many ports registered as it may; hide one first. invalid_state: the sandbox is being created, or is in error. port_private: the port has a private address, so a public one cannot be added. private_sites_off: private sites are not available on this deployment. */
+            /** @description route_limit_reached: the sandbox has as many ports registered as it may; hide one first. invalid_state: the sandbox is being created, or is in error. port_private: the port has a private address, so a public one cannot be added. private_endpoints_off: private endpoints are not available on this deployment. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -17479,7 +19103,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description private_sites_unavailable: agental could not confirm that its CDN caches no site's files; try again in a few minutes. */
+            /** @description private_endpoints_unavailable: agental could not confirm that its CDN caches no endpoint's files; try again in a few minutes. */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -17490,7 +19114,7 @@ export interface operations {
             };
         };
     };
-    listHostRoutes: {
+    listEndpoints: {
         parameters: {
             query?: never;
             header?: never;
@@ -17499,7 +19123,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Your host routes. */
+            /** @description The registered ports. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -17530,7 +19154,7 @@ export interface operations {
             };
         };
     };
-    hideHostRoute: {
+    hideEndpoint: {
         parameters: {
             query?: never;
             header?: never;
@@ -17571,7 +19195,7 @@ export interface operations {
             };
         };
     };
-    getSiteAnalytics: {
+    getEndpointAnalytics: {
         parameters: {
             query?: {
                 range?: "24h" | "7d";
@@ -17585,7 +19209,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The site's figures. */
+            /** @description The endpoint's figures. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -17614,7 +19238,7 @@ export interface operations {
             };
         };
     };
-    setSiteAnalytics: {
+    setEndpointAnalytics: {
         parameters: {
             query?: never;
             header?: never;
@@ -17632,7 +19256,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The site's figures. */
+            /** @description The endpoint's figures. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -17661,7 +19285,7 @@ export interface operations {
             };
         };
     };
-    setHostRouteAccess: {
+    setEndpointAccess: {
         parameters: {
             query?: never;
             header?: never;
@@ -17679,7 +19303,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The site, as it is now. */
+            /** @description The endpoint, as it is now. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -17688,7 +19312,7 @@ export interface operations {
                     "application/json": components["schemas"]["HostRoute"];
                 };
             };
-            /** @description port_not_private: the desktop's and the browser's ports cannot be private sites. */
+            /** @description port_not_private: the desktop's and the browser's ports cannot be private endpoints. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -17715,7 +19339,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description private_sites_off: private sites are not available on this deployment. */
+            /** @description private_endpoints_off: private endpoints are not available on this deployment. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -17724,7 +19348,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description private_sites_unavailable: agental could not confirm that its CDN caches no site's files; try again in a few minutes. */
+            /** @description private_endpoints_unavailable: agental could not confirm that its CDN caches no endpoint's files; try again in a few minutes. */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -17735,19 +19359,19 @@ export interface operations {
             };
         };
     };
-    getPrivateSiteAccess: {
+    getPrivateEndpointAccess: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                /** @description The label of the site's address, as in https://LABEL.agental.site. */
+                /** @description The label of the endpoint's address, as in https://LABEL.agental.site. */
                 slug: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description The site. */
+            /** @description The endpoint. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -17776,12 +19400,12 @@ export interface operations {
             };
         };
     };
-    createPrivateSiteCode: {
+    createPrivateEndpointCode: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                /** @description The label of the site's address, as in https://LABEL.agental.site. */
+                /** @description The label of the endpoint's address, as in https://LABEL.agental.site. */
                 slug: string;
             };
             cookie?: never;
@@ -17789,9 +19413,9 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    /** @description The hash of the state cookie the site set in this browser, as the site's redirect gave it. */
+                    /** @description The hash of the state cookie the endpoint set in this browser, as the endpoint's redirect gave it. */
                     state: string;
-                    /** @description The path on the site to come back to, as the site's redirect gave it. */
+                    /** @description The path on the endpoint to come back to, as the endpoint's redirect gave it. */
                     return?: string;
                 };
             };
@@ -17826,7 +19450,7 @@ export interface operations {
             };
         };
     };
-    getOrganizationSiteAnalytics: {
+    getOrganizationEndpointAnalytics: {
         parameters: {
             query?: never;
             header?: never;
@@ -17864,7 +19488,7 @@ export interface operations {
             };
         };
     };
-    setOrganizationSiteAnalytics: {
+    setOrganizationEndpointAnalytics: {
         parameters: {
             query?: never;
             header?: never;
@@ -17909,7 +19533,7 @@ export interface operations {
             };
         };
     };
-    proxyHostRoute: {
+    proxyEndpoint: {
         parameters: {
             query?: never;
             header?: never;
@@ -27365,6 +28989,7 @@ export interface operations {
                 "application/json": {
                     /** @description The size a sandbox made from it is, when the create names none: one of the five, or one of your organization's own. Required each time. GET /v1/sizes lists them. */
                     size: string;
+                    capabilities?: components["schemas"]["CapabilityGrants"] & unknown;
                     /** @description One of the snapshots of the template's account, for sandboxes to start from. Left out or null, they start as a new machine. */
                     snapshotId?: string | null;
                     /**
@@ -27435,6 +29060,15 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description Only an owner or explicitly delegated key with the required permissions can set a capability preset. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description not_found: no such template, or no such snapshot in the template's account. image_not_found: no image of that name, or no such build of it, in the template's organization. */
             404: {
                 headers: {
@@ -27446,6 +29080,15 @@ export interface operations {
             };
             /** @description snapshot_without_secrets: the snapshot is of a sandbox that gets none of its template's secrets (withoutSecrets of GET /v1/sandboxes/{id}/template). template_start_unavailable: to an API key held to some sandboxes, the start's snapshot, which it does not reach and keeps when snapshotId is left out, does not fit this size, or is in another region than the one sent. spot_needs_top_up: spot was sent before the account's first top-up. spot_not_on_own_servers: spot with the region own. memory_needs_top_up: onTimeout pause was sent before the account's first top-up. spot_keeps_no_memory: onTimeout pause was sent for a spot template. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Capability presets are disabled on this deployment. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -30462,7 +32105,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description key_action_forbidden: the calling key lacks key.manage. key_exceeds_caller: the new key would be stronger than the calling key; the message says how. not_a_member: the calling key belongs to someone no longer in the team it acts in. */
+            /** @description role_required: only a signed-in owner can issue sandbox.delegate. capabilities_disabled: delegation is disabled here. key_action_forbidden: the calling key lacks key.manage. key_exceeds_caller: the new key would be stronger than the calling key; the message says how. not_a_member: the calling key belongs to someone no longer in the team it acts in. */
             403: {
                 headers: {
                     [name: string]: unknown;

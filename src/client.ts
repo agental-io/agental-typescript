@@ -1,3 +1,5 @@
+import { AgentalError } from "./errors.js";
+import { requireCapabilities } from "./capabilities.js";
 import { Http, sleep, type AgentalOptions } from "./http.js";
 import { hidingShownOnce } from "./shown-once.js";
 import { AccountSecrets } from "./secrets.js";
@@ -26,7 +28,7 @@ import type {
   NewCustomSize,
   CoreDays,
   HostRoute,
-  OrganizationSiteAnalytics,
+  OrganizationEndpointAnalytics,
   Invite,
   Me,
   Member,
@@ -202,7 +204,8 @@ export interface BulkActionOptions {
 class BulkActions {
   constructor(private readonly http: Http) {}
 
-  /** The sandboxes a job would act on, fixed, with how many, the first of them, and the money before and after. Nothing is done. */
+  /** The sandboxes a job would act on, fixed, with how many, the first of them, and the money before and after.
+   * capabilityForkCount, when present, counts temporary children. Their disks are deleted at expiry even while stopped. */
   async preview(action: BulkActionType, select: { filter: SandboxFilter } | { ids: readonly string[] }, options: BulkActionOptions = {}): Promise<BulkActionPreview> {
     const body = {
       action,
@@ -537,8 +540,12 @@ class Sandboxes {
    * and never a second one. What it paid in burst fees is in the sandbox's burstFeeMicros.
    */
   async create(options: CreateOptions = {}): Promise<Sandbox> {
+    const { capabilities, idempotencyKey } = options;
+    if (capabilities !== undefined) await requireCapabilities(this.http, idempotencyKey);
     const body = {
-      name: options.name ?? made("sbx"),
+      ...(capabilities === undefined ? {} : { capabilities }),
+      // The API derives an omitted name from the key, even on a retry from another process.
+      name: options.name ?? (capabilities === undefined ? made("sbx") : undefined),
       ...(options.template ? { templateId: typeof options.template === "string" ? options.template : options.template.id } : {}),
       ...(options.size ? { size: options.size } : {}),
       ...(options.region === undefined ? {} : Array.isArray(options.region) ? { regions: options.region } : { region: options.region }),
@@ -559,7 +566,7 @@ class Sandboxes {
       ...(options.tags !== undefined ? { tags: options.tags } : {}),
       ...(options.metadata !== undefined ? { metadata: options.metadata } : {}),
     };
-    const { info, burstFeeMicros } = await makeSandbox(this.http, "/v1/sandboxes", body, options.idempotencyKey ?? made("sdk"), options.timeoutMs ?? CREATE_TIMEOUT_MS, options);
+    const { info, burstFeeMicros } = await makeSandbox(this.http, "/v1/sandboxes", body, idempotencyKey ?? made("sdk"), options.timeoutMs ?? CREATE_TIMEOUT_MS, options);
     return new Sandbox(this.http, info, burstFeeMicros);
   }
 
@@ -673,6 +680,9 @@ class ApiKeys {
    * not sent again.
    */
   async create(key: CreateApiKey): Promise<CreatedApiKey> {
+    if (key.actions?.includes("sandbox.delegate")) {
+      throw new AgentalError("Only a signed-in organization owner can issue sandbox.delegate in the console.");
+    }
     // What is left out is not sent: JSON has no undefined.
     const body = { ...key, expiresAt: iso(key.expiresAt) };
     return hidingShownOnce((await this.http.json<CreatedApiKey>({ method: "POST", path: "/v1/api-keys", body })).body, "secret");
@@ -1090,28 +1100,38 @@ export class Agental {
 
   /** Every port given an address, across the account's sandboxes that the key reaches. A sandbox's own are in its routes(). */
   async hostRoutes(): Promise<HostRoute[]> {
-    return (await this.http.json<{ routes: HostRoute[] }>({ method: "GET", path: "/v1/host-routes", replay: true })).body.routes;
+    return (await this.http.json<{ routes: HostRoute[] }>({ method: "GET", path: "/v1/endpoints", replay: true })).body.routes;
   }
 
   /** Hides a port's address: it answers not found from then on. There is no undoing it; give the port an address again instead. */
   async hideHostRoute(routeId: string): Promise<HostRoute> {
-    return (await this.http.json<HostRoute>({ method: "POST", path: `/v1/host-routes/${encodeURIComponent(routeId)}/hide`, replay: true })).body;
+    return (await this.http.json<HostRoute>({ method: "POST", path: `/v1/endpoints/${encodeURIComponent(routeId)}/hide`, replay: true })).body;
   }
 
-  /** Whether the organization's sites are counted, whether turning that on needs informed, and how many days figures are kept. */
-  async organizationSiteAnalytics(): Promise<OrganizationSiteAnalytics> {
-    return (await this.http.json<OrganizationSiteAnalytics>({ method: "GET", path: "/v1/site-analytics", replay: true })).body;
+  /** Whether the organization's endpoints are counted, whether turning that on needs informed, and how many days figures are kept. */
+  async organizationEndpointAnalytics(): Promise<OrganizationEndpointAnalytics> {
+    return (await this.http.json<OrganizationEndpointAnalytics>({ method: "GET", path: "/v1/endpoint-analytics", replay: true })).body;
   }
 
   /**
-   * Turns the organization's site analytics on or off. Off deletes every site's figures at once. On Enterprise or with a
+   * Turns the organization's endpoint analytics on or off. Off deletes every endpoint's figures at once. On Enterprise or with a
    * server of your own, on is refused with 409 notice_required until informed is true. Show the full notice from that
    * response before passing informed. It describes traffic and visitor figures kept by agental, including page names,
    * retention limits and the 30-day error logs. The SDK never opts in for you.
    */
-  async setOrganizationSiteAnalytics(enabled: boolean, options: { informed?: boolean } = {}): Promise<OrganizationSiteAnalytics> {
+  async setOrganizationEndpointAnalytics(enabled: boolean, options: { informed?: boolean } = {}): Promise<OrganizationEndpointAnalytics> {
     const body = { enabled, ...(options.informed === undefined ? {} : { informed: options.informed }) };
-    return (await this.http.json<OrganizationSiteAnalytics>({ method: "PUT", path: "/v1/site-analytics", body, replay: true })).body;
+    return (await this.http.json<OrganizationEndpointAnalytics>({ method: "PUT", path: "/v1/endpoint-analytics", body, replay: true })).body;
+  }
+
+  /** @deprecated The old name of organizationEndpointAnalytics(). */
+  async organizationSiteAnalytics(): Promise<OrganizationEndpointAnalytics> {
+    return await this.organizationEndpointAnalytics();
+  }
+
+  /** @deprecated The old name of setOrganizationEndpointAnalytics(). */
+  async setOrganizationSiteAnalytics(enabled: boolean, options: { informed?: boolean } = {}): Promise<OrganizationEndpointAnalytics> {
+    return await this.setOrganizationEndpointAnalytics(enabled, options);
   }
 
   /** The sizes on offer, the regions, and how many of your sandboxes are creating, running or stopped. */
@@ -1142,7 +1162,7 @@ export class Agental {
   /** What applies to every account here: how many sandboxes, how long one runs, whether ports get public addresses. */
   async policy(): Promise<Policy> {
     const { body } = await this.http.json<Policy>({ method: "GET", path: "/v1/policy", replay: true });
-    return { ...body, imageSecurity: body.imageSecurity ?? false, softwareUpdates: body.softwareUpdates ?? false };
+    return { ...body, sandboxCapabilities: body.sandboxCapabilities === true, imageSecurity: body.imageSecurity ?? false, softwareUpdates: body.softwareUpdates ?? false };
   }
 
   /**
