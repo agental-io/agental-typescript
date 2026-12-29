@@ -2117,297 +2117,25 @@ test("a CI job with either guest marker cannot use an implicit key or a saved si
   }
 });
 
-test("a guest Guild client uses the run token and does not switch identities on refusal", async () => {
+test("a client given the run token uses it and does not switch identities on refusal", async () => {
   const token = "ags_sbx_job.1.synthetic";
   await withEnvironment({
     GITHUB_ACTIONS: "true", AGENTAL_API_URL: "https://api.test", AGENTAL_SANDBOX_ID: "sbx_job",
-    AGENTAL_SANDBOX_TOKEN: token, AGENTAL_API_KEY: "ag_job", AGENTAL_GUILD_TOKEN: "agg_outside.synthetic",
+    AGENTAL_SANDBOX_TOKEN: token, AGENTAL_API_KEY: "ag_job",
   }, async () => {
     const sent: Request[] = [];
     const agent = new Agental({
       apiKey: process.env.AGENTAL_SANDBOX_TOKEN, baseUrl: process.env.AGENTAL_API_URL,
       fetch: async (url, init) => {
         sent.push(new Request(url, init));
-        return sent.length === 1 ? json(200, { guilds: [] }) : refusal(401, "unauthorized");
+        return sent.length === 1 ? json(200, { apiKeys: [] }) : refusal(401, "unauthorized");
       },
     });
-    assert.deepEqual(await agent.guilds.mine(), []);
-    await assert.rejects(agent.guilds.mine(), ApiError);
+    assert.deepEqual(await agent.apiKeys.list(), []);
+    await assert.rejects(agent.apiKeys.list(), ApiError);
     assert.equal(sent.length, 2);
-    assert.ok(sent.every((r) => r.url === "https://api.test/v1/guilds/mine" && r.headers.get("authorization") === `Bearer ${token}`));
+    assert.ok(sent.every((r) => r.url === "https://api.test/v1/api-keys" && r.headers.get("authorization") === `Bearer ${token}`));
   });
-});
-
-test("a guild is made, attached, joined, listed, left and handed over by calls of their own", async () => {
-  const guild = { id: "gld_1", name: "marketing", brief: "", roles: [{ name: "reviewer", seats: 2, onDelete: "release" }], form: [], templates: [], createdAt: "t", updatedAt: "t" };
-  const member = { id: "gmb_1", name: "Atlas", role: "reviewer", answers: {}, holder: "sandbox", sandboxId: "sbx_1", joinedAt: "t" };
-  const { agental, sent } = scripted(
-    json(201, guild),
-    json(200, { templateId: "tpl_1", roles: ["reviewer"] }),
-    json(201, member),
-    json(200, { members: [member] }),
-    json(200, { guilds: [{ guild, rolesOpen: null, held: [member] }] }),
-    json(200, { ...member, sandboxId: "sbx_2" }),
-    new Response(null, { status: 204 }),
-  );
-  assert.equal((await agental.guilds.create({ name: "marketing", roles: [{ name: "reviewer", seats: 2 }] })).id, "gld_1");
-  await agental.guilds.attach("marketing", "tpl_1", ["reviewer"]);
-  assert.equal((await agental.guilds.join("marketing", { name: "Atlas", role: "reviewer" })).name, "Atlas");
-  assert.equal((await agental.guilds.members("marketing")).length, 1);
-  assert.equal((await agental.guilds.mine())[0]?.held[0]?.name, "Atlas");
-  assert.equal((await agental.guilds.handOver("marketing", "gmb_1", "sbx_2")).sandboxId, "sbx_2");
-  await agental.guilds.leave("marketing", "gmb_1");
-  assert.deepEqual(
-    sent.map((one) => [one.method, one.path, one.body]),
-    [
-      ["POST", "/v1/guilds", { name: "marketing", roles: [{ name: "reviewer", seats: 2 }] }],
-      ["PUT", "/v1/guilds/marketing/templates/tpl_1", { roles: ["reviewer"] }],
-      ["POST", "/v1/guilds/marketing/members", { name: "Atlas", role: "reviewer" }],
-      ["GET", "/v1/guilds/marketing/members", undefined],
-      ["GET", "/v1/guilds/mine", undefined],
-      ["POST", "/v1/guilds/marketing/members/gmb_1/handover", { sandboxId: "sbx_2" }],
-      ["DELETE", "/v1/guilds/marketing/members/gmb_1", undefined],
-    ],
-  );
-});
-
-test("role updates distinguish omission from clearing, and identity instructions are set and read", async () => {
-  const role = { name: "reviewer", seats: 2, onDelete: "release" };
-  const guild = { id: "gld_1", name: "shop", brief: "", roles: [role], form: [], templates: [], paused: null, createdAt: "t", updatedAt: "t" };
-  const roleInstructions = "Check the tests.";
-  const withRoleInstructions = { ...guild, roles: [{ ...role, instructions: roleInstructions }] };
-  const member = { id: "gmb_1", name: "Atlas", role: "reviewer", answers: {}, holder: "sandbox", sandboxId: "sbx_1", joinedAt: "t" };
-  const memberInstructions = "Check the payment tests first.";
-  const withMemberInstructions = { ...member, instructions: memberInstructions };
-  const { agental, sent } = scripted(
-    json(201, withRoleInstructions),
-    json(200, withRoleInstructions),
-    json(200, guild),
-    json(200, withMemberInstructions),
-    json(200, { members: [withMemberInstructions] }),
-    json(200, { guilds: [{ guild: withRoleInstructions, rolesOpen: null, held: [withMemberInstructions] }] }),
-    json(200, member),
-  );
-  assert.equal((await agental.guilds.create({ name: "shop", roles: [{ name: "reviewer", instructions: roleInstructions }] })).roles[0]?.instructions, roleInstructions);
-  assert.equal((await agental.guilds.update("shop", { roles: [{ name: "reviewer", seats: 2 }] })).roles[0]?.instructions, roleInstructions);
-  assert.equal((await agental.guilds.update("shop", { roles: [{ name: "reviewer", instructions: "" }] })).roles[0]?.instructions, undefined);
-  assert.deepEqual(await agental.guilds.setMemberInstructions("shop", member.id, memberInstructions), withMemberInstructions);
-  assert.equal((await agental.guilds.members("shop"))[0]?.instructions, memberInstructions);
-  const [mine] = await agental.guilds.mine();
-  assert.equal(mine?.guild.roles[0]?.instructions, roleInstructions);
-  assert.equal(mine?.held[0]?.instructions, memberInstructions);
-  assert.deepEqual(await agental.guilds.setMemberInstructions("shop", member.id, ""), member);
-
-  const memberPath = "/v1/guilds/shop/members/gmb_1/instructions";
-  assert.deepEqual(sent.map((one) => [one.method, one.path, one.body]), [
-    ["POST", "/v1/guilds", { name: "shop", roles: [{ name: "reviewer", instructions: roleInstructions }] }],
-    ["PATCH", "/v1/guilds/shop", { roles: [{ name: "reviewer", seats: 2 }] }],
-    ["PATCH", "/v1/guilds/shop", { roles: [{ name: "reviewer", instructions: "" }] }],
-    ["PUT", memberPath, { instructions: memberInstructions }],
-    ["GET", "/v1/guilds/shop/members", undefined],
-    ["GET", "/v1/guilds/mine", undefined],
-    ["PUT", memberPath, { instructions: "" }],
-  ]);
-});
-
-test("a guild bucket binding is read, set and cleared by calls of their own", async () => {
-  const empty = { binding: null, templates: null };
-  const shared = {
-    binding: { bucketId: "bkt_1", prefix: "results", region: "eu-central" },
-    templates: [{ templateId: "tpl_1", access: "write", reason: null }],
-  };
-  const { agental, sent } = scripted(json(200, empty), json(200, shared), new Response(null, { status: 204 }));
-  assert.deepEqual(await agental.guilds.bucket("shop"), empty);
-  assert.deepEqual(await agental.guilds.setBucket("shop", { bucketId: "bkt_1", prefix: "results" }), shared);
-  await agental.guilds.clearBucket("shop");
-  assert.deepEqual(sent.map((one) => [one.method, one.path, one.body]), [
-    ["GET", "/v1/guilds/shop/bucket", undefined],
-    ["PUT", "/v1/guilds/shop/bucket", { bucketId: "bkt_1", prefix: "results" }],
-    ["DELETE", "/v1/guilds/shop/bucket", undefined],
-  ]);
-});
-
-test("file paths are sent with the answer and paged across the guild or for one request", async () => {
-  const file = {
-    id: "gfl_1", requestId: "gms_1", answerId: "gms_2", memberId: "gmb_1",
-    bucketId: "bkt_1", path: "résumé.pdf", createdAt: "t",
-  };
-  const message = {
-    id: "gms_2", seq: 2, channel: "general", from: { kind: "member", memberId: "gmb_1", name: "Atlas" },
-    to: null, toRole: null, text: "Done.", createdAt: "t", kind: "answer", answers: "gms_1", request: null,
-  };
-  const { agental, sent } = scripted(
-    json(201, message),
-    json(200, { files: [file], nextCursor: "gfl_1" }),
-    json(200, { files: [], nextCursor: null }),
-    json(200, { files: [file], nextCursor: null }),
-  );
-  const answer = { as: "gmb_1", answers: "gms_1", retryKey: "reply-1", text: "Done.", files: [{ path: file.path }] };
-  assert.deepEqual(await agental.guilds.post("shop", answer), message);
-  const page = await agental.guilds.files("shop", { limit: 1 });
-  assert.deepEqual(page, { files: [file], nextCursor: "gfl_1" });
-  assert.deepEqual(await agental.guilds.files("shop", { cursor: page.nextCursor!, limit: 1 }), { files: [], nextCursor: null });
-  assert.deepEqual(await agental.guilds.requestFiles("shop", "gms_1"), { files: [file], nextCursor: null });
-  assert.deepEqual(sent.map((one) => [one.method, one.path, one.body]), [
-    ["POST", "/v1/guilds/shop/channels/general/messages", answer],
-    ["GET", "/v1/guilds/shop/files?limit=1", undefined],
-    ["GET", "/v1/guilds/shop/files?cursor=gfl_1&limit=1", undefined],
-    ["GET", "/v1/guilds/shop/requests/gms_1/files", undefined],
-  ]);
-});
-
-test("a role is served by Claude Haiku in one call, and its runner taken away in another", async () => {
-  const runner = { agent: "claude", model: "haiku", templateId: "tpl_1" };
-  const guild = { id: "gld_1", name: "shop", brief: "", roles: [{ name: "reviewer", seats: 1, onDelete: "keep", runner }], form: [], templates: [], createdAt: "t", updatedAt: "t" };
-  const { agental, sent } = scripted(json(200, guild), json(200, { ...guild, roles: [{ ...guild.roles[0], runner: null }] }));
-  assert.deepEqual((await agental.guilds.setRunner("shop", "blog manager", { agent: "claude", model: "haiku", templateName: "guild-review" })).roles[0]?.runner, runner);
-  assert.equal((await agental.guilds.deleteRunner("shop", "reviewer")).roles[0]?.runner, null);
-  assert.deepEqual(
-    sent.map((one) => [one.method, one.path, one.body]),
-    [
-      ["PUT", "/v1/guilds/shop/roles/blog%20manager/runner", { agent: "claude", model: "haiku", templateName: "guild-review" }],
-      ["DELETE", "/v1/guilds/shop/roles/reviewer/runner", undefined],
-    ],
-  );
-});
-
-test("guarded identity instructions send the prior text and refuse a conflict", async () => {
-  const member = { id: "gmb_1", name: "Atlas", role: "reviewer", answers: {}, holder: "sandbox", sandboxId: "sbx_1", joinedAt: "t" };
-  const instructions = "Check the payment tests.";
-  const { agental, sent } = scripted(
-    json(200, { ...member, instructions }),
-    refusal(409, "guild_member_instructions_conflict"),
-    new Response("bad gateway", { status: 502 }),
-  );
-  const saved = await agental.guilds.setMemberInstructions("shop", member.id, instructions, { expectedInstructions: "" });
-  assert.equal(saved.instructions, instructions);
-  await assert.rejects(
-    agental.guilds.setMemberInstructions("shop", member.id, "", { expectedInstructions: "old instructions" }),
-    (error: unknown) => error instanceof ApiError && error.code === "guild_member_instructions_conflict",
-  );
-  await assert.rejects(
-    agental.guilds.setMemberInstructions("shop", member.id, "", { expectedInstructions: instructions }),
-    ProxyError,
-  );
-
-  const path = "/v1/guilds/shop/members/gmb_1/instructions";
-  assert.deepEqual(sent.map((one) => [one.method, one.path, one.body]), [
-    ["PUT", path, { instructions, expectedInstructions: "" }],
-    ["PUT", path, { instructions: "", expectedInstructions: "old instructions" }],
-    ["PUT", path, { instructions: "", expectedInstructions: instructions }],
-  ]);
-});
-
-test("a guild update preview supplies the revision for a guarded edit", async () => {
-  const baseRevision = "a".repeat(64);
-  const revision = "b".repeat(64);
-  const plan = {
-    ok: true, baseRevision, changes: ["brief"], problems: [],
-    guild: { brief: "Check the tests.", roles: [], form: [] },
-  };
-  const updated = {
-    ...plan.guild, id: "gld_1", name: "shop", templates: [], paused: null,
-    createdAt: "t", updatedAt: "t", revision,
-  };
-  const { agental, sent } = scripted(json(200, plan), json(200, updated), new Response("bad gateway", { status: 502 }));
-
-  const change = { brief: "Check the tests." };
-  const preview = await agental.guilds.planUpdate("shop", change);
-  assert.deepEqual(preview, plan);
-  assert.equal((await agental.guilds.update("shop", { ...change, expectedRevision: preview.baseRevision })).revision, revision);
-  await assert.rejects(agental.guilds.update("shop", { ...change, expectedRevision: revision }), ProxyError);
-  assert.deepEqual(sent.map((one) => [one.method, one.path, one.body]), [
-    ["POST", "/v1/guilds/shop/plan", change],
-    ["PATCH", "/v1/guilds/shop", { ...change, expectedRevision: baseRevision }],
-    ["PATCH", "/v1/guilds/shop", { ...change, expectedRevision: revision }],
-  ]);
-});
-
-test("a guild is planned with one call that makes nothing, and its problems come back as data, not as an error", async () => {
-  const plan = {
-    ok: false,
-    problems: [{ field: "templates[0]", code: "template_not_found", message: "Your organization has no template \"writers\"." }],
-    guild: { name: "shop", brief: "", roles: [{ name: "pm", seats: 1, onDelete: "keep", claimMinutes: null, postsPerMinute: null, postsTo: null }], form: [], templates: [] },
-  };
-  const { agental, sent } = scripted(json(200, plan));
-  const answered = await agental.guilds.plan({ name: "shop", roles: [{ name: "pm", seats: 1 }], templates: [{ templateName: "writers" }] });
-  assert.equal(answered.ok, false);
-  assert.equal(answered.problems[0]?.code, "template_not_found");
-  assert.equal(answered.guild.roles[0]?.onDelete, "keep");
-  assert.deepEqual(sent.map((one) => [one.method, one.path, one.body]), [["POST", "/v1/guilds/plan", { name: "shop", roles: [{ name: "pm", seats: 1 }], templates: [{ templateName: "writers" }] }]]);
-});
-
-test("a ready-made guild is planned and made from its pattern by one call each, and the create's trigger secret comes back once", async () => {
-  const plan = { ok: true, problems: [], guild: { name: "support-desk", brief: "", roles: [], form: [], templates: [], triggers: [{ name: "helpdesk", toRole: "triage" }] } };
-  const made = {
-    id: "gld_1",
-    name: "support-desk",
-    brief: "",
-    roles: [],
-    form: [],
-    templates: [],
-    paused: null,
-    mail: null,
-    createdAt: "t",
-    updatedAt: "t",
-    triggers: [{ trigger: { id: "gtr_1", name: "helpdesk", toRole: "triage", channel: "general", url: "https://agental.run/gtr_1", signature: "bearer", header: null, ratePerMinute: 10, signingSecretSet: false, events: null, createdAt: "t", rotatedAt: null }, secret: "s3cret" }],
-  };
-  const { agental, sent } = scripted(json(200, plan), json(201, made));
-  assert.deepEqual((await agental.guilds.planFrom("support-desk", { templateName: "agents" })).guild.triggers, [{ name: "helpdesk", toRole: "triage" }]);
-  const created = await agental.guilds.createFrom("support-desk", { templateName: "agents", monthlyCapMicros: null });
-  assert.equal(created.triggers?.[0]?.secret, "s3cret");
-  assert.deepEqual(
-    sent.map((one) => [one.method, one.path, one.body]),
-    [
-      ["POST", "/v1/guilds/plan", { templateName: "agents", from: "support-desk" }],
-      ["POST", "/v1/guilds", { templateName: "agents", monthlyCapMicros: null, from: "support-desk" }],
-    ],
-  );
-});
-
-test("a guild's messages are posted, read, confirmed, asked, taken, closed, noted and paused by calls of their own", async () => {
-  const message = { id: "gms_1", seq: 1, channel: "general", from: { kind: "member", memberId: "gmb_1", name: "Atlas" }, to: null, toRole: "reviewer", text: "Review a1b2c3", createdAt: "t", kind: "request", answers: null, request: { open: true, claimedBy: null, claimedUntil: null, closedReason: null, answerId: null } };
-  const guild = { id: "gld_1", name: "crew", brief: "", roles: [], form: [], templates: [], paused: "person", createdAt: "t", updatedAt: "t" };
-  const { agental, sent } = scripted(
-    json(200, { channels: [{ id: "gch_1", name: "general", latest: 0 }] }),
-    json(201, message),
-    json(200, { messages: [message], place: null }),
-    json(200, { place: 1 }),
-    json(200, { owed: [message], waiting: [], open: [] }),
-    json(200, message),
-    json(200, message),
-    json(200, { text: "", updatedAt: null }),
-    json(200, { text: "on it", updatedAt: "t" }),
-    json(200, guild),
-    json(200, { ...guild, paused: null }),
-  );
-  assert.equal((await agental.guilds.channels("crew"))[0]?.name, "general");
-  assert.equal((await agental.guilds.post("crew", { as: "gmb_1", text: "Review a1b2c3", toRole: "reviewer", request: true, retryKey: "r-1" })).kind, "request");
-  assert.equal((await agental.guilds.read("crew", { as: "gmb_2", wait: 30 })).messages.length, 1);
-  assert.equal(await agental.guilds.confirm("crew", "gmb_2", 1), 1);
-  assert.equal((await agental.guilds.requests("crew", { as: "gmb_2" })).owed.length, 1);
-  await agental.guilds.claim("crew", "gms_1", "gmb_2");
-  await agental.guilds.close("crew", "gms_1", { as: "gmb_1" });
-  assert.equal((await agental.guilds.notes("crew", "gmb_1")).text, "");
-  assert.equal((await agental.guilds.setNotes("crew", "gmb_1", "on it")).text, "on it");
-  assert.equal((await agental.guilds.pause("crew")).paused, "person");
-  assert.equal((await agental.guilds.resume("crew")).paused, null);
-  assert.deepEqual(
-    sent.map((one) => [one.method, one.path, one.body]),
-    [
-      ["GET", "/v1/guilds/crew/channels", undefined],
-      ["POST", "/v1/guilds/crew/channels/general/messages", { as: "gmb_1", text: "Review a1b2c3", toRole: "reviewer", request: true, retryKey: "r-1" }],
-      ["GET", "/v1/guilds/crew/channels/general/messages?as=gmb_2&wait=30", undefined],
-      ["POST", "/v1/guilds/crew/channels/general/place", { as: "gmb_2", upTo: 1 }],
-      ["GET", "/v1/guilds/crew/requests?as=gmb_2", undefined],
-      ["POST", "/v1/guilds/crew/requests/gms_1/claim", { as: "gmb_2" }],
-      ["POST", "/v1/guilds/crew/requests/gms_1/close", { as: "gmb_1" }],
-      ["GET", "/v1/guilds/crew/members/gmb_1/notes", undefined],
-      ["PUT", "/v1/guilds/crew/members/gmb_1/notes", { text: "on it" }],
-      ["POST", "/v1/guilds/crew/pause", undefined],
-      ["POST", "/v1/guilds/crew/resume", undefined],
-    ],
-  );
 });
 
 test("a webhook is taken for agental's only with the signature its secret gives its body", async () => {
@@ -4164,48 +3892,6 @@ test("a size made is not sent again after a failing host, since a second try wou
   assert.equal(sent.length, 1);
 });
 
-test("a guild's addresses are made, listed, changed, rotated and deleted, a request waits on an event from outside, and refused calls are read", async () => {
-  const trigger = {
-    id: "gtr_1",
-    name: "ci",
-    toRole: "builder",
-    channel: "general",
-    url: "https://agental.run/gtr_1",
-    signature: "github",
-    header: null,
-    ratePerMinute: 10,
-    signingSecretSet: false,
-    events: ["workflow_run.completed"],
-    createdAt: "2026-12-08T10:00:00.000Z",
-    rotatedAt: null,
-  };
-  const refused = { id: "call_1", triggerId: "gtr_1", at: "2026-12-08T10:05:00.000Z", status: 401, reason: "no X-Hub-Signature-256 header was sent", from: "203.0.113.9" };
-  const { agental, sent } = scripted(
-    json(201, { trigger, secret: "gts_first" }),
-    json(200, { triggers: [trigger] }),
-    json(200, { ...trigger, events: null }),
-    json(200, { trigger, secret: "gts_second" }),
-    new Response(null, { status: 204 }),
-    json(200, { calls: [refused] }),
-    json(201, { id: "gms_1", kind: "request", waitsFor: { subject: "github:acme/shop#12", event: "workflow_run.completed" } }),
-  );
-  const made = await agental.guilds.triggers.create("shop", { name: "ci", toRole: "builder", signature: "github", events: ["workflow_run.completed"] });
-  assert.equal(made.secret, "gts_first");
-  assert.deepEqual([sent[0]?.method, sent[0]?.path, sent[0]?.body], ["POST", "/v1/guilds/shop/triggers", { name: "ci", toRole: "builder", signature: "github", events: ["workflow_run.completed"] }]);
-  assert.equal((await agental.guilds.triggers.list("shop"))[0]?.url, "https://agental.run/gtr_1");
-  assert.deepEqual([sent[1]?.method, sent[1]?.path], ["GET", "/v1/guilds/shop/triggers"]);
-  assert.equal((await agental.guilds.triggers.update("shop", "ci", { events: null })).events, null);
-  assert.deepEqual([sent[2]?.method, sent[2]?.path, sent[2]?.body], ["PATCH", "/v1/guilds/shop/triggers/ci", { events: null }]);
-  assert.equal((await agental.guilds.triggers.rotate("shop", "ci")).secret, "gts_second");
-  assert.deepEqual([sent[3]?.method, sent[3]?.path], ["POST", "/v1/guilds/shop/triggers/ci/rotate"]);
-  await agental.guilds.triggers.delete("shop", "ci");
-  assert.deepEqual([sent[4]?.method, sent[4]?.path], ["DELETE", "/v1/guilds/shop/triggers/ci"]);
-  assert.deepEqual(await agental.guilds.calls("shop"), [refused]);
-  assert.deepEqual([sent[5]?.method, sent[5]?.path], ["GET", "/v1/guilds/shop/calls"]);
-  await agental.guilds.post("shop", { as: "gmb_1", text: "Wake me when CI on #12 ends.", request: true, waitsFor: { subject: "github:acme/shop#12", event: "workflow_run.completed" } });
-  assert.deepEqual(sent[6]?.body, { as: "gmb_1", text: "Wake me when CI on #12 ends.", request: true, waitsFor: { subject: "github:acme/shop#12", event: "workflow_run.completed" } });
-});
-
 test("SEC-KEY-2: no object of the SDK prints the API key: not in JSON, util.inspect or console.log, however deep", async () => {
   const key = "ag_secret_key_that_must_not_print";
   const agental = new Agental({
@@ -4256,22 +3942,16 @@ test("#4159, SEC-KEY-2: a secret given once is read on purpose, and never in JSO
     json(201, { id: "key_1", name: "ci", secret }),
     json(201, { trigger, secret }),
     json(200, { trigger, secret }),
-    json(201, { trigger, secret }),
-    json(200, { trigger, secret }),
     json(201, { id: "wh_1", url: "https://example.com/hook", deliveries: [], signingSecret: secret }),
     json(200, { id: "wh_1", url: "https://example.com/hook", deliveries: [], signingSecret: secret }),
-    json(201, { id: "gld_1", name: "support-desk", triggers: [{ trigger, secret }] }),
     json(201, { id: "box_1", join: { token: secret, expiresAt: "t", installCommand: `(echo AGENTAL_JOIN_TOKEN=${secret}; curl -fsSL https://agental.io/server) | sudo bash` } }),
     json(200, { id: "box_1", join: { token: secret, expiresAt: "t", installCommand: `(echo AGENTAL_JOIN_TOKEN=${secret}; curl -fsSL https://agental.io/server) | sudo bash` } }),
   );
   const key = await agental.apiKeys.create({ name: "ci", preset: "ci" });
   const jobMade = await agental.jobs.triggers.create("report");
   const jobRotated = await agental.jobs.triggers.rotate("report", "trg_1");
-  const guildMade = await agental.guilds.triggers.create("shop", { name: "ci", toRole: "triage" });
-  const guildRotated = await agental.guilds.triggers.rotate("shop", "ci");
   const hookMade = await agental.createWebhook({ url: "https://example.com/hook" });
   const hookRotated = await agental.rotateWebhookSecret("wh_1");
-  const guild = await agental.guilds.createFrom("support-desk", { templateName: "agents" });
   const added = await agental.servers.add("own-1");
   const renewed = await agental.servers.newJoinToken("box_1");
 
@@ -4279,11 +3959,8 @@ test("#4159, SEC-KEY-2: a secret given once is read on purpose, and never in JSO
     ["apiKeys.create", key, key.secret],
     ["jobs.triggers.create", jobMade, jobMade.secret],
     ["jobs.triggers.rotate", jobRotated, jobRotated.secret],
-    ["guilds.triggers.create", guildMade, guildMade.secret],
-    ["guilds.triggers.rotate", guildRotated, guildRotated.secret],
     ["createWebhook", hookMade, hookMade.signingSecret],
     ["rotateWebhookSecret", hookRotated, hookRotated.signingSecret],
-    ["guilds.createFrom", guild, guild.triggers?.[0]?.secret],
     ["servers.add", added, added.join.token],
     ["servers.newJoinToken", renewed, renewed.join.token],
   ];

@@ -9,7 +9,6 @@ import { Subscriptions } from "./subscriptions.js";
 import { Tailscale } from "./tailscale.js";
 import { Buckets } from "./buckets.js";
 import { Connections } from "./connections.js";
-import { Guilds } from "./guilds.js";
 import { Images } from "./images.js";
 import { CREATE_TIMEOUT_MS, Email, iso, made, makeSandbox, Sandbox, type CreateOptions } from "./sandbox.js";
 import { Templates } from "./template.js";
@@ -558,7 +557,6 @@ class Sandboxes {
       ...(options.spot !== undefined ? { spot: options.spot } : {}),
       ...(options.egress ? { egress: options.egress } : {}),
       ...(options.tailnet !== undefined ? { tailnet: options.tailnet } : {}),
-      ...(options.guilds !== undefined ? { guilds: options.guilds } : {}),
       ...(options.connections !== undefined ? { connections: options.connections } : {}),
       ...(options.user !== undefined ? { user: options.user } : {}),
       ...(options.userConnections !== undefined ? { userConnections: options.userConnections } : {}),
@@ -1039,8 +1037,6 @@ export class Agental {
   readonly auditLog: AuditLog;
   /** The account's Tailscale OAuth client, its secret sealed here: sandboxes join the account's tailnet with it. */
   readonly tailscale: Tailscale;
-  /** Guilds, where agents work together under identities of the guild's design: set up by a person, joined by agents. */
-  readonly guilds: Guilds;
   /** The account's AI subscriptions (Claude, ChatGPT, Copilot, Grok Build), signed in on agental's servers and kept sealed: templates and sandboxes pick them per agent. */
   readonly subscriptions: Subscriptions;
   /** The account's connections to accounts at other services (GitHub, or through OAuth apps of yours), and your users': sandboxes act in them without ever holding the token. */
@@ -1073,7 +1069,6 @@ export class Agental {
     this.subscriptions = new Subscriptions(this.http, undefined, this.http.sealing);
     this.connections = new Connections(this.http, undefined, this.http.sealing);
     this.tailscale = new Tailscale(this.http, undefined, this.http.sealing);
-    this.guilds = new Guilds(this.http);
     this.organizations = new Organizations(this.http);
     this.bulkActions = new BulkActions(this.http);
     this.jobs = new Jobs(this.http);

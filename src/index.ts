@@ -1,6 +1,6 @@
 export { SandboxSelf } from "./capabilities.js";
 export { Agental, type SandboxFilter, type BulkActionType, type BulkActionOptions, type SandboxPage, type SandboxSort, type JobRunOptions, type JobRunInputs, type JobPut } from "./client.js";
-export { AgentalError, AgentSilentError, ApiError, ConnectionError, GuildDeliveryError, GuildFileTransferError, ProxyError, TimeoutError } from "./errors.js";
+export { AgentalError, AgentSilentError, ApiError, ConnectionError, ProxyError, TimeoutError } from "./errors.js";
 export type { BurstRefusalCode } from "./errors.js";
 export type { AgentalOptions } from "./http.js";
 export { Browser, Commands, Desktop, Email, Files, Sandbox, Ssh } from "./sandbox.js";
@@ -11,7 +11,6 @@ export { EVERY_TEMPLATE, OrgSshKeys, type OrgSshKey, type OrgSshKeyAdded, type O
 export { Subscriptions, type AgentChoice, type AgentUse, type Subscription, type SubscriptionAgent } from "./subscriptions.js";
 export { Tailscale } from "./tailscale.js";
 export { ConnectionAppsApi, Connections, type ConnectionAppInput, type ConnectionApps, type ConnectOptions } from "./connections.js";
-export { Guilds, type GuildDeliveryFile, type GuildFileAccessLevel, type GuildMemberFileAccess } from "./guilds.js";
 export { Buckets, CreatedBucketKey, type BucketKey, type BucketKeyAccess } from "./buckets.js";
 export { ImageBuild, Images, type ImageBuildOptions } from "./images.js";
 export { ROOT_PUBLIC_KEYS, SEALED_PURPOSES, SEALED_SUITE, SealingError, seal, verifySealingKey } from "./sealed.js";
@@ -165,42 +164,6 @@ export type {
   SandboxTailnet,
   SandboxTailnetInput,
   TailscaleIntegration,
-  Guild,
-  NewGuild,
-  NewReadyMadeGuild,
-  GuildPattern,
-  CreatedGuild,
-  UpdateGuild,
-  PlanGuild,
-  GuildPlan,
-  PlanGuildUpdate,
-  GuildUpdatePlan,
-  GuildTemplate,
-  GuildRunner,
-  NewGuildRunner,
-  GuildRoleHolder,
-  GuildMember,
-  JoinGuild,
-  MyGuild,
-  GuildChannel,
-  GuildBucket,
-  GuildFilePage,
-  GuildFileReference,
-  SetGuildBucket,
-  GuildMessage,
-  PostGuildMessage,
-  GuildWait,
-  GuildTrigger,
-  GuildTriggerWithSecret,
-  CreateGuildTrigger,
-  UpdateGuildTrigger,
-  RefusedGuildCall,
-  GuildNotes,
-  GuildMail,
-  GuildMailList,
-  JoinedGuildMember,
-  GuildRequests,
-  GuildRequestWithAnswer,
   TemplateTailnet,
   TemplateTailnetInput,
   EmailMessage,

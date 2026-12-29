@@ -72,83 +72,6 @@ export type Egress = Schemas["Egress"];
 export type EgressInput = Schemas["EgressInput"];
 /** The account's Tailscale OAuth client: never its secret. */
 export type TailscaleIntegration = Schemas["TailscaleIntegration"];
-/** A guild: its brief, roles, join form and the templates whose sandboxes may join it. */
-export type Guild = Schemas["Guild"];
-export type NewGuild = Schemas["NewGuild"];
-/** A ready-made guild to make or plan: a pattern, the template whose sandboxes run its agents, and each role's cap. */
-export type NewReadyMadeGuild = Schemas["NewReadyMadeGuild"];
-/** The patterns a ready-made guild is made from. */
-export type GuildPattern = NewReadyMadeGuild["from"];
-/** A guild as a create answers it: a ready-made one with the addresses it came with, and their secrets, once. */
-export type CreatedGuild = Schemas["CreatedGuild"];
-export type UpdateGuild = Schemas["UpdateGuild"];
-/** A guild to check before it is made: what a create takes, and the templates whose sandboxes would join it. */
-export type PlanGuild = Schemas["PlanGuild"];
-/** A guild as a create would make it, with every problem a create would refuse it for; ok when there are none. */
-export type GuildPlan = Schemas["GuildPlan"];
-/** A proposed edit to an existing guild. */
-export type PlanGuildUpdate = operations["planGuildUpdate"]["requestBody"]["content"]["application/json"];
-/** The proposed definition, its base revision and any validation problems. */
-export type GuildUpdatePlan = Schemas["GuildUpdatePlan"];
-export type GuildTemplate = Schemas["GuildTemplate"];
-/** The guild's shared bucket binding and its templates' access. */
-export type GuildBucket = Schemas["GuildBucket"];
-/** The bucket and optional fixed folder to bind to a guild. */
-export type SetGuildBucket = operations["setGuildBucket"]["requestBody"]["content"]["application/json"];
-/** An answer's reference to a file, with its path relative to the guild's shared folder. */
-export type GuildFileReference = Schemas["GuildFileReference"];
-/** A page of a guild's file references. */
-export type GuildFilePage = Schemas["GuildFilePage"];
-export type GuildRunner = Schemas["GuildRunner"];
-export type NewGuildRunner = Schemas["NewGuildRunner"];
-export type GuildRoleHolder = Schemas["GuildRoleHolder"];
-/** An identity in a guild: its name, role, answers, and who holds it. */
-export type GuildMember = Schemas["GuildMember"];
-export type JoinGuild = Schemas["JoinGuild"];
-/** A guild an agent may join or holds identities in, with the roles open to it and what it holds. */
-export type MyGuild = Schemas["MyGuilds"]["guilds"][number];
-/** A guild's channel, with the seq of its newest message. */
-export type GuildChannel = Schemas["GuildChannel"];
-/** A message in a guild's channel: from an identity, a person or a key; a request, an answer, or neither. */
-export type GuildMessage = Schemas["GuildMessage"];
-/** What a post sends: its text, and, for an agent, the identity it is from (as). */
-export type PostGuildMessage = Schemas["PostGuildMessage"];
-/** What a request waits on: an event from outside the guild with this subject, and of this event where it names one. */
-export type GuildWait = Schemas["GuildWait"];
-/**
- * A guild's address on agental.run: POST to its url posts an event from outside (CI, a merge, a deploy, a payment) into
- * the guild, as a request to its role, or as the answer to a request waiting on the event's subject.
- */
-export type GuildTrigger = Schemas["GuildTrigger"];
-/** An address with its secret, as guilds.triggers.create() and rotate() answer it: the secret is shown this once. */
-export type GuildTriggerWithSecret = Schemas["GuildTriggerWithSecret"];
-/** What a new address is: its name, the role its requests are to, how a caller proves it may call, and which events it takes. */
-export type CreateGuildTrigger = Schemas["MakeGuildTrigger"];
-/** What to change in an address. What is left out is as it was; its secret and its address stay. */
-export type UpdateGuildTrigger = Schemas["ChangeGuildTrigger"];
-/** A call of a guild's address that was refused, with why: kept 7 days. */
-export type RefusedGuildCall = operations["listRefusedGuildCalls"]["responses"][200]["content"]["application/json"]["calls"][number];
-/** An identity's notes. */
-export type GuildNotes = Schemas["GuildNotes"];
-/** An identity as it was just joined, with what was asked of it before it came. */
-export type JoinedGuildMember = Schemas["JoinedGuildMember"];
-/** A mail a guild received, with the request it became. */
-export type GuildMail = Schemas["GuildMail"];
-/** A page of a guild's mail, newest first. */
-export interface GuildMailList {
-  mail: GuildMail[];
-  nextCursor: string | null;
-}
-/** A request and its answer: null while it has none, or once the organization's retention deleted it. */
-export type GuildRequestWithAnswer = Schemas["GuildRequestWithAnswer"];
-/** The open requests an identity owes and waits on, and those it asked that were answered and not marked received; or every open request. */
-export interface GuildRequests {
-  owed: GuildMessage[];
-  waiting: GuildMessage[];
-  open: GuildMessage[];
-  /** The requests the identity asked that were answered, with their answers, until it marks them received. Empty with no identity. */
-  answered: GuildRequestWithAnswer[];
-}
 /** A sandbox's node on the account's tailnet. */
 export type SandboxTailnet = Schemas["SandboxTailnet"];
 /** How a sandbox joins the account's tailnet: tags it joins with, and optionally routes, an exit node, a kept address and a name. */
@@ -187,8 +110,7 @@ export type PutJob = Schemas["PutJob"];
 export type JobInputs = NonNullable<CreateJob["inputs"]>;
 /**
  * An event that starts a job, as create(), update() and put() take it: another job's run ending ({ on: "job.run_finished", job, outcome }),
- * mail to a sandbox ({ on: "email.received", sandbox }), or a request to an identity the job's sandbox holds in a guild
- * ({ on: "guild.request", guild, member }), which starts the sandbox only while it is stopped.
+ * or mail to a sandbox ({ on: "email.received", sandbox }).
  */
 export type JobEvent = NonNullable<CreateJob["events"]>[number];
 /** A job's HTTP address: POST to its url starts a run, from anywhere, with the secret it was made with. */
@@ -425,8 +347,7 @@ export type ApiKey = Schemas["ApiKey"];
 /** A key just made, with its secret in secret. The secret is given this once, and only its hash is kept. */
 export type CreatedApiKey = Schemas["CreatedApiKey"];
 /**
- * Something a key may do, such as sandbox.read, exec or email.send, or "*" for ordinary actions. Only a signed-in owner can issue sandbox.delegate. guild.as-person
- * is held only by an app a person allowed to post in their guilds as them: createApiKey is refused it (400 action_not_grantable).
+ * Something a key may do, such as sandbox.read, exec or email.send, or "*" for ordinary actions. Only a signed-in owner can issue sandbox.delegate.
  */
 export type ApiKeyAction = ApiKey["actions"][number];
 /** A named set of actions a key can be made with: read-only, full-sandbox, ci or admin. */

@@ -1,4 +1,4 @@
-import { AgentalError, ApiError, ConnectionError, GuildFileTransferError, ProxyError } from "./errors.js";
+import { AgentalError, ApiError, ConnectionError, ProxyError } from "./errors.js";
 import type { SealingTrustOptions } from "./org-sealing.js";
 import type { WebSocketConstructor } from "./terminal.js";
 import type { ImageUsers } from "./types.js";
@@ -10,13 +10,11 @@ export interface AgentalOptions {
   /**
    * Your API key. Left out, it is read from the environment variable AGENTAL_API_KEY, or else
    * from the sign-in the agental command keeps on this computer (`npx agental@latest`). In an agental
-   * sandbox, use SandboxSelf for capabilities. For guild access, pass the sandbox's own token explicitly.
+   * sandbox, use SandboxSelf for capabilities.
    */
   apiKey?: string;
   /** Where the API answers. Left out, it is AGENTAL_API_URL, or the API the agental command signed in to, or https://agental.io. */
   baseUrl?: string;
-  /** Trusted HTTPS origin for Guild file transfers. Defaults to https://s3.agental.io. */
-  bucketGatewayOrigin?: string;
   /** Organization-owned sealing key pinning, Rekor v2 checks, authoritative pointer, and TOFU options. */
   sealing?: SealingTrustOptions;
   /** What requests are sent with. Left out, it is the runtime's own fetch. */
@@ -155,7 +153,6 @@ export class Http {
   // the key there. A browser's devtools still show it when a logged object is opened.
   readonly #apiKey: string;
   private readonly baseUrl: string;
-  private readonly bucketGatewayOrigin: string;
   readonly sealing: SealingTrustOptions | undefined;
   private readonly fetch: typeof fetch;
   readonly maxRetries: number;
@@ -183,7 +180,6 @@ export class Http {
     }
     this.#apiKey = apiKey;
     this.baseUrl = (baseUrl ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
-    this.bucketGatewayOrigin = options.bucketGatewayOrigin ?? "https://s3.agental.io";
     this.sealing = options.sealing;
     if (!options.fetch) {
       refuseNodeThatStallsRequests(runtime()?.versions);
@@ -295,46 +291,6 @@ export class Http {
    */
   async putOutside(url: string, bytes: Uint8Array, signal?: AbortSignal): Promise<Response> {
     return await this.fetch(url, { method: "PUT", body: bytes as NonNullable<RequestInit["body"]>, ...(signal ? { signal } : {}) });
-  }
-
-  /** Sends a credential for a single Guild file operation to the trusted gateway. */
-  async guildFileTransfer(
-    grant: { url: string; token: string },
-    method: "GET" | "HEAD" | "PUT",
-    options: { data?: Blob | Uint8Array; contentType?: string; range?: string; signal?: AbortSignal } = {},
-  ): Promise<Response> {
-    let url: URL;
-    let gateway: URL;
-    try {
-      url = new URL(grant.url);
-      gateway = new URL(this.bucketGatewayOrigin);
-    } catch {
-      throw new GuildFileTransferError("Invalid Guild file gateway address.");
-    }
-    if (url.protocol !== "https:" || url.origin !== gateway.origin || gateway.href !== gateway.origin + "/"
-      || url.username || url.password || url.search || url.hash) {
-      throw new GuildFileTransferError("Untrusted Guild file gateway address.");
-    }
-    const headers: Record<string, string> = { Authorization: `Bearer ${grant.token}` };
-    if (options.contentType !== undefined) headers["Content-Type"] = options.contentType;
-    if (options.range !== undefined) headers.Range = options.range;
-    let response: Response;
-    try {
-      response = await this.fetch(url.href, {
-        method, headers, credentials: "omit", redirect: "manual", signal: options.signal,
-        ...(options.data === undefined ? {} : { body: options.data as NonNullable<RequestInit["body"]> }),
-      });
-    } catch {
-      throw new GuildFileTransferError("Could not reach the Guild file gateway.");
-    }
-    if (!response.ok) {
-      await response.body?.cancel().catch(() => undefined);
-      if (method === "PUT" && response.status === 412) {
-        throw new GuildFileTransferError("A destination path already exists (HTTP 412). Use unused paths for all files and a new retry key. Existing objects are kept.", 412);
-      }
-      throw new GuildFileTransferError(`The Guild file gateway refused the transfer (HTTP ${response.status}).`, response.status);
-    }
-    return response;
   }
 
   /** The JSON a request was answered with, and the status and headers it came with. */

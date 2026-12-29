@@ -189,11 +189,6 @@ export interface CreateOptions extends BurstOptions {
    */
   tailnet?: SandboxTailnetInput | null;
   /**
-   * Guilds it may join beside its template's, by name, each in some roles or any: its own token reaches them from its
-   * first start (docs/guilds.md). A fork takes none of them. It takes a key with guild.write that reaches the whole account.
-   */
-  guilds?: Array<{ guild: string; roles?: string[] | null }>;
-  /**
    * The account's connections it uses beside its template's, by name (agental.connections.list()):
    * its commands find each under its name holding a stand-in, and the token goes only to its
    * service. One not connected now throws ApiError connection_missing, naming it. It takes a key
