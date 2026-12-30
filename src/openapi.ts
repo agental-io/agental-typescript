@@ -7162,7 +7162,7 @@ export interface components {
                 /** @description What they come to at 2329 an hour each, $1.70 over a month, in millionths of a US dollar. Not a charge here: GET /v1/billing says what is. */
                 listCostMicros: number;
             };
-            /** @description Mail in the window. It is counted by UTC day, so every day the window touches is counted in full. Deleting a message or a sandbox does not reduce it. The total, and a line for each sandbox that had any, and, for days before guilds were removed, for each guild, under the guild's ID and name. With apiKeyId, only those keys' sandboxes' mail. */
+            /** @description Mail in the window. It is counted by UTC day, so every day the window touches is counted in full. Deleting a message or a sandbox does not reduce it. The total, and a line for each sandbox that had any, and, for days before guilds were removed, for each guild, under the guild's ID, with no name. With apiKeyId, only those keys' sandboxes' mail. */
             mail: {
                 /** @description Messages accepted for a sandbox. */
                 received: number;
