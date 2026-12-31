@@ -893,7 +893,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Lists the ports registered on one sandbox, oldest first, hidden ones included, each with its proxyPath, its public url and whether something listens on it now. */
+        /** @description Lists the ports registered on one sandbox, oldest first, hidden ones included, each with its proxyPath and its public url. */
         get: operations["listSandboxHostRoutes"];
         put?: never;
         /** @description Registers a port of a sandbox, so that a server listening on it can be reached: through proxyPath on this API with your API key, and, with public true, at its own public address. It can be registered whether or not anything listens yet, on a running or stopped sandbox; it answers while the sandbox runs. */
@@ -6768,7 +6768,8 @@ export interface components {
             proxyPath: string;
             /** @enum {boolean} */
             registered: true;
-            listening: boolean;
+            /** @description Always null: agental does not connect to your port to find out whether something listens on it, as what runs there could take that connection for its client. A request to url or proxyPath tells you. */
+            listening: boolean | null;
             /**
              * @description available while the sandbox is running and its ports can be reached.
              * @enum {string}

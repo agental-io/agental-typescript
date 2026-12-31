@@ -2373,7 +2373,7 @@ test("a stuck sandbox is recovered by one call, never sent twice, with the burst
 
 test("who the key belongs to, and the account's port addresses, listed and hidden", async () => {
   const me = { id: "usr_1", name: "Ian", email: "ian@example.com", role: "owner", activeOrganizationId: "org_1", closed: null };
-  const route = { id: "hr_1", sandboxId: "sbx_0123456789abcdef", port: 3000, title: "port-3000", public: true, hidden: false, proxyPath: "/v1/endpoints/hr_1/proxy", registered: true, listening: true, proxy: "https://x.agental.site", url: "https://x.agental.site" };
+  const route = { id: "hr_1", sandboxId: "sbx_0123456789abcdef", port: 3000, title: "port-3000", public: true, hidden: false, proxyPath: "/v1/endpoints/hr_1/proxy", registered: true, listening: null, proxy: "https://x.agental.site", url: "https://x.agental.site" };
   const { agental, sent } = scripted(json(200, me), json(200, { routes: [route] }), json(200, { ...route, hidden: true }));
   assert.equal((await agental.me()).email, "ian@example.com");
   assert.deepEqual([sent[0]?.method, sent[0]?.path], ["GET", "/v1/me"]);
