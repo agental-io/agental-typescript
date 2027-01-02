@@ -19,6 +19,7 @@ import {
   type ApiKey,
   type ApiKeyUsage,
   type Billing,
+  type CiAudit,
   type LimitsNow,
   type BurstQuote,
   type EgressAccount,
@@ -138,6 +139,54 @@ function scripted(...answers: Array<Response | Error>): { agental: Agental; sent
   });
   return { agental, sent };
 }
+
+test("a CI audit sends only the requested preview and preserves empty pricing and capacity", async () => {
+  const report: CiAudit = {
+    repository: "acme/api", since: "2026-12-01", until: "2026-12-31", runs: 1, partial: false, excludedJobs: 0,
+    defaultSize: "medium", sizes: ["medium", "large"], githubMicros: 6_000, agentalMicros: 3_600,
+    jobs: [{ id: "abc", workflow: "CI", name: "test", event: "push", runs: 1, medianSeconds: 60, size: "large", label: "agental-large", githubMicros: 6_000, agentalMicros: 3_600 }],
+    capacity: { peakJobs: 1, peakUnits: 8, maxUnits: 8, poolMax: 4, poolLimited: false, planUnits: 200, availableUnits: 200, planFits: 1, availableFits: 1, upgrade: null },
+  };
+  const empty = { ...report, jobs: [], githubMicros: null, agentalMicros: null, excludedJobs: 1,
+    capacity: { ...report.capacity, peakJobs: 0, peakUnits: 0, maxUnits: 0, planFits: 0, availableFits: 0 } };
+  const { agental, sent } = scripted(json(200, empty), json(200, report));
+  assert.deepEqual(await agental.auditRunsOnRepository("acme/api"), empty);
+  assert.deepEqual(await agental.auditRunsOnRepository("acme/api", { size: "medium", overrides: [{ id: "abc", size: "large" }] }), report);
+  assert.deepEqual(sent.map(({ method, path, body }) => [method, path, body]), [
+    ["POST", "/v1/runs-on/audit", { repository: "acme/api" }],
+    ["POST", "/v1/runs-on/audit", { repository: "acme/api", size: "medium", overrides: [{ id: "abc", size: "large" }] }],
+  ]);
+});
+
+test("a CI audit preserves the Small fallback when the plan excludes Medium", async () => {
+  const report: CiAudit = {
+    repository: "acme/api", since: "2026-12-01", until: "2026-12-31", runs: 3, partial: false, excludedJobs: 0,
+    defaultSize: "small", sizes: ["tiny", "small"], githubMicros: 36_000, agentalMicros: 5_400,
+    jobs: [{ id: "abc", workflow: "CI", name: "test", event: "push", runs: 3, medianSeconds: 120, size: "small", label: "agental",
+      githubMicros: 36_000, agentalMicros: 5_400 }],
+    capacity: { peakJobs: 1, peakUnits: 2, maxUnits: 2, poolMax: 4, poolLimited: false, planUnits: 4, availableUnits: 4, planFits: 1, availableFits: 1, upgrade: null },
+  };
+  const { agental, sent } = scripted(json(200, report));
+  const result = await agental.auditRunsOnRepository("acme/api");
+  assert.deepEqual(result, report);
+  assert.deepEqual(sent[0]?.body, { repository: "acme/api" });
+});
+
+test("a CI audit retains warm estimates at report and job level alongside equal-time totals", async () => {
+  const report: CiAudit = {
+    repository: "acme/api", since: "2026-12-01", until: "2026-12-31", runs: 4, partial: false, excludedJobs: 2,
+    coverage: { inspectedJobs: 7, comparedJobs: 5, timedJobs: 6, timedMs: 900000, comparedMs: 300000, otherRunnerJobs: 1 },
+    defaultSize: "medium", sizes: ["medium", "large"], githubMicros: 30_000, agentalMicros: 10_800,
+    estimatedSpeedup: { low: 1.2, high: 1.7, matchedJobs: 4 }, estimatedAgentalMicros: { low: 7055, high: 9064 },
+    jobs: [
+      { id: "abc", workflow: "CI", name: "build", event: "push", runs: 4, medianSeconds: 60, size: "medium", label: "agental", githubMicros: 24_000, agentalMicros: 7200, estimatedAgentalMicros: { low: 3455, high: 5464 }, estimatedMedianSeconds: { low: 29, high: 46 } },
+      { id: "xyz", workflow: "CI", name: "lint", event: "push", runs: 1, medianSeconds: 60, size: "large", label: "agental-large", githubMicros: 6000, agentalMicros: 3600, estimatedAgentalMicros: { low: 3600, high: 3600 } },
+    ],
+    capacity: { peakJobs: 1, peakUnits: 8, maxUnits: 8, poolMax: 4, poolLimited: false, planUnits: 200, availableUnits: 200, planFits: 1, availableFits: 1, upgrade: null },
+  };
+  const { agental } = scripted(json(200, report));
+  assert.deepEqual(await agental.auditRunsOnRepository("acme/api"), report);
+});
 
 test("software updates read the policy and the active version of one sandbox without starting it", async () => {
   const policy: SoftwareUpdates = {

@@ -257,6 +257,9 @@ export type Connection = Schemas["Connection"];
 export type ConnectionApp = Schemas["ConnectionApp"];
 /** A session of a connected environment that has run here: its sandbox, whether it runs or sleeps, and why its last turn was not served. */
 export type ClaudeSession = Schemas["ClaudeSession"];
+/** A read-only runner preview for the sampled jobs, at list prices in millionths of a US dollar. */
+export type CiAudit = Schemas["CiAudit"];
+export type CiAuditOptions = Omit<Schemas["CiAuditRequest"], "repository">;
 /** A repository's runs-on pool: how many jobs of each size it runs at once, the template their sandboxes are made on, and the ones it has. */
 export type RunsOnRepository = Schemas["RunsOnRepository"];
 /** Each repository's runs-on pool, and the size a pool keeps where none was set. */

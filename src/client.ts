@@ -68,6 +68,8 @@ import type {
   TelemetryTest,
   ClaudeConnection,
   ClaudeSession,
+  CiAudit,
+  CiAuditOptions,
   RunsOnRepository,
   RunsOnRepositories,
   Insight,
@@ -1462,6 +1464,15 @@ export class Agental {
   /** Disconnects an environment: its key and signing secret are forgotten, and no more of its work is claimed. Its sessions' sandboxes are left as they are. */
   async disconnectClaude(id: string): Promise<void> {
     await this.http.send({ method: "DELETE", path: `/v1/claude/connections/${encodeURIComponent(id)}` });
+  }
+
+  /**
+   * Preview runner sizes and capacity for a connected owner/name repository without starting jobs or changing settings.
+   * Only eligible jobs in the sample count. Standard public GitHub runners have zero list cost.
+   * Requires an owner's or admin's whole-organization account.admin key.
+   */
+  async auditRunsOnRepository(repository: string, options: CiAuditOptions = {}): Promise<CiAudit> {
+    return (await this.http.json<CiAudit>({ method: "POST", path: "/v1/runs-on/audit", body: { ...options, repository } })).body;
   }
 
   /**

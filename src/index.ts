@@ -278,6 +278,8 @@ export type {
   Connection,
   ConnectionApp,
   ClaudeSession,
+  CiAudit,
+  CiAuditOptions,
   RunsOnRepository,
   RunsOnRepositories,
   Insight,

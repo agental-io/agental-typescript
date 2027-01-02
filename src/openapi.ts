@@ -2586,10 +2586,27 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Lists what we noticed in how the organization uses agental that costs it time or money, each with the change that puts it right: a CI pool too small, a webhook failing or turned off, credits running low, a subscription's sign-in gone stale, a connection signed out, failing to renew, ending or refused, stored data due to be deleted, a sandbox failed, a job failing or paused by itself. Worked out on each call. Billing items are only for those who may read the billing: owners and admins. The rest of these are only for a person, or a key that reaches the whole account: connections for a key with secret.read, sandboxes for one with sandbox.read, jobs for one with job.read. */
+        /** @description Lists what we noticed in how the organization uses agental that costs it time or money, each with the change that puts it right: a CI pool too small, a webhook failing or turned off, credits running low, a subscription's sign-in gone stale, a connection signed out, failing to renew, ending or refused, stored data due to be deleted, a sandbox failed, a job failing or paused by itself. Worked out on each call. Per-job runner sizing is for owners and admins only, with account.admin and full organization reach for keys. Billing items are only for those who may read the billing: owners and admins. The rest of these are only for a person, or a key that reaches the whole account: connections for a key with secret.read, sandboxes for one with sandbox.read, jobs for one with job.read. */
         get: operations["listInsights"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/runs-on/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Preview a connected repository without starting jobs or changing settings. Owner or admin only, with account.admin for an organization-wide key. Compare up to 15 completed workflows in at most 30 days. Totals in millionths of a US dollar cover eligible standard GitHub-hosted Ubuntu x64 jobs only, at list rates. The optional estimate uses matched timings or warm benchmarks at the selected job rates. The equal-time baseline uses observed durations. Excludes startup and all fees, allowances and credits. Null totals mean no comparable jobs. */
+        post: operations["auditRunsOnRepository"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5982,7 +5999,7 @@ export interface components {
              */
             regions?: string[];
             /**
-             * @description Make the sandbox from one of your snapshots: it starts with the disk as the snapshot holds it. The sandbox the snapshot was taken of is not touched, and may have been deleted. size then defaults to the size the snapshot was taken on, and cannot be one with less disk. Left out, it is the snapshot the template starts sandboxes from, if it names one. Null makes a new machine, whatever the template's start says.
+             * @description Make the sandbox from one of your snapshots: it starts with the disk as the snapshot holds it. The sandbox the snapshot was taken of is not touched, and may have been deleted. size then defaults to the size the snapshot was taken on, and cannot be one with less disk. Left out, it is the snapshot the template starts sandboxes from, if it names one. Null makes a new machine, whatever the template's start says. An API key needs the action network.write as well where the sandbox's outbound rule would let out more than the one the snapshot was taken under, or where that one is not open and the sandbox's template lets it write to a bucket, or a folder of one, that the snapshot's template does not. What that template lets out now counts as well; one deleted since, or that the key does not reach, lets out nothing.
              * @example snap_7f3c1a9e0b24d658
              */
             snapshotId?: string | null;
@@ -8650,10 +8667,10 @@ export interface components {
             /** @description Stable while the same thing goes on: its kind and what it is about. */
             id: string;
             /**
-             * @description ci_pool_full: a repository's jobs waited an hour or more this week because all its runners were busy. webhook_failing: every delivery to a webhook has failed since `since`; it is turned off after 3 days of that. webhook_off: a webhook was turned off after 3 days of failures. credits_low: what is left, top-ups counted, is under 20% of what the plan gives each month, and auto-reload is off. subscription_stale: an AI subscription's sign-in is still kept, but its vendor keeps refusing it in sandboxes (401), so it must be signed in again. connection_signed_out: a connection is signed out (the service ended it, or its token expired), until it is signed in again. connection_renewal_failing: a connection's renewals failed 3 times or more in a row for a reason on the service's side. connection_ending: a connection's token, which nothing can renew, ends within 7 days. connection_service_refused: within the day, the service answered 401 or 403 to a sandbox's requests with the connection 5 times within 5 minutes. connection_request_refused: within the day, a sandbox using the connection was refused its service's sign-in or token address. deletion_scheduled: the account cannot pay for what it holds, and what agental stores for it will be deleted on the day the title says. sandbox_failed: sandboxes in error, one item however many. job_failing: a job's command failed for good, after its retries, and no run has worked since; one that only could not start is not listed. job_paused: a job paused itself, for the reason in the detail; those paused for want of credit are one item. An end user's connections are one item for each variable, saying how many and never whose. New kinds are added as features are; treat one you do not know by its title and detail.
+             * @description ci_runner_usage: inspect disk space or waiting steps before changing size. ci_runner_result: compare three ordinary runs before and after a size change. ci_runner_size: at least three recent sampled runs show that another plan-eligible size may fit this job better. ci_pool_full: a repository's jobs waited an hour or more this week because all its runners were busy. webhook_failing: every delivery to a webhook has failed since `since`; it is turned off after 3 days of that. webhook_off: a webhook was turned off after 3 days of failures. credits_low: what is left, top-ups counted, is under 20% of what the plan gives each month, and auto-reload is off. subscription_stale: an AI subscription's sign-in is still kept, but its vendor keeps refusing it in sandboxes (401), so it must be signed in again. connection_signed_out: a connection is signed out (the service ended it, or its token expired), until it is signed in again. connection_renewal_failing: a connection's renewals failed 3 times or more in a row for a reason on the service's side. connection_ending: a connection's token, which nothing can renew, ends within 7 days. connection_service_refused: within the day, the service answered 401 or 403 to a sandbox's requests with the connection 5 times within 5 minutes. connection_request_refused: within the day, a sandbox using the connection was refused its service's sign-in or token address. deletion_scheduled: the account cannot pay for what it holds, and what agental stores for it will be deleted on the day the title says. sandbox_failed: sandboxes in error, one item however many. job_failing: a job's command failed for good, after its retries, and no run has worked since; one that only could not start is not listed. job_paused: a job paused itself, for the reason in the detail; those paused for want of credit are one item. An end user's connections are one item for each variable, saying how many and never whose. New kinds are added as features are; treat one you do not know by its title and detail.
              * @enum {string}
              */
-            kind: "ci_pool_full" | "webhook_failing" | "webhook_off" | "credits_low" | "subscription_stale" | "connection_signed_out" | "connection_renewal_failing" | "connection_ending" | "connection_service_refused" | "connection_request_refused" | "deletion_scheduled" | "sandbox_failed" | "job_failing" | "job_paused";
+            kind: "ci_pool_full" | "ci_runner_size" | "ci_runner_usage" | "ci_runner_result" | "webhook_failing" | "webhook_off" | "credits_low" | "subscription_stale" | "connection_signed_out" | "connection_renewal_failing" | "connection_ending" | "connection_service_refused" | "connection_request_refused" | "deletion_scheduled" | "sandbox_failed" | "job_failing" | "job_paused";
             /** @enum {string} */
             area: "ci_runners" | "webhooks" | "billing" | "subscriptions" | "connections" | "sandboxes" | "jobs";
             subject: {
@@ -8664,6 +8681,35 @@ export interface components {
             };
             title: string;
             detail: string;
+            runnerSize?: {
+                /** @enum {string} */
+                current: "tiny" | "small" | "medium" | "large" | "xlarge";
+                /** @enum {string} */
+                suggested: "tiny" | "small" | "medium" | "large" | "xlarge";
+                /** @enum {string} */
+                reason?: "cpu" | "memory" | "headroom";
+                /** @description What recent sampled runs on the current runner showed. */
+                evidence?: string;
+                /** @description Suggested runs-on line, preserving runner labels and the named disk. */
+                runsOn?: string;
+                /** @description Estimated USD micros saved at list prices over 30 days, repeating the last 7 days of successful jobs at unchanged duration. */
+                monthlySavingsMicros?: number;
+                /** @description Median job seconds saved on matching commits, excluding queue time. */
+                timeSavedSeconds?: number;
+                /** @description Number of distinct commits compared on both sizes. */
+                pairedRuns?: number;
+            };
+            /** @description Median job duration and list-price compute per run in millionths of a US dollar, three runs on each side of a size change. Other changes may also affect the result. */
+            runnerResult?: {
+                /** @enum {string} */
+                previous: "tiny" | "small" | "medium" | "large" | "xlarge";
+                /** @enum {string} */
+                current: "tiny" | "small" | "medium" | "large" | "xlarge";
+                previousSeconds: number;
+                currentSeconds: number;
+                previousCostMicros: number;
+                currentCostMicros: number;
+            };
             /** @description Since when it has been so, where that is known. */
             since: string | null;
             action: {
@@ -8674,8 +8720,104 @@ export interface components {
                 url: string;
             };
         };
+        CiAudit: {
+            repository: string;
+            since: string;
+            until: string;
+            runs: number;
+            /** @description Only a sample of the requested history was available. */
+            partial: boolean;
+            excludedJobs: number;
+            /** @description Scope of the sampled jobs only. Compared jobs are priced standard GitHub-hosted Ubuntu x64 jobs. Timed jobs include other runners with valid durations. Times sum job milliseconds, excluding queue time. Other runner jobs have unsupported labels or runner groups. */
+            coverage?: {
+                inspectedJobs: number;
+                comparedJobs: number;
+                timedJobs: number;
+                timedMs: number;
+                comparedMs: number;
+                otherRunnerJobs: number;
+            };
+            /**
+             * @description Preview only. Defaults to Medium where available, otherwise Small. Does not change the live pool.
+             * @enum {string}
+             */
+            defaultSize: "tiny" | "small" | "medium" | "large" | "xlarge";
+            sizes: ("tiny" | "small" | "medium" | "large" | "xlarge")[];
+            githubMicros: number | null;
+            /** @description Agental list cost at unchanged run times. */
+            agentalMicros: number | null;
+            /** @description Estimated compute range in millionths of a US dollar at the selected rates. Jobs without matched timings or modeled steps keep their observed duration. Omitted without a speed estimate. */
+            estimatedAgentalMicros?: {
+                low: number;
+                high: number;
+            };
+            /** @description Summed job time using same-commit measurements where available and size-specific warm benchmarks for recognized steps in successful non-fork private jobs on Medium and Large. Ratios below one indicate slower execution. Excludes queueing. The equal-time baseline stays unchanged. */
+            estimatedSpeedup?: {
+                low: number;
+                high: number;
+                matchedJobs: number;
+                /** @description Jobs using matched timings on the same revision, included in matchedJobs. */
+                pairedJobs?: number;
+            };
+            jobs: {
+                id: string;
+                workflow: string;
+                name: string;
+                event: string;
+                /** @description Median job duration range in seconds for the selected runner. Omitted for groups with no modeled work. */
+                estimatedMedianSeconds?: {
+                    low: number;
+                    high: number;
+                };
+                runs: number;
+                medianSeconds: number;
+                /** @enum {string} */
+                size: "tiny" | "small" | "medium" | "large" | "xlarge";
+                label: string;
+                githubMicros: number;
+                agentalMicros: number;
+                /** @description Estimated compute range in millionths of a US dollar at the selected rates. Jobs without matched timings or modeled steps keep their observed duration. Omitted without a speed estimate. */
+                estimatedAgentalMicros?: {
+                    low: number;
+                    high: number;
+                };
+            }[];
+            capacity: {
+                /** @description Peak observed overlap in the sample, a lower bound on demand. */
+                peakJobs: number;
+                /** @description Units at peak job count. */
+                peakUnits: number;
+                /** @description Largest simultaneous unit demand anywhere in the sample. */
+                maxUnits: number;
+                poolMax: number;
+                poolLimited: boolean;
+                planUnits: number | null;
+                availableUnits: number | null;
+                /** @description Maximum simultaneous jobs that fit at the peak demand mix with an otherwise idle account, ignoring pool limits. */
+                planFits: number | null;
+                /** @description As planFits with current shared usage deducted. */
+                availableFits: number | null;
+                /** @enum {string|null} */
+                upgrade: "pro" | "business" | null;
+            };
+        };
+        CiAuditRequest: {
+            repository: string;
+            /**
+             * @description Preview a different repository default without saving it.
+             * @enum {string}
+             */
+            size?: "tiny" | "small" | "medium" | "large" | "xlarge";
+            /** @description Explicit size overrides by job group id from this repository's audit. */
+            overrides?: {
+                id: string;
+                /** @enum {string} */
+                size: "tiny" | "small" | "medium" | "large" | "xlarge";
+            }[];
+        };
         GitHubConnection: {
             available: boolean;
+            auditAvailable?: boolean;
             installations: components["schemas"]["GitHubInstallation"][];
         };
         GitHubInstallation: {
@@ -12716,7 +12858,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description capability_forbidden: the request exceeds the preset or lacks owner delegation. key_action_forbidden: the API key lacks an action the request needs: ssh for sshKeys, network.write for egress, secret.write for connections and user. key_reach_limited: connections or user, from a key held to some sandboxes or templates. Nothing was created. */
+            /** @description capability_forbidden: the request exceeds the preset or lacks owner delegation. key_action_forbidden: the API key lacks an action the request needs: ssh for sshKeys, network.write for egress and for a snapshot taken under an outbound rule that lets out less than the sandbox's would, or that is not open where the sandbox could write to another bucket, secret.write for connections and user. key_reach_limited: connections or user, from a key held to some sandboxes or templates. Nothing was created. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -24845,6 +24987,84 @@ export interface operations {
             };
         };
     };
+    auditRunsOnRepository: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CiAuditRequest"];
+            };
+        };
+        responses: {
+            /** @description The sample, estimates and capacity available at the time of the request. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CiAudit"];
+                };
+            };
+            /** @description invalid_request: check the repository, size and job overrides. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description forbidden: only an owner or admin with full organization reach may review this repository. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description repository_not_connected: the repository is unavailable to this organization. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description audit_busy: another audit is in progress or the installation has reached 20 previews in an hour. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description audit_unavailable: GitHub Actions runner history is unavailable. */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description github_unavailable: GitHub could not supply a verified sample. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     getGitHubConnection: {
         parameters: {
             query?: never;
@@ -27110,7 +27330,7 @@ export interface operations {
                     /** @description The size a sandbox made from it is, when the create names none: one of the five, or one of your organization's own. Required each time. GET /v1/sizes lists them. */
                     size: string;
                     capabilities?: components["schemas"]["CapabilityGrants"] & unknown;
-                    /** @description One of the snapshots of the template's account, for sandboxes to start from. Left out or null, they start as a new machine. */
+                    /** @description One of the snapshots of the template's account, for sandboxes to start from. Left out or null, they start as a new machine. An API key needs the action network.write as well to set one taken under an outbound rule that lets out less than the template's, or that is not open where the template names a bucket to write to that the snapshot's template does not. */
                     snapshotId?: string | null;
                     /**
                      * @description One of the images of the template's organization, for sandboxes to start from: my-app follows its current build, my-app@7 pins build 7. Not with a snapshotId. Left out, it stays as it was, unless a snapshotId is sent, which takes its place; null is our own image. 404 image_not_found, 409 image_not_ready while no build of it is ready.
@@ -27180,7 +27400,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Only an owner or explicitly delegated key with the required permissions can set a capability preset. */
+            /** @description Only an owner or explicitly delegated key with the required permissions can set a capability preset. key_action_forbidden: the snapshot was taken under an outbound rule that lets out less than the template's, or that is not open where the template names another bucket to write to, and the API key was not made with network.write. Nothing was changed. */
             403: {
                 headers: {
                     [name: string]: unknown;

@@ -130,6 +130,8 @@ export interface CreateOptions extends BurstOptions {
   /**
    * Make the sandbox from one of your snapshots: it starts with the disk as the snapshot
    * holds it. Left out, the template's start says. null makes a new machine whatever it says.
+   * A key needs network.write too where the sandbox's outbound rule would let out more than the one
+   * the snapshot was taken under, or it adds a bucket to write to past a rule that is not open.
    */
   snapshotId?: string | null;
   /**
