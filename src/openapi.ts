@@ -3324,7 +3324,7 @@ export interface paths {
         };
         /** @description Which template the sandbox is on, whether it is up to date with it, and the names of what it has from it. */
         get: operations["getSandboxTemplate"];
-        /** @description Puts the sandbox on another template of its account. It has that template's variables and files from its next command, running or not, without a restart, and is up to date with it. It is held to the template's outbound rule, with its own addresses on top, at once: a running one from when this answers, and a stopped one from its next start. While another operation of the sandbox is under way, such as a move to another server, a start or a stop, this answers once that has ended. A running one that had buckets no longer reaches them when this answers, where the template names none, and is refused while it names any. Its size and what it started from stay as they are, and so do its secrets and addresses of its own. */
+        /** @description Puts the sandbox on another template of its account. It has that template's variables and files from its next command, running or not, without a restart, and is up to date with it. It is held to the template's outbound rule, with its own addresses on top, at once: a running one from when this answers, and a stopped one from its next start. A key needs the action network.write as well where that rule lets out more than the rule of the template the sandbox is on, or where the sandbox's rule is not open and the new template lets it write to a bucket, or a folder of one, that its own does not. While another operation of the sandbox is under way, such as a move to another server, a start or a stop, this answers once that has ended. A running one that had buckets no longer reaches them when this answers, where the template names none, and is refused while it names any. Its size and what it started from stay as they are, and so do its secrets and addresses of its own. */
         put: operations["setSandboxTemplate"];
         post?: never;
         delete?: never;
@@ -28499,6 +28499,15 @@ export interface operations {
             };
             /** @description Missing or invalid API key. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description key_action_forbidden: the template's outbound rule lets out more than that of the template the sandbox is on, or it lets a sandbox whose rule is not open write to another bucket or folder, and the API key was not made with network.write. Nothing was changed. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
